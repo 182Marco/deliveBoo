@@ -67,6 +67,8 @@ Route::prefix('cart')->controller(CartController::class)->middleware(['cart.toke
     Route::get('/', 'show');
     Route::delete('/', 'clear');
     Route::post('/import', 'import');
+    // one-click reorder of a past order of the account (dev/PIANO_RIORDINO.md)
+    Route::post('/reorder/{order}', 'reorder')->whereNumber('order')->middleware('auth:sanctum');
     Route::put('/items/{plate}', 'update')->whereNumber('plate');
     Route::delete('/items/{plate}', 'destroy')->whereNumber('plate');
 });

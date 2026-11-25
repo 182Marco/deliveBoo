@@ -6,6 +6,7 @@ use App\Carts\CartException;
 use App\Carts\CartService;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\EnsureCartToken;
+use App\Order;
 use App\Plate;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -77,6 +78,23 @@ class CartController extends Controller
         $cart = $this->carts->findOrCreate($request->user(), $this->token($request));
 
         return $this->answer($request, $this->carts->import($cart, $data['items']));
+    }
+
+    // POST /api/cart/reorder/{order} { replace? }: the bag becomes a past order of the account
+    // (dev/PIANO_RIORDINO.md). Someone else's order is a 404: its existence is not revealed.
+    public function reorder(Request $request, int $order): JsonResponse
+    {
+        $data = $request->validate(['replace' => ['sometimes', 'boolean']]);
+        $order = Order::where('user_id', $request->user()->id)->findOrFail($order);
+        $cart = $this->carts->findOrCreate($request->user(), $this->token($request));
+
+        try {
+            ['cart' => $cart, 'notices' => $notices] = $this->carts->reorder($cart, $order, (bool) ($data['replace'] ?? false));
+        } catch (CartException $e) {
+            return $this->answer($request, $cart->fresh(), $e);
+        }
+
+        return $this->answer($request, $cart, notices: $notices);
     }
 
     private function remove(Request $request, Plate $plate): JsonResponse

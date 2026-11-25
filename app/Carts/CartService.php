@@ -4,6 +4,7 @@ namespace App\Carts;
 
 use App\Cart;
 use App\CartItem;
+use App\Order;
 use App\Plate;
 use App\Restaurant;
 use App\User;
@@ -133,6 +134,68 @@ class CartService
                 $total += $quantity;
             }
         });
+    }
+
+    /**
+     * One-click reorder (dev/PIANO_RIORDINO.md): the cart becomes the dishes of a past order, at today's prices.
+     * Dishes no longer orderable are skipped (notice "removed"), changed prices give the notice "pricesChanged",
+     * quantities are clamped to the limits. A cart with dishes is replaced only with $replace.
+     * On an exception the transaction rolls back: the cart stays as it was.
+     *
+     * @return array{cart: Cart, notices: array<int, array{code:string, params:array}>}
+     *
+     * @throws CartException
+     */
+    public function reorder(Cart $cart, Order $order, bool $replace): array
+    {
+        $notices = [];
+        $cart = $this->write($cart, function (Cart $cart) use ($order, $replace, &$notices) {
+            $plates = $order->plates()->get()->groupBy('id');
+            if ($order->restaurant_id === null || $this->restaurantRefusesOrders($order->restaurant_id)) {
+                throw new CartException(CartException::NOT_ACCEPTING, 422, __('api.order.notAccepting'));
+            }
+
+            $lines = [];
+            $removed = [];
+            $priceChanged = false;
+            foreach ($plates as $rows) {
+                $plate = $rows->first();
+                if ($plate->trashed() || ! $plate->isOrderable() || $plate->restaurant_id !== $order->restaurant_id) {
+                    $removed[] = $plate->name;
+
+                    continue;
+                }
+                $priceChanged = $priceChanged || $rows->contains(fn (Plate $p) => round((float) $p->pivot->unit_price, 2) !== round((float) $plate->price, 2));
+                $lines[$plate->id] = (int) $rows->sum(fn (Plate $p) => (int) $p->pivot->quantity);
+            }
+
+            if ($lines === []) {
+                throw new CartException(CartException::NOTHING_LEFT, 422, __('api.cart.nothingToReorder'));
+            }
+            if (! $replace && $cart->items()->exists()) {
+                throw new CartException(CartException::NOT_EMPTY, 409, __('api.cart.notEmpty'));
+            }
+
+            $cart->items()->delete();
+            $total = 0;
+            foreach ($lines as $plateId => $quantity) {
+                $quantity = min($quantity, config('cart.max_quantity'), config('cart.max_portions') - $total);
+                if ($quantity < 1) {
+                    break;
+                }
+                $cart->items()->create(['plate_id' => $plateId, 'quantity' => $quantity]);
+                $total += $quantity;
+            }
+
+            if ($removed) {
+                $notices[] = ['code' => 'removed', 'params' => ['plates' => implode(', ', $removed)]];
+            }
+            if ($priceChanged) {
+                $notices[] = ['code' => 'pricesChanged', 'params' => []];
+            }
+        });
+
+        return ['cart' => $cart, 'notices' => $notices];
     }
 
     /**

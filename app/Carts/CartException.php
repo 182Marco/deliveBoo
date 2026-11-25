@@ -16,6 +16,12 @@ class CartException extends RuntimeException
 
     public const TOO_MANY = 'too_many';
 
+    // reorder (POST /api/cart/reorder/{order}): the bag holds dishes and the customer did not confirm the replace
+    public const NOT_EMPTY = 'cart_not_empty';
+
+    // reorder: none of the dishes of the order can be ordered any more
+    public const NOTHING_LEFT = 'nothing_left';
+
     public function __construct(public readonly string $errorCode, public readonly int $status, string $message)
     {
         parent::__construct($message);
