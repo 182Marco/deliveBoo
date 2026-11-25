@@ -1,5 +1,6 @@
 import { FoodImage } from "../FoodImage";
 import { Icon } from "../Icon";
+import { SaveButton } from "../SaveButton";
 import { StarsBox } from "../StarsBox";
 import { fetchTopRated } from "../../api";
 import { t } from "../../utils";
@@ -10,7 +11,7 @@ const SCROLL_STEP = 0.85;
 
 const topRatedLogic = {
     name: "TopRated",
-    components: { FoodImage, Icon, StarsBox },
+    components: { FoodImage, Icon, SaveButton, StarsBox },
     data: () => ({
         topRest: []
     }),

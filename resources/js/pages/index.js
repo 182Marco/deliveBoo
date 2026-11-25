@@ -1,5 +1,6 @@
 export { Cart } from "./Cart";
 export { Home } from "./Home";
+export { MyFavourites } from "./MyFavourites";
 export { MyOrders } from "./MyOrders";
 export { NotFound } from "./NotFound";
 export { Payment } from "./Payment";

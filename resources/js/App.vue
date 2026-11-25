@@ -8,6 +8,7 @@
         </main>
         <Footer />
         <CartNotice />
+        <LoginPrompt />
     </div>
 </template>
 

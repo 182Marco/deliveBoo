@@ -27,6 +27,13 @@
     box-shadow: var(--shadow-sm);
 }
 
+/* heart top right; the "unavailable" flag stays top left */
+.dish-save {
+    position: absolute;
+    top: var(--space-3);
+    right: var(--space-3);
+}
+
 /* add button (or the stepper) sits on the photo, where the eye already is */
 .dish-action {
     position: absolute;

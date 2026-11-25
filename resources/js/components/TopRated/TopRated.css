@@ -36,6 +36,17 @@
     position: relative;
 }
 
+/* the heart sits over the photo, outside the link: the item is its positioned ancestor */
+.fav-item {
+    position: relative;
+}
+
+.fav-save {
+    position: absolute;
+    top: var(--space-3);
+    right: var(--space-3);
+}
+
 .fav:hover {
     color: var(--brand-soft);
 }

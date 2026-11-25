@@ -2,12 +2,13 @@ import { mapActions, mapGetters } from "vuex";
 import { FoodImage } from "../FoodImage";
 import { Icon } from "../Icon";
 import { QuantityStepper } from "../QuantityStepper";
+import { SaveButton } from "../SaveButton";
 import { formatPrice, t } from "../../utils";
 
 // one dish of the menu; the "one restaurant per order" warning lives once in RestMenu
 const plateLogic = {
     name: "Plate",
-    components: { FoodImage, Icon, QuantityStepper },
+    components: { FoodImage, Icon, QuantityStepper, SaveButton },
     props: {
         plate: Object
     },

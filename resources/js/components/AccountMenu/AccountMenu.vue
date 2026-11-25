@@ -30,6 +30,10 @@
                 <Icon name="receipt" :size="18" />
                 {{ t("account.orders") }}
             </router-link>
+            <router-link v-if="user.role === 'customer'" class="account-item" :to="{ name: 'saved' }" @click="close">
+                <Icon name="heart" :size="18" />
+                {{ t("account.saved") }}
+            </router-link>
             <a class="account-item" href="/account">
                 <Icon name="user" :size="18" />
                 {{ t("account.settings") }}

@@ -109,8 +109,17 @@ describe("My orders page", () => {
         await mountPage();
 
         expect(wrapper.text()).toContain("Log in to see your orders");
-        expect(wrapper.find('a[href="/login"]').exists()).toBe(true);
+        // back to "My orders" after the login (PIANO_PREFERITI.md)
+        expect(wrapper.find('a[href="/login?back=%2Fmy-orders"]').exists()).toBe(true);
         expect(console.error).not.toHaveBeenCalled();
+    });
+
+    it("offers the test users to a guest while the demo is on", async () => {
+        axios.get.mockRejectedValue(unauthorized());
+        store.commit("setDemoLogin", true);
+        await mountPage();
+
+        expect(wrapper.find("a.ui-demo").attributes("href")).toBe("/login?back=%2Fmy-orders&demo=1");
     });
 
     it("loads again when the guest logs in", async () => {

@@ -1,0 +1,47 @@
+/* round white button over photos and covers: the heart in ink, filled paprika once saved */
+.save-btn {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: var(--radius-pill);
+    background-color: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--shadow-sm);
+    cursor: pointer;
+    transition:
+        color var(--duration-fast) var(--ease),
+        transform var(--duration-fast) var(--ease);
+}
+
+.save-btn:hover {
+    color: var(--brand-strong);
+    transform: scale(1.06);
+}
+
+.save-btn:active {
+    transform: scale(0.94);
+}
+
+.save-btn--on {
+    color: var(--brand-strong);
+}
+
+.save-btn--pop {
+    animation: save-pop var(--duration) var(--ease);
+}
+
+@keyframes save-pop {
+    0% {
+        transform: scale(1);
+    }
+
+    45% {
+        transform: scale(1.22);
+    }
+
+    100% {
+        transform: scale(1);
+    }
+}
+

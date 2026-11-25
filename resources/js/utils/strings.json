@@ -275,7 +275,36 @@
             "logout": { "en": "Log out", "it": "Esci", "de": "Abmelden", "fr": "Se déconnecter", "es": "Cerrar sesión" },
             "settings": { "en": "Your account", "it": "Il tuo account", "de": "Dein Konto", "fr": "Votre compte", "es": "Tu cuenta" },
             "orders": { "en": "My orders", "it": "I miei ordini", "de": "Meine Bestellungen", "fr": "Mes commandes", "es": "Mis pedidos" },
+            "saved": { "en": "Saved", "it": "Preferiti", "de": "Favoriten", "fr": "Favoris", "es": "Favoritos" },
             "avatar": { "en": "Customise avatar", "it": "Personalizza avatar", "de": "Avatar anpassen", "fr": "Personnaliser l'avatar", "es": "Personalizar avatar" }
+        },
+        "saved": {
+            "eyebrow": { "en": "Saved", "it": "Preferiti", "de": "Favoriten", "fr": "Favoris", "es": "Favoritos" },
+            "title": { "en": "Your saved places", "it": "I tuoi preferiti", "de": "Deine Favoriten", "fr": "Vos favoris", "es": "Tus favoritos" },
+            "lead": { "en": "Restaurants and dishes you marked with a heart, newest first.", "it": "Ristoranti e piatti che hai segnato con il cuore, dal più recente.", "de": "Restaurants und Gerichte, die du mit einem Herz markiert hast, die neuesten zuerst.", "fr": "Les restaurants et plats marqués d'un cœur, les plus récents d'abord.", "es": "Restaurantes y platos que marcaste con un corazón, del más reciente." },
+            "save": { "en": "Save :name", "it": "Aggiungi :name ai preferiti", "de": ":name merken", "fr": "Ajouter :name aux favoris", "es": "Guardar :name en favoritos" },
+            "remove": { "en": "Remove :name from saved", "it": "Togli :name dai preferiti", "de": ":name aus den Favoriten entfernen", "fr": "Retirer :name des favoris", "es": "Quitar :name de favoritos" },
+            "restaurants": { "en": "Restaurants", "it": "Ristoranti", "de": "Restaurants", "fr": "Restaurants", "es": "Restaurantes" },
+            "dishes": { "en": "Dishes", "it": "Piatti", "de": "Gerichte", "fr": "Plats", "es": "Platos" },
+            "loading": { "en": "Loading your saved places…", "it": "Caricamento dei tuoi preferiti…", "de": "Deine Favoriten werden geladen…", "fr": "Chargement de vos favoris…", "es": "Cargando tus favoritos…" },
+            "emptyTitle": { "en": "Nothing saved yet", "it": "Ancora nessun preferito", "de": "Noch keine Favoriten", "fr": "Aucun favori pour l'instant", "es": "Todavía no hay favoritos" },
+            "emptyText": { "en": "Tap the heart on a restaurant or a dish to find it here.", "it": "Tocca il cuore su un ristorante o un piatto per ritrovarlo qui.", "de": "Tippe auf das Herz bei einem Restaurant oder Gericht, um es hier wiederzufinden.", "fr": "Touchez le cœur d'un restaurant ou d'un plat pour le retrouver ici.", "es": "Toca el corazón de un restaurante o un plato para encontrarlo aquí." },
+            "emptyRestaurants": { "en": "No restaurants saved yet.", "it": "Nessun ristorante tra i preferiti.", "de": "Noch keine Restaurants in den Favoriten.", "fr": "Aucun restaurant dans vos favoris.", "es": "Aún no hay restaurantes en favoritos." },
+            "emptyDishes": { "en": "No dishes saved yet.", "it": "Nessun piatto tra i preferiti.", "de": "Noch keine Gerichte in den Favoriten.", "fr": "Aucun plat dans vos favoris.", "es": "Aún no hay platos en favoritos." },
+            "browse": { "en": "Explore restaurants", "it": "Esplora i ristoranti", "de": "Restaurants entdecken", "fr": "Explorer les restaurants", "es": "Explorar restaurantes" },
+            "guestTitle": { "en": "Log in to see what you saved", "it": "Accedi per vedere i tuoi preferiti", "de": "Melde dich an, um deine Favoriten zu sehen", "fr": "Connectez-vous pour voir vos favoris", "es": "Inicia sesión para ver tus favoritos" },
+            "guestText": { "en": "Hearts are kept in your account, so you find them on every device.", "it": "I cuori restano nel tuo account: li ritrovi su ogni dispositivo.", "de": "Herzen bleiben in deinem Konto, auf jedem Gerät.", "fr": "Les cœurs restent dans votre compte, sur tous vos appareils.", "es": "Los corazones se guardan en tu cuenta, en todos tus dispositivos." },
+            "error": { "en": "We could not load your saved places.", "it": "Non siamo riusciti a caricare i tuoi preferiti.", "de": "Wir konnten deine Favoriten nicht laden.", "fr": "Impossible de charger vos favoris.", "es": "No hemos podido cargar tus favoritos." },
+            "retry": { "en": "Try again", "it": "Riprova", "de": "Erneut versuchen", "fr": "Réessayer", "es": "Reintentar" },
+            "unavailable": { "en": "Not available right now", "it": "Non disponibile ora", "de": "Gerade nicht verfügbar", "fr": "Indisponible pour le moment", "es": "No disponible ahora" },
+            "from": { "en": "From :name", "it": "Da :name", "de": "Von :name", "fr": "De :name", "es": "De :name" },
+            "promptTitle": { "en": "Log in to save :name", "it": "Accedi per salvare :name", "de": "Melde dich an, um :name zu merken", "fr": "Connectez-vous pour enregistrer :name", "es": "Inicia sesión para guardar :name" },
+            "promptText": { "en": "Your hearts stay in your account: you find them under Saved, on any device.", "it": "I cuori restano nel tuo account: li ritrovi in Preferiti, su ogni dispositivo.", "de": "Deine Herzen bleiben in deinem Konto: Du findest sie unter Favoriten, auf jedem Gerät.", "fr": "Vos cœurs restent dans votre compte : retrouvez-les dans Favoris, sur tous vos appareils.", "es": "Tus corazones quedan en tu cuenta: los encuentras en Favoritos, en cualquier dispositivo." },
+            "close": { "en": "Close", "it": "Chiudi", "de": "Schließen", "fr": "Fermer", "es": "Cerrar" }
+        },
+        "demoHint": {
+            "lead": { "en": "Just exploring Foodsy?", "it": "Stai esplorando Foodsy?", "de": "Schaust du dich bei Foodsy um?", "fr": "Vous découvrez Foodsy ?", "es": "¿Estás explorando Foodsy?" },
+            "action": { "en": "Log in in one second with a test user", "it": "Puoi accedere in un secondo con un utente di prova", "de": "Melde dich in einer Sekunde mit einem Testkonto an", "fr": "Connectez-vous en une seconde avec un compte de test", "es": "Inicia sesión en un segundo con un usuario de prueba" }
         },
         "orders": {
             "eyebrow": { "en": "Order history", "it": "Storico ordini", "de": "Bestellverlauf", "fr": "Historique des commandes", "es": "Historial de pedidos" },

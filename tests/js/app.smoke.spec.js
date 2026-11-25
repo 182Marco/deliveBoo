@@ -29,6 +29,7 @@ function api(url) {
     if (url.startsWith("/api/restaurants/")) return { data: PAGE([REST]) };
     if (url === "/api/me") return { data: { user: null } };
     if (url === "/api/me/orders") return { data: PAGE([ORDER]) };
+    if (url === "/api/me/saved") return { data: { restaurants: [{ id: REST.id, name: REST.name, slug: REST.slug, city: "Zürich", img: null, average: 4.2, count: 12 }], plates: [{ id: PLATE.id, name: PLATE.name, img: null, price: 2.5, orderable: false, restaurant: { name: REST.name, slug: REST.slug } }] } };
     if (url === "/api/payments/config") return { data: { driver: "fake", authorization: null } };
     // server cart switched off (CART_SERVER=false): the site keeps the local cart
     if (url === "/api/cart") throw Object.assign(new Error("Not Found"), { response: { status: 404, data: {} } });
@@ -71,6 +72,7 @@ describe("every SPA route renders without Vue warnings", () => {
         ["/payment", "payment", withCart],
         ["/well-done!Successfull-payment!Your-order-has-been-confirmed", "success"],
         ["/my-orders", "myOrders"],
+        ["/saved", "saved"],
         ["/this/page/does/not/exist", undefined]
     ];
 

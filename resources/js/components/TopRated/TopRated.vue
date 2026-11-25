@@ -26,7 +26,7 @@
                 </div>
             </div>
             <ol ref="rail" class="ui-rail favs-rail">
-                <li v-for="(rest, i) in topRest" :key="`rest__id${rest.id}`" class="ui-rail-item">
+                <li v-for="(rest, i) in topRest" :key="`rest__id${rest.id}`" class="ui-rail-item fav-item">
                     <router-link :to="menuRoute(rest)" class="fav">
                         <div class="fav-media">
                             <FoodImage class="fav-photo" :src="rest.img" :alt="rest.name" />
@@ -44,6 +44,8 @@
                             <StarsBox :average="rest.average" :count="rest.count" />
                         </p>
                     </router-link>
+                    <!-- outside the link (no button inside an <a>), placed over the photo -->
+                    <SaveButton class="fav-save" kind="restaurant" :id="rest.id" :name="rest.name" />
                 </li>
             </ol>
         </div>

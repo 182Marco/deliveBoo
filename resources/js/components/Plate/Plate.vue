@@ -3,6 +3,7 @@
         <div class="dish-media">
             <FoodImage class="dish-photo" :src="plate.img" :alt="plate.name" />
             <span v-if="!orderable" class="dish-flag">{{ unavailableLabel }}</span>
+            <SaveButton class="dish-save" kind="plate" :id="plate.id" :name="plate.name" />
             <div class="dish-action">
                 <QuantityStepper
                     v-if="portionsInCart"

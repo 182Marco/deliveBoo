@@ -1,5 +1,6 @@
 import { mapState } from "vuex";
-import { FoodImage, Icon, PaginateEl, ReviewModal, StarsBox } from "../../components";
+import { DemoHint, FoodImage, Icon, PaginateEl, ReviewModal, StarsBox } from "../../components";
+import { loginUrl } from "../../components/DemoHint/DemoHint.utils.js";
 import { fetchMyOrders } from "../../api";
 import { currentLocale, formatPrice, scrollToTop, t, toPagination } from "../../utils";
 import { REVIEW_WINDOW_DAYS, toOrderView, withReview } from "./MyOrders.utils.js";
@@ -12,7 +13,7 @@ const NOTICE_MS = 4000;
 // so the page works even before /api/me has filled the store.
 const myOrdersLogic = {
     name: "MyOrders",
-    components: { FoodImage, Icon, PaginateEl, ReviewModal, StarsBox },
+    components: { DemoHint, FoodImage, Icon, PaginateEl, ReviewModal, StarsBox },
     data: () => ({
         // "loading" | "ready" | "guest" | "error"
         status: "loading",
@@ -28,6 +29,13 @@ const myOrdersLogic = {
     computed: {
         ...mapState(["user"]),
         // recomputed when the language changes (currentLocale reads a reactive ref)
+        // back to "My orders" after the login
+        back() {
+            return this.$route?.fullPath ?? "/my-orders";
+        },
+        loginHref() {
+            return loginUrl(this.back);
+        },
         rows() {
             const locale = currentLocale();
             return this.orders.map(order => toOrderView(order, locale));

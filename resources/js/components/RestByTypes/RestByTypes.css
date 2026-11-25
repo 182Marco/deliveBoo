@@ -3,17 +3,28 @@
     gap: var(--space-6) var(--space-5);
 }
 
+/* the item lifts on hover (card and heart together); it places the heart over the photo */
+.rest-item {
+    position: relative;
+    transition: transform var(--duration) var(--ease);
+}
+
+.rest-item:hover {
+    transform: translateY(-4px);
+}
+
 .rest-card {
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
     height: 100%;
     border-radius: var(--radius-lg);
-    transition: transform var(--duration) var(--ease);
 }
 
-.rest-card:hover {
-    transform: translateY(-4px);
+.rest-save {
+    position: absolute;
+    top: var(--space-3);
+    right: var(--space-3);
 }
 
 .rest-photo {

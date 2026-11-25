@@ -12,7 +12,7 @@
         </div>
         <template v-else>
             <ul class="results-grid">
-                <li v-for="(rest, i) in restByTypes" :key="`restaurant_index${i}`">
+                <li v-for="(rest, i) in restByTypes" :key="`restaurant_index${i}`" class="rest-item">
                     <router-link :to="menuRoute(rest)" class="rest-card">
                         <FoodImage class="rest-photo" :src="rest.img" :alt="rest.name" />
                         <div class="rest-body">
@@ -27,6 +27,8 @@
                             </span>
                         </div>
                     </router-link>
+                    <!-- outside the link (no button inside an <a>), placed over the photo -->
+                    <SaveButton class="rest-save" kind="restaurant" :id="rest.id" :name="rest.name" />
                 </li>
             </ul>
             <PaginateEl :paginate="restPagination" />

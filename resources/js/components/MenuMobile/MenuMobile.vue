@@ -59,6 +59,16 @@
                     {{ t("account.orders") }}
                     <Icon class="drawer-link-arrow" name="chevron-right" :size="18" />
                 </router-link>
+                <router-link
+                    v-if="user.role === 'customer'"
+                    :to="{ name: 'saved' }"
+                    class="drawer-link"
+                    @click="toggleMenuMobile"
+                >
+                    <span class="drawer-link-icon"><Icon name="heart" /></span>
+                    {{ t("account.saved") }}
+                    <Icon class="drawer-link-arrow" name="chevron-right" :size="18" />
+                </router-link>
                 <a v-for="link in accountLinks" :key="link.text" :href="link.href" class="drawer-link">
                     <span class="drawer-link-icon"><Icon :name="link.icon" /></span>
                     {{ t(link.text) }}

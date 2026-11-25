@@ -1,0 +1,54 @@
+/* phones: a sheet from the bottom edge (thumb reach); from 600px the centred card of ui-modal */
+.prompt-backdrop {
+    align-items: end;
+    padding: 0;
+}
+
+.prompt-modal {
+    max-width: none;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+
+.prompt-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+}
+
+.prompt-close {
+    margin-right: calc(-1 * var(--space-2));
+}
+
+.prompt-mark {
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    margin-top: var(--space-3);
+    border-radius: var(--radius-pill);
+    background-color: var(--brand-wash);
+    color: var(--brand-strong);
+}
+
+.prompt-title {
+    margin-top: var(--space-4);
+}
+
+.prompt-text {
+    margin-top: var(--space-2);
+    color: var(--ink-soft);
+    font-size: var(--text-sm);
+}
+
+@media (min-width: 600px) {
+    .prompt-backdrop {
+        align-items: center;
+        padding: var(--gutter);
+    }
+
+    .prompt-modal {
+        max-width: 440px;
+        border-radius: var(--radius-lg);
+    }
+}

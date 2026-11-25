@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory } from "vue-router";
-import { Cart, Home, MyOrders, NotFound, Payment, RestMenu, SingleTypeRest, SuccessPage } from "./pages";
+import { Cart, Home, MyFavourites, MyOrders, NotFound, Payment, RestMenu, SingleTypeRest, SuccessPage } from "./pages";
 
 const routes = [
     { path: "/", name: "home", component: Home },
@@ -14,6 +14,8 @@ const routes = [
     },
     // orders of the logged-in account (the page itself asks to log in when needed)
     { path: "/my-orders", name: "myOrders", component: MyOrders },
+    // "Saved": hearts of the logged-in customer (the page itself asks to log in when needed)
+    { path: "/saved", name: "saved", component: MyFavourites },
     // catch-all (Vue Router 4 syntax for the old "*")
     { path: "/:pathMatch(.*)*", component: NotFound }
 ];

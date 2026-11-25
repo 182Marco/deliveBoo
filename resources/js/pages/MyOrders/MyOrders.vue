@@ -26,7 +26,10 @@
             <img class="ui-empty-mark" src="/images/foodsy-mark.svg" alt="" />
             <h2 class="ui-subtitle">{{ t("orders.guestTitle") }}</h2>
             <p class="ui-muted">{{ t("orders.guestText") }}</p>
-            <a href="/login" class="ui-btn ui-btn--primary orders-cta">{{ t("header.login") }}</a>
+            <div class="orders-login">
+                <a :href="loginHref" class="ui-btn ui-btn--primary ui-btn--block">{{ t("header.login") }}</a>
+                <DemoHint :back="back" />
+            </div>
         </div>
 
         <div v-else-if="status === 'error'" class="ui-notice ui-notice--error orders-error" role="alert">

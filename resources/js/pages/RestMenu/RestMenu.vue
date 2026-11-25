@@ -5,10 +5,13 @@
             <FoodImage class="rest-cover" eager :src="restaurant.location.img" :alt="restaurant.location.name" />
             <div class="rest-shade"></div>
             <div class="ui-container rest-hero-inner">
-                <router-link :to="{ name: 'home', hash: '#explore' }" class="ui-btn ui-btn--light ui-btn--sm rest-back">
-                    <Icon name="arrow-left" :size="18" />
-                    {{ t("menu.back") }}
-                </router-link>
+                <div class="rest-top">
+                    <router-link :to="{ name: 'home', hash: '#explore' }" class="ui-btn ui-btn--light ui-btn--sm rest-back">
+                        <Icon name="arrow-left" :size="18" />
+                        {{ t("menu.back") }}
+                    </router-link>
+                    <SaveButton kind="restaurant" :id="restaurant.location.id" :name="restaurant.location.name" :size="22" />
+                </div>
                 <div class="rest-id">
                     <ul class="rest-tags" :aria-label="t('menu.cuisines')">
                         <li v-for="type in restaurant.types" :key="`tId${type}`" class="ui-badge ui-badge--light">
