@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\RestaurantController;
 use App\Http\Controllers\Api\RestaurantReviewController;
 use App\Http\Controllers\Api\ReviewController;
+use App\Http\Controllers\Api\SavedController;
 use App\Http\Controllers\Api\TypeController;
 use Illuminate\Support\Facades\Route;
 
@@ -47,6 +48,16 @@ Route::get('/me', [MeController::class, 'show'])->middleware(['active', 'throttl
 Route::get('/me/orders', [MyOrdersController::class, 'index'])->middleware(['auth:sanctum', 'active', 'throttle:60,1']);
 // write or edit the review of a delivered order of the account (OrderPolicy@review)
 Route::put('/me/orders/{order}/review', [ReviewController::class, 'upsert'])->whereNumber('order')->middleware(['auth:sanctum', 'active', 'throttle:20,1']);
+
+// "Saved" (PIANO_PREFERITI.md): hearts of a customer account on restaurants and plates (401 guests, 403 partners/admins);
+// own throttle counter ("saved"), so hearts never use up the counters of other routes
+Route::prefix('me/saved')->controller(SavedController::class)->middleware(['auth:sanctum', 'active', 'throttle:60,1,saved'])->group(function () {
+    Route::get('/', 'index');
+    Route::put('/restaurants/{restaurant}', 'saveRestaurant')->whereNumber('restaurant');
+    Route::delete('/restaurants/{restaurant}', 'forgetRestaurant')->whereNumber('restaurant');
+    Route::put('/plates/{plate}', 'savePlate')->whereNumber('plate');
+    Route::delete('/plates/{plate}', 'forgetPlate')->whereNumber('plate');
+});
 
 // the cart of the site, in the database (dev/PIANO_CARRELLO.md): of the logged-in account, otherwise of the
 // guest cookie. cart.token answers 404 while config cart.server is off and gives every browser its guest id

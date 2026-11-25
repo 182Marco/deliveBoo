@@ -16,7 +16,11 @@ class MeController extends Controller
     {
         $user = $request->user();
 
-        return response()->json(['user' => $user ? self::payload($user) : null]);
+        return response()->json([
+            'user' => $user ? self::payload($user) : null,
+            // the site offers "log in with a test user" next to every login invite (config/demo.php)
+            'demo_login' => (bool) config('demo.enabled'),
+        ]);
     }
 
     /** only what the header and the checkout need: never password, tokens, Google id or ban data */

@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -116,5 +117,17 @@ class User extends Authenticatable
     public function cart(): HasOne
     {
         return $this->hasOne(Cart::class);
+    }
+
+    // "Saved" restaurants of a customer account (PIANO_PREFERITI.md), newest heart first on the page
+    public function savedRestaurants(): BelongsToMany
+    {
+        return $this->belongsToMany(Restaurant::class, 'saved_restaurants')->withTimestamps();
+    }
+
+    // "Saved" plates; soft-deleted plates are left out by the Plate scope
+    public function savedPlates(): BelongsToMany
+    {
+        return $this->belongsToMany(Plate::class, 'saved_plates')->withTimestamps();
     }
 }
