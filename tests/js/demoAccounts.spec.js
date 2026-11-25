@@ -28,6 +28,7 @@ const page = (email = "", search = "") => {
 };
 
 const $ = selector => document.querySelector(selector);
+const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 const dialog = () => $("#demoDialog");
 const triggerHidden = () => $("[data-demo-open]").classList.contains("auth-demo-trigger--hidden");
 const type = value => {
@@ -55,9 +56,11 @@ describe("Use test users", () => {
         expect(dialog().open).toBe(true);
     });
 
-    it("choosing an account fills email and password, closes the dialog and hides the button", () => {
+    it("choosing an account fills email and password, closes the dialog and hides the button", async () => {
         $("[data-demo-open]").click();
         $('[data-demo-email="restaurant_owner@foodsy.test"]').click();
+        // the dialog closes after its leaving animation (none in jsdom: right after)
+        await settle();
 
         expect($("#email").value).toBe("restaurant_owner@foodsy.test");
         expect($("#password").value).toBe("foodsy-owner");
@@ -81,14 +84,38 @@ describe("Use test users", () => {
         expect(triggerHidden()).toBe(false);
     });
 
-    it("closes with the close button and on a click on the backdrop", () => {
+    it("closes with the close button, on a click on the backdrop and with Esc", async () => {
         $("[data-demo-open]").click();
         $("[data-demo-close]").click();
+        await settle();
         expect(dialog().open).toBe(false);
 
         $("[data-demo-open]").click();
         dialog().dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        await settle();
         expect(dialog().open).toBe(false);
+
+        $("[data-demo-open]").click();
+        const esc = new Event("cancel", { cancelable: true });
+        dialog().dispatchEvent(esc);
+        expect(esc.defaultPrevented).toBe(true);
+        await settle();
+        expect(dialog().open).toBe(false);
+    });
+
+    it("plays the leaving animation before closing", async () => {
+        $("[data-demo-open]").click();
+        let finish;
+        dialog().getAnimations = () => [{ finished: new Promise(r => (finish = r)) }];
+        $("[data-demo-close]").click();
+        await settle();
+        expect(dialog().classList.contains("auth-dialog--leaving")).toBe(true);
+        expect(dialog().open).toBe(true);
+
+        finish();
+        await settle();
+        expect(dialog().open).toBe(false);
+        expect(dialog().classList.contains("auth-dialog--leaving")).toBe(false);
     });
 });
 

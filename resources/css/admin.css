@@ -145,6 +145,13 @@
     padding: var(--space-2) var(--space-4) var(--space-3);
     overflow: hidden;
     background-color: var(--paper);
+    /* overlay motion (ui.css): the sheet comes up from the bottom edge */
+    animation: ui-sheet-in var(--duration-overlay) var(--ease-enter);
+}
+
+/* "Cancel" / X on phones (jsBack/avatarEditor.js): the sheet goes down, then the page changes */
+.adm-avatar-form--leaving {
+    animation: ui-sheet-out var(--duration-overlay) var(--ease-exit) forwards;
 }
 
 .adm-avatar-bar {
@@ -1103,12 +1110,23 @@
     box-shadow: var(--shadow-lg);
     overflow-y: auto;
     overscroll-behavior: contain;
-    animation: ui-rise-in var(--duration) var(--ease);
+    /* overlay motion (ui.css): full-screen sheet from the bottom on phones, fade from 600px */
+    animation: ui-sheet-in var(--duration-overlay) var(--ease-enter);
 }
 
 .auth-dialog::backdrop {
     background-color: var(--scrim);
     backdrop-filter: blur(3px);
+    animation: ui-fade-in var(--duration-overlay) var(--ease-enter);
+}
+
+/* closing (jsBack/demoAccounts.js): leaves downwards, then the native dialog closes */
+.auth-dialog--leaving {
+    animation: ui-sheet-out var(--duration-overlay) var(--ease-exit) forwards;
+}
+
+.auth-dialog--leaving::backdrop {
+    animation: ui-fade-out var(--duration-overlay) var(--ease-exit) forwards;
 }
 
 .auth-dialog-head {
@@ -1364,6 +1382,12 @@
         padding: 0;
         overflow: visible;
         background-color: transparent;
+        /* part of the page from 600px: no sheet, no motion */
+        animation: none;
+    }
+
+    .adm-avatar-form--leaving {
+        animation: none;
     }
 
     .adm-avatar-bar {
@@ -1392,6 +1416,11 @@
         margin: auto;
         padding: var(--space-6);
         border-radius: var(--radius-xl);
+        animation-name: ui-fade-in;
+    }
+
+    .auth-dialog--leaving {
+        animation-name: ui-fade-out;
     }
 
     .auth-demo-account {

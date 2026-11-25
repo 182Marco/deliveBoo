@@ -97,7 +97,7 @@ describe("the full-screen sheet on phones", () => {
             <a class="adm-back" href="/my-orders" data-avatar-behind>Cancel</a>
             <div class="adm-page-head" data-avatar-behind><h1>Customise your avatar</h1></div>
             <form data-avatar-form>
-                <div class="adm-avatar-bar"><a href="/my-orders" aria-label="Cancel">x</a></div>
+                <div class="adm-avatar-bar"><a href="/my-orders" aria-label="Cancel" data-avatar-leave>x</a></div>
                 <input type="hidden" name="seed" value="user-3" data-avatar-seed-input>
                 <input type="hidden" name="overrides" value='{}' data-avatar-overrides-input>
                 <div data-avatar-editor data-value='{"seed":"user-3","overrides":{}}' data-labels='{}'></div>
@@ -129,6 +129,57 @@ describe("the full-screen sheet on phones", () => {
         await load();
         expect(document.querySelector(".adm-header").inert).toBe(false);
         expect(document.querySelector(".sa-editor").classList.contains("sa-editor--fill")).toBe(false);
+    });
+
+    it("on a phone Cancel slides the sheet down, then leaves the page", async () => {
+        withScreen(true);
+        pageWithHeader();
+        const navigate = vi.fn();
+        current = (await import("../../resources/js/jsBack/avatarEditor.js")).setupAvatarEditorPage(document, { navigate });
+        await Promise.resolve();
+        const form = document.querySelector("form");
+        let finish;
+        form.getAnimations = () => [{ finished: new Promise(r => (finish = r)) }];
+
+        const click = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
+        document.querySelector("[data-avatar-leave]").dispatchEvent(click);
+        expect(click.defaultPrevented).toBe(true);
+        expect(form.classList.contains("adm-avatar-form--leaving")).toBe(true);
+        expect(navigate).not.toHaveBeenCalled();
+
+        finish();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(navigate).toHaveBeenCalledWith(expect.stringMatching(/\/my-orders$/));
+    });
+
+    it("on a wider screen, or with a new-tab click, Cancel is a plain link", async () => {
+        // what the page did with the click, then stop jsdom from trying to navigate
+        const seen = [];
+        const record = event => {
+            seen.push(event.defaultPrevented);
+            event.preventDefault();
+        };
+        document.addEventListener("click", record);
+        const navigate = vi.fn();
+        const click = init => document.querySelector("[data-avatar-leave]").dispatchEvent(
+            new MouseEvent("click", { bubbles: true, cancelable: true, button: 0, ...init })
+        );
+
+        withScreen(false);
+        pageWithHeader();
+        current = (await import("../../resources/js/jsBack/avatarEditor.js")).setupAvatarEditorPage(document, { navigate });
+        click();
+        current.destroy();
+        current = null;
+
+        withScreen(true);
+        pageWithHeader();
+        current = (await import("../../resources/js/jsBack/avatarEditor.js")).setupAvatarEditorPage(document, { navigate });
+        click({ metaKey: true });
+
+        document.removeEventListener("click", record);
+        expect(seen).toEqual([false, false]);
+        expect(navigate).not.toHaveBeenCalled();
     });
 
     it("leaving gives everything back", async () => {

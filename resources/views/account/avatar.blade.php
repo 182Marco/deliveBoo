@@ -26,7 +26,7 @@
         {{-- phones only: the bar of the sheet (the page heading and the site header stay behind it) --}}
         <div class="adm-avatar-bar">
             <p class="ui-eyebrow">{{ __('partner.header.customizeAvatar') }}</p>
-            <a class="ui-btn ui-btn--ghost ui-btn--icon" href="{{ $returnUrl }}" aria-label="{{ __('partner.avatar.cancel') }}"><x-icon name="close" size="20" /></a>
+            <a class="ui-btn ui-btn--ghost ui-btn--icon" href="{{ $returnUrl }}" aria-label="{{ __('partner.avatar.cancel') }}" data-avatar-leave><x-icon name="close" size="20" /></a>
         </div>
         @if ($errors->any())
             <div class="ui-notice ui-notice--error adm-flash" role="alert">{{ __('partner.avatar.invalid') }}</div>
@@ -40,7 +40,7 @@
 
         <div class="adm-form-foot adm-avatar-foot">
             <button class="ui-btn ui-btn--primary" type="submit" data-avatar-save disabled>{{ __('partner.avatar.save') }}</button>
-            <a class="ui-btn ui-btn--ghost" href="{{ $returnUrl }}">{{ __('partner.avatar.cancel') }}</a>
+            <a class="ui-btn ui-btn--ghost" href="{{ $returnUrl }}" data-avatar-leave>{{ __('partner.avatar.cancel') }}</a>
         </div>
     </form>
 </div>

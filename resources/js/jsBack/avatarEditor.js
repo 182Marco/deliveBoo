@@ -1,9 +1,15 @@
 // "Customise avatar" page (/account/avatar, every role). Mounts the svg-avatar editor and keeps the form in sync;
 // saving is a normal form submit (validated by UpdateAvatarRequest).
 import { mountAvatarEditor } from "svg-avatar/editor";
+import { afterAnimation } from "../utils/overlay.js";
 
 // phones: the form is a full-screen sheet over the page (resources/css/admin.css)
 const SHEET_MEDIA = "(max-width: 599.98px)";
+// the sheet slides down before "Cancel" / X leave the page (overlay motion of ui.css)
+const LEAVING = "adm-avatar-form--leaving";
+
+// a plain click (no new tab or window): the only one worth an animation
+const plainClick = event => event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 
 // while the sheet is open, the page and the site header behind it are out of reach (keyboard, readers)
 // and the page does not scroll under it
@@ -30,7 +36,7 @@ const parse = (raw, fallback) => {
     }
 };
 
-const setupAvatarEditorPage = (root = document) => {
+const setupAvatarEditorPage = (root = document, { navigate = url => window.location.assign(url) } = {}) => {
     const form = root.querySelector("[data-avatar-form]");
     if (!form) return null;
     const mountEl = form.querySelector("[data-avatar-editor]");
@@ -72,10 +78,30 @@ const setupAvatarEditorPage = (root = document) => {
     const release = behindTheSheet(root.ownerDocument ?? root, form);
     form.addEventListener("submit", () => window.removeEventListener("beforeunload", guard));
 
+    // phones, nothing unsaved: "Cancel" and X slide the sheet down, then leave. With unsaved changes
+    // the browser asks first, so the sheet stays where it is
+    const leave = async event => {
+        const sheet = globalThis.matchMedia?.(SHEET_MEDIA)?.matches;
+        if (!sheet || editor.isDirty() || !plainClick(event)) return;
+        event.preventDefault();
+        // read now: currentTarget is gone once the animation has run
+        const href = event.currentTarget.href;
+        form.classList.add(LEAVING);
+        await afterAnimation(form);
+        navigate(href);
+    };
+    const links = [...form.querySelectorAll("[data-avatar-leave]")];
+    links.forEach(link => link.addEventListener("click", leave));
+    // back from the next page (back/forward cache): the sheet is in place again
+    const restore = () => form.classList.remove(LEAVING);
+    window.addEventListener("pageshow", restore);
+
     return {
         editor,
         destroy: () => {
             window.removeEventListener("beforeunload", guard);
+            window.removeEventListener("pageshow", restore);
+            links.forEach(link => link.removeEventListener("click", leave));
             release();
             editor.destroy();
         }

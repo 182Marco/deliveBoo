@@ -3,7 +3,11 @@
 // one of the demo emails the button is hidden (it keeps its room: the page never moves); as soon as
 // the value differs, it is back.
 
+import { leaveOverlay } from "../utils/overlay.js";
+
 const HIDDEN = "auth-demo-trigger--hidden";
+// closing animation of the dialog (admin.css: sheet down on phones, fade from 600px)
+const LEAVING = "auth-dialog--leaving";
 const DOT_ACTIVE = "auth-demo-dot--active";
 
 // index of the card at the start of a horizontal row of equal cards
@@ -17,7 +21,12 @@ const shouldAutoOpen = search => new URLSearchParams(search).get("demo") === "1"
 
 // the native dialog when the browser has it (focus trap, Esc, inert page), otherwise the open attribute
 const openDialog = dialog => (typeof dialog.showModal === "function" ? dialog.showModal() : dialog.setAttribute("open", ""));
-const closeDialog = dialog => (typeof dialog.close === "function" ? dialog.close() : dialog.removeAttribute("open"));
+const closeNow = dialog => (typeof dialog.close === "function" ? dialog.close() : dialog.removeAttribute("open"));
+// the dialog slides away (fades from 600px) before it really closes
+const closeDialog = dialog => {
+    if (!dialog.open || dialog.classList.contains(LEAVING)) return Promise.resolve();
+    return leaveOverlay([[dialog, LEAVING]], () => closeNow(dialog));
+};
 
 // the form reacts as if the person had typed: same events as typing
 const fill = (input, value) => {
@@ -69,16 +78,22 @@ const initDemoAccounts = (root, search = "") => {
     dialog.addEventListener("click", event => {
         if (event.target === dialog) closeDialog(dialog);
     });
+    // Esc: the same animated close instead of the instant one of the browser
+    dialog.addEventListener("cancel", event => {
+        event.preventDefault();
+        closeDialog(dialog);
+    });
     // back to the button that opened it, unless an account was chosen (then focus goes to "Log in")
     dialog.addEventListener("close", () => {
         if (!isDemoEmail(email.value, emails)) trigger.focus();
     });
 
     accounts.forEach(account =>
-        account.addEventListener("click", () => {
+        account.addEventListener("click", async () => {
             fill(email, account.dataset.demoEmail);
             fill(password, account.dataset.demoPassword);
-            closeDialog(dialog);
+            // the page behind is inert while the dialog is open: focus "Log in" once it is closed
+            await closeDialog(dialog);
             form.querySelector('[type="submit"]')?.focus();
         })
     );
