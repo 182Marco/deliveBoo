@@ -4,8 +4,8 @@
      keeps its room while hidden, so the page never moves. --}}
 @if (config('demo.enabled'))
     @php($icons = ['admin' => 'chart', 'restaurateur' => 'store', 'customer' => 'bag'])
-    <button type="button" class="auth-demo-trigger" data-demo-open aria-haspopup="dialog" aria-controls="demoDialog">
-        <x-icon name="users" size="18" class="auth-demo-trigger-icon" />
+    <button type="button" class="ui-demo auth-demo-trigger" data-demo-open aria-haspopup="dialog" aria-controls="demoDialog">
+        <x-icon name="users" size="18" class="ui-demo-icon" />
         {{ __('partner.auth.demo.trigger') }}
     </button>
 
