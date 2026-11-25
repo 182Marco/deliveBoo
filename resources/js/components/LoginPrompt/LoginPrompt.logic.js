@@ -2,7 +2,7 @@ import { mapMutations, mapState } from "vuex";
 import { DemoHint } from "../DemoHint";
 import { Icon } from "../Icon";
 import { loginUrl } from "../DemoHint/DemoHint.utils.js";
-import { FOCUSABLE, t, trapTarget } from "../../utils";
+import { FOCUSABLE, afterAnimation, t, trapTarget } from "../../utils";
 
 // invite to log in after a heart touched by a guest (store loginPrompt, PIANO_PREFERITI.md): "Log in"
 // and, while the demo is on, the test users (DemoHint). Both come back to this page after the login.
@@ -11,7 +11,9 @@ const loginPromptLogic = {
     name: "LoginPrompt",
     components: { DemoHint, Icon },
     data: () => ({
-        opener: null
+        opener: null,
+        // the sheet is going away (ui-modal--sheet-leaving): the store closes it once it is gone
+        leaving: false
     }),
     computed: {
         ...mapState(["loginPrompt"]),
@@ -27,6 +29,7 @@ const loginPromptLogic = {
     },
     watch: {
         async loginPrompt(prompt) {
+            this.leaving = false;
             if (!prompt) return;
             this.opener = document.activeElement;
             await this.$nextTick();
@@ -40,7 +43,12 @@ const loginPromptLogic = {
     methods: {
         ...mapMutations(["closeLoginPrompt"]),
         t,
-        close() {
+        // slides away (fades from 600px), then closes; focus goes back to the heart
+        async close() {
+            if (this.leaving) return;
+            this.leaving = true;
+            await this.$nextTick();
+            await afterAnimation(this.$refs.dialog);
             this.closeLoginPrompt();
             this.opener?.focus?.();
             this.opener = null;

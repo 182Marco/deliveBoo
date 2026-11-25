@@ -1,14 +1,4 @@
-/* phones: a sheet from the bottom edge (thumb reach); from 600px the centred card of ui-modal */
-.prompt-backdrop {
-    align-items: end;
-    padding: 0;
-}
-
-.prompt-modal {
-    max-width: none;
-    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-}
-
+/* sheet on phones (thumb reach), centred modal from 600px: ui-modal--sheet (ui.css) */
 .prompt-head {
     display: flex;
     align-items: center;
@@ -42,13 +32,7 @@
 }
 
 @media (min-width: 600px) {
-    .prompt-backdrop {
-        align-items: center;
-        padding: var(--gutter);
-    }
-
     .prompt-modal {
         max-width: 440px;
-        border-radius: var(--radius-lg);
     }
 }

@@ -127,8 +127,19 @@
                 <OrderSummary readonly />
             </div>
         </div>
-        <div v-if="testOpen && testGuide" class="ui-modal-backdrop" @click.self="closeTestCards" @keydown.esc="closeTestCards">
-            <section class="ui-modal testmodal" role="dialog" aria-modal="true" aria-labelledby="testmodal-title">
+        <div
+            v-if="testOpen && testGuide"
+            :class="['ui-modal-backdrop', { 'ui-modal-backdrop--leaving': testLeaving }]"
+            @click.self="closeTestCards"
+            @keydown.esc="closeTestCards"
+        >
+            <section
+                ref="testDialog"
+                :class="['ui-modal', 'testmodal', { 'ui-modal--leaving': testLeaving }]"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="testmodal-title"
+            >
                 <div class="testmodal-head">
                     <span class="testbar-badge">{{ t("checkout.test.badge") }}</span>
                     <button

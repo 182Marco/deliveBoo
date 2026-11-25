@@ -2,7 +2,7 @@ import { markRaw } from "vue";
 import { mapActions, mapGetters, mapState } from "vuex";
 import { Icon, OrderSummary } from "../../components";
 import { createCardForm, postOrder } from "../../api";
-import { formatPrice, t } from "../../utils";
+import { afterAnimation, formatPrice, t } from "../../utils";
 import {
     CARD_FIELDS,
     CUSTOMER_FIELDS,
@@ -34,6 +34,8 @@ const paymentLogic = {
         testMode: false,
         // dialog with the test cards, and the key of the card just copied ("accepted" | "declined")
         testOpen: false,
+        // the test cards dialog is fading out (ui-modal--leaving)
+        testLeaving: false,
         copied: "",
         hostedFieldInstance: false,
         nonce: "",
@@ -89,8 +91,14 @@ const paymentLogic = {
             await this.$nextTick();
             this.$refs.testClose?.focus();
         },
-        closeTestCards() {
+        // fades out, then closes; focus goes back to the "Test mode" bar
+        async closeTestCards() {
+            if (this.testLeaving) return;
+            this.testLeaving = true;
+            await this.$nextTick();
+            await afterAnimation(this.$refs.testDialog);
             this.testOpen = false;
+            this.testLeaving = false;
             this.$refs.testOpener?.focus();
         },
         // the hosted fields are iframes: the card number can only be copied, then pasted

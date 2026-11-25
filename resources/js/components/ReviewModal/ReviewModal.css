@@ -1,16 +1,4 @@
-/* phones: a sheet from the bottom edge, as wide as the screen; from 600px the centred card of ui-modal */
-.review-backdrop {
-    align-items: end;
-    padding: 0;
-}
-
-.review-modal {
-    max-width: none;
-    max-height: 100dvh;
-    overflow-y: auto;
-    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-}
-
+/* sheet on phones, centred modal from 600px: ui-modal--sheet (ui.css), only the width is its own */
 .review-title {
     margin-top: var(--space-2);
 }
@@ -48,14 +36,7 @@
 }
 
 @media (min-width: 600px) {
-    .review-backdrop {
-        align-items: center;
-        padding: var(--gutter);
-    }
-
     .review-modal {
         max-width: 540px;
-        max-height: calc(100dvh - 2 * var(--gutter));
-        border-radius: var(--radius-lg);
     }
 }

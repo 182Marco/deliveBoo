@@ -1,6 +1,6 @@
 import { StarInput } from "../StarInput";
 import { saveReview } from "../../api";
-import { t } from "../../utils";
+import { afterAnimation, t } from "../../utils";
 import { COMMENT_MAX, FOCUSABLE, saveError, trapTarget } from "./ReviewModal.utils.js";
 
 // dialog of "My orders": stars and an optional text for one delivered order (new review or edit).
@@ -19,6 +19,8 @@ const reviewModalLogic = {
             rating: this.review?.rating ?? 0,
             comment: this.review?.comment ?? "",
             saving: false,
+            // the sheet is going away (ui-modal--sheet-leaving): emits only once it is gone
+            leaving: false,
             error: "",
             max: COMMENT_MAX
         };
@@ -33,8 +35,16 @@ const reviewModalLogic = {
     },
     methods: {
         t,
+        // slides away (fades from 600px), then tells the page
+        async leave(event, payload) {
+            if (this.leaving) return;
+            this.leaving = true;
+            await this.$nextTick();
+            await afterAnimation(this.$refs.dialog);
+            this.$emit(event, payload);
+        },
         close() {
-            if (!this.saving) this.$emit("close");
+            if (!this.saving) this.leave("close");
         },
         // Tab and Shift+Tab never leave the dialog
         trap(event) {
@@ -54,7 +64,7 @@ const reviewModalLogic = {
             this.error = "";
             try {
                 const result = await saveReview(this.orderId, { rating: this.rating, comment: this.comment.trim() || null });
-                this.$emit("saved", result);
+                await this.leave("saved", result);
             } catch (error) {
                 this.error = saveError(error, t);
             } finally {

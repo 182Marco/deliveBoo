@@ -3,7 +3,7 @@
 // The helpers at the top are the only place that knows how the cart is stored:
 // later steps change them, the expectations below must keep passing.
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { mount, shallowMount } from "@vue/test-utils";
+import { flushPromises, mount, shallowMount } from "@vue/test-utils";
 import Plate from "../../resources/js/components/Plate/Plate.vue";
 import Warning from "../../resources/js/components/Warning/Warning.vue";
 import OrderSummary from "../../resources/js/components/OrderSummary/OrderSummary.vue";
@@ -74,6 +74,8 @@ describe("warning: one restaurant per order", () => {
         store.commit("changeWarn");
         const wrapper = mount(WarningHost, options(store));
         await wrapper.find("button.ui-btn--primary").trigger("click");
+        // the dialog fades out first, then closes
+        await flushPromises();
         expect(wrapper.findComponent(Warning).exists()).toBe(false);
         expect(portions(store)).toEqual({});
         expect(store.state.warn).toBe(false);

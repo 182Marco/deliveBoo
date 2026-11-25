@@ -1,8 +1,13 @@
 <template>
-    <div class="ui-modal-backdrop review-backdrop" @click.self="close" @keydown.esc="close" @keydown.tab="trap">
+    <div
+        :class="['ui-modal-backdrop', 'ui-modal-backdrop--sheet', { 'ui-modal-backdrop--leaving': leaving }]"
+        @click.self="close"
+        @keydown.esc="close"
+        @keydown.tab="trap"
+    >
         <section
             ref="dialog"
-            class="ui-modal review-modal"
+            :class="['ui-modal', 'ui-modal--sheet', 'review-modal', { 'ui-modal--sheet-leaving': leaving }]"
             role="dialog"
             aria-modal="true"
             aria-labelledby="review-title"

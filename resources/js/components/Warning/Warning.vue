@@ -1,7 +1,12 @@
 <template>
-    <div class="ui-modal-backdrop" @click.self="changeWarn" @keydown.esc="changeWarn">
+    <div
+        :class="['ui-modal-backdrop', { 'ui-modal-backdrop--leaving': leaving }]"
+        @click.self="close"
+        @keydown.esc="close"
+    >
         <section
-            class="ui-modal warning"
+            ref="dialog"
+            :class="['ui-modal', 'warning', { 'ui-modal--leaving': leaving }]"
             role="alertdialog"
             aria-modal="true"
             aria-labelledby="warning-title"

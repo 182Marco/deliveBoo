@@ -153,9 +153,17 @@ describe("ReviewModal", () => {
         await flushPromises();
         expect(wrapper.find("[role='alert']").text()).toBe(t("reviews.forbidden"));
 
+        // the sheet leaves first (ui-modal--sheet-leaving), then tells the page; a second close is ignored
         await wrapper.find(".ui-modal-backdrop").trigger("keydown", { key: "Escape" });
+        expect(wrapper.find(".ui-modal").classes()).toContain("ui-modal--sheet-leaving");
         await wrapper.find(".ui-btn--outline").trigger("click");
-        expect(wrapper.emitted("close")).toHaveLength(2);
+        await flushPromises();
+        expect(wrapper.emitted("close")).toHaveLength(1);
+
+        const other = keep(mount(ReviewModal, { props: { orderId: 42, review: REVIEW }, attachTo: document.body }));
+        await other.find(".ui-btn--outline").trigger("click");
+        await flushPromises();
+        expect(other.emitted("close")).toHaveLength(1);
     });
 
     it("error and focus helpers", () => {
