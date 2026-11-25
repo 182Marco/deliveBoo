@@ -7,3 +7,4 @@ export { scrollToTop } from "./scroll.js";
 export { currentLocale, isLocale, LOCALES, setLocale, t } from "./i18n.js";
 export { FOCUSABLE, trapTarget } from "./focusTrap.js";
 export { OVERLAY_MS, afterAnimation, leaveOverlay } from "./overlay.js";
+export { startReorder } from "./reorder.js";

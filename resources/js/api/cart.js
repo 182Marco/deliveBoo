@@ -16,6 +16,10 @@ const clearServerCart = async () => (await axios.delete("/api/cart")).data;
 // one-off: the cart kept in localStorage by the previous version of the site, only into an empty cart
 const importCart = async items => (await axios.post("/api/cart/import", { items })).data;
 
+// one-click reorder of a past order of the account (dev/PIANO_RIORDINO.md): replace = the customer confirmed
+// that the dishes in the bag go away; without it a bag with dishes answers 409 cart_not_empty
+const reorderCart = async (orderId, replace = false) => (await axios.post(`/api/cart/reorder/${orderId}`, { replace })).data;
+
 // the CSRF token Laravel leaves in the XSRF-TOKEN cookie (axios reads it by itself; fetch does not)
 const xsrfToken = () =>
     decodeURIComponent(
@@ -41,4 +45,4 @@ const sendCartItemOnUnload = (plateId, quantity) =>
         body: quantity > 0 ? JSON.stringify({ quantity }) : undefined
     }).catch(() => {});
 
-export { clearServerCart, deleteCartItem, fetchCart, importCart, putCartItem, sendCartItemOnUnload };
+export { clearServerCart, deleteCartItem, fetchCart, importCart, putCartItem, reorderCart, sendCartItemOnUnload };

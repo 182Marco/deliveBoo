@@ -103,14 +103,17 @@
                             <strong class="ui-price orders-amount">€{{ formatPrice(order.price) }}</strong>
                         </p>
                         <div class="orders-actions">
-                            <router-link
+                            <button
                                 v-if="order.restaurant"
+                                type="button"
                                 class="ui-btn ui-btn--outline ui-btn--sm"
-                                :to="{ name: 'restMenu', params: { slug: order.restaurant.slug } }"
+                                :disabled="reordering !== null"
+                                :aria-busy="reordering === order.id"
+                                @click="orderAgain(order)"
                             >
                                 {{ t("orders.again") }}
                                 <Icon name="arrow-right" :size="16" />
-                            </router-link>
+                            </button>
                             <button
                                 v-if="order.action !== 'none'"
                                 type="button"

@@ -12,6 +12,7 @@ import {
     importCart,
     logout,
     putCartItem,
+    reorderCart,
     saveItem,
     sendCartItemOnUnload,
     unsaveItem
@@ -64,7 +65,9 @@ const state = () => ({
     // "Saved" of a customer (PIANO_PREFERITI.md): ids with a heart, by kind ("restaurant" | "plate")
     saved: { restaurant: [], plate: [] },
     // invite to log in after a heart touched by a guest: { name } of what they wanted to save
-    loginPrompt: null
+    loginPrompt: null,
+    // "replace the bag with this order?" (ReorderConfirm, dev/PIANO_RIORDINO.md): { orderId, restaurant } or null
+    reorderAsk: null
 });
 
 const getters = {
@@ -143,6 +146,12 @@ const mutations = {
     },
     setCartOffline: (state, offline) => {
         state.cartOffline = offline;
+    },
+    askReorder: (state, ask) => {
+        state.reorderAsk = ask;
+    },
+    closeReorder: state => {
+        state.reorderAsk = null;
     },
     changeWarn: state => {
         state.warn = !state.warn;
@@ -379,6 +388,37 @@ const createCartActions = () => {
                 reset: true
             });
         },
+        // one-click reorder (dev/PIANO_RIORDINO.md): the bag becomes a past order. It waits for the changes
+        // already on their way (same queue, no reset). { ok } or { ok: false, code: "local" | "cart_not_empty" | … }
+        reorder: async (context, { orderId, replace = false }) => {
+            if (loading) await loading;
+            if (context.state.cartMode !== "server") return { ok: false, code: "local" };
+            if (!canWrite(context)) return { ok: false, code: "offline" };
+            let result = { ok: false };
+            await queue.push(`reorder:${orderId}`, async () => {
+                const request = () => reorderCart(orderId, replace);
+                try {
+                    try {
+                        applyCart(context, await request());
+                    } catch (error) {
+                        if (error.response?.status !== 419) throw error;
+                        await fetchCart();
+                        applyCart(context, await request());
+                    }
+                    result = { ok: true };
+                } catch (error) {
+                    const code = error.response?.data?.code;
+                    if (code === "cart_not_empty") {
+                        // another tab filled the bag meanwhile: the page asks before replacing it
+                        applyCart(context, error.response.data);
+                    } else {
+                        failed(context, error);
+                    }
+                    result = { ok: false, code };
+                }
+            });
+            return result;
+        },
         dropCartNotice: ({ commit }, id) => commit("dropCartNotice", id),
         // other tabs, focus and connection (once per app): the cart stays the same everywhere
         watchCart: context => {
@@ -473,6 +513,7 @@ const persisted = ({
     demoLogin,
     saved,
     loginPrompt,
+    reorderAsk,
     ...rest
 }) => rest;
 

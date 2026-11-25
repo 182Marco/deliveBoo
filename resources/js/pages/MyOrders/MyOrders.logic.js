@@ -2,7 +2,7 @@ import { mapState } from "vuex";
 import { DemoHint, FoodImage, Icon, PaginateEl, ReviewModal, StarsBox } from "../../components";
 import { loginUrl } from "../../components/DemoHint/DemoHint.utils.js";
 import { fetchMyOrders } from "../../api";
-import { currentLocale, formatPrice, scrollToTop, t, toPagination } from "../../utils";
+import { currentLocale, formatPrice, scrollToTop, startReorder, t, toPagination } from "../../utils";
 import { REVIEW_WINDOW_DAYS, toOrderView, withReview } from "./MyOrders.utils.js";
 
 // how long the "review published" notice stays
@@ -24,7 +24,9 @@ const myOrdersLogic = {
         opener: null,
         notice: "",
         noticeTimer: null,
-        reviewDays: REVIEW_WINDOW_DAYS
+        reviewDays: REVIEW_WINDOW_DAYS,
+        // id of the order being put back in the bag (null = none)
+        reordering: null
     }),
     computed: {
         ...mapState(["user"]),
@@ -91,6 +93,15 @@ const myOrdersLogic = {
             this.notice = t("reviews.saved");
             clearTimeout(this.noticeTimer);
             this.noticeTimer = setTimeout(() => (this.notice = ""), NOTICE_MS);
+        },
+        // one click: the bag becomes this order (dev/PIANO_RIORDINO.md); a full bag asks first (ReorderConfirm)
+        async orderAgain(order) {
+            this.reordering = order.id;
+            try {
+                await startReorder({ store: this.$store, router: this.$router }, { orderId: order.id, restaurant: order.restaurant });
+            } finally {
+                this.reordering = null;
+            }
         },
         async goTo(page) {
             await this.load(page);

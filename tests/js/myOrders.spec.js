@@ -29,9 +29,11 @@ const PAGE = (data, current = 1, last = 1) => ({ data, current_page: current, la
 const unauthorized = () => Object.assign(new Error("401"), { response: { status: 401 } });
 
 let store, wrapper;
+const router = { push: vi.fn() };
 
 const mountPage = async () => {
-    wrapper = mount(MyOrders, { global: { plugins: [store], stubs: { RouterLink: RouterLinkStub } } });
+    router.push.mockReset();
+    wrapper = mount(MyOrders, { global: { plugins: [store], stubs: { RouterLink: RouterLinkStub }, mocks: { $router: router } } });
     await flushPromises();
     return wrapper;
 };
@@ -40,6 +42,7 @@ beforeEach(() => {
     localStorage.clear();
     store = createStore();
     axios.get.mockReset();
+    axios.post.mockReset();
     window.scrollTo = vi.fn();
     vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -78,7 +81,7 @@ describe("order helpers", () => {
 });
 
 describe("My orders page", () => {
-    it("lists the orders with state, lines, total and a link to order again", async () => {
+    it("lists the orders with state, lines, total and a button to order again", async () => {
         axios.get.mockResolvedValue({ data: PAGE([ORDER]) });
         await mountPage();
 
@@ -93,6 +96,47 @@ describe("My orders page", () => {
         expect(card.text()).toContain("3 items");
         const links = card.findAllComponents(RouterLinkStub);
         expect(links.at(-1).props("to")).toEqual({ name: "restMenu", params: { slug: "sushi-kreis-4" } });
+        expect(card.find(".orders-actions button").text()).toBe("Order again");
+    });
+
+    it("Order again fills an empty bag and opens it", async () => {
+        axios.get.mockResolvedValue({ data: PAGE([ORDER]) });
+        axios.post.mockResolvedValue({
+            data: { cart: { owner: "user", version: 2, restaurant: null, items: [], count: 0, total: 0 }, notices: [] }
+        });
+        store.commit("setCartMode", "server");
+        await mountPage();
+
+        await wrapper.find(".orders-actions button").trigger("click");
+        await flushPromises();
+        expect(axios.post).toHaveBeenCalledWith("/api/cart/reorder/42", { replace: false });
+        expect(router.push).toHaveBeenCalledWith({ name: "cart" });
+    });
+
+    it("Order again asks first when the server finds dishes in the bag", async () => {
+        axios.get.mockResolvedValue({ data: PAGE([ORDER]) });
+        const cart = { owner: "user", version: 5, restaurant: null, items: [], count: 0, total: 0 };
+        axios.post.mockRejectedValue(
+            Object.assign(new Error("409"), { response: { status: 409, data: { code: "cart_not_empty", cart, notices: [] } } })
+        );
+        store.commit("setCartMode", "server");
+        await mountPage();
+
+        await wrapper.find(".orders-actions button").trigger("click");
+        await flushPromises();
+        expect(store.state.reorderAsk).toEqual({ orderId: 42, restaurant: ORDER.restaurant });
+        expect(router.push).not.toHaveBeenCalled();
+    });
+
+    it("Order again opens the menu while the server cart is off", async () => {
+        axios.get.mockResolvedValue({ data: PAGE([ORDER]) });
+        store.commit("setCartMode", "local");
+        await mountPage();
+
+        await wrapper.find(".orders-actions button").trigger("click");
+        await flushPromises();
+        expect(axios.post).not.toHaveBeenCalled();
+        expect(router.push).toHaveBeenCalledWith({ name: "restMenu", params: { slug: "sushi-kreis-4" } });
     });
 
     it("keeps an order of a restaurant that left Foodsy, without links", async () => {

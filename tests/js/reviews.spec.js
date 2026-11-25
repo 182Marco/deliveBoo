@@ -194,7 +194,8 @@ describe("My orders", () => {
         const wrapper = keep(mount(MyOrders, { global: { plugins: [createStore()], stubs: { RouterLink: RouterLinkStub } }, attachTo: document.body }));
         await flushPromises();
 
-        const buttons = wrapper.findAll(".orders-actions button");
+        // "Order again" is a button too: only the review buttons here
+        const buttons = wrapper.findAll(".orders-actions button").filter(b => b.text() !== t("orders.again"));
         expect(buttons).toHaveLength(1);
         expect(buttons[0].text()).toBe(t("reviews.review"));
 
@@ -206,7 +207,7 @@ describe("My orders", () => {
 
         expect(wrapper.findComponent(ReviewModal).exists()).toBe(false);
         expect(wrapper.find(".orders-review-text").text()).toBe("Hot and quick.");
-        expect(wrapper.find(".orders-actions button").text()).toBe(t("reviews.edit"));
+        expect(wrapper.findAll(".orders-actions button")[1].text()).toBe(t("reviews.edit"));
         expect(wrapper.find(".orders-notice").text()).toBe(t("reviews.saved"));
     });
 
@@ -222,7 +223,7 @@ describe("My orders", () => {
 
         expect(wrapper.find(".orders-review-hidden").text()).toBe(t("reviews.hiddenNote"));
         expect(wrapper.find(".orders-reply-text").text()).toBe("Thank you!");
-        expect(wrapper.findAll(".orders-actions button")).toHaveLength(1);
+        expect(wrapper.findAll(".orders-actions button").filter(b => b.text() !== t("orders.again"))).toHaveLength(1);
     });
 });
 

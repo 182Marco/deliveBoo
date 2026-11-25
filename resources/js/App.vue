@@ -9,6 +9,7 @@
         <Footer />
         <CartNotice />
         <LoginPrompt />
+        <ReorderConfirm />
     </div>
 </template>
 

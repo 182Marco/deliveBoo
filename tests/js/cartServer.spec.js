@@ -354,3 +354,42 @@ describe("CartNotice", () => {
         expect(store.state.cartNotices).toHaveLength(1);
     });
 });
+
+describe("reorder (dev/PIANO_RIORDINO.md)", () => {
+    it("asks the server for the order and shows its cart and notices", async () => {
+        await serverStore();
+        axios.post.mockResolvedValueOnce(answer([[FRIES, 2], [BURGER, 1]], { version: 2, notices: [{ code: "pricesChanged", params: {} }] }));
+
+        const result = await store.dispatch("reorder", { orderId: 42 });
+
+        expect(result).toEqual({ ok: true });
+        expect(axios.post).toHaveBeenCalledWith("/api/cart/reorder/42", { replace: false });
+        expect(lines(store)).toEqual([[11, 2], [12, 1]]);
+        expect(store.state.cartNotices.map(n => n.code)).toEqual(["pricesChanged"]);
+    });
+
+    it("a bag with dishes answers cart_not_empty without a notice; replace is sent once confirmed", async () => {
+        await serverStore(answer([[SUSHI, 1]]));
+        axios.post.mockRejectedValueOnce(httpError(409, { code: "cart_not_empty", ...answer([[SUSHI, 1]], { version: 2 }).data }));
+
+        expect(await store.dispatch("reorder", { orderId: 42 })).toEqual({ ok: false, code: "cart_not_empty" });
+        expect(store.state.cartNotices).toEqual([]);
+
+        axios.post.mockResolvedValueOnce(answer([[FRIES, 1]], { version: 3 }));
+        expect(await store.dispatch("reorder", { orderId: 42, replace: true })).toEqual({ ok: true });
+        expect(axios.post).toHaveBeenLastCalledWith("/api/cart/reorder/42", { replace: true });
+        expect(lines(store)).toEqual([[11, 1]]);
+    });
+
+    it("other refusals show the message of the server; the local cart never calls the server", async () => {
+        await serverStore();
+        axios.post.mockRejectedValueOnce(httpError(422, { code: "nothing_left", message: "None left.", ...answer([]).data }));
+        expect(await store.dispatch("reorder", { orderId: 42 })).toEqual({ ok: false, code: "nothing_left" });
+        expect(store.state.cartNotices.at(-1)).toMatchObject({ code: "server", params: { message: "None left." } });
+
+        store.commit("setCartMode", "local");
+        axios.post.mockClear();
+        expect(await store.dispatch("reorder", { orderId: 42 })).toEqual({ ok: false, code: "local" });
+        expect(axios.post).not.toHaveBeenCalled();
+    });
+});

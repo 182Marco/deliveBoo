@@ -27,4 +27,5 @@ export { StarsBox } from "./StarsBox";
 export { TopRated } from "./TopRated";
 export { TypeComp } from "./TypeComp";
 export { TypeSelection } from "./TypeSelection";
+export { ReorderConfirm } from "./ReorderConfirm";
 export { Warning } from "./Warning";
