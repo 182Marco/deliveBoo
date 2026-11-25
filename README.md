@@ -178,7 +178,7 @@ Scadenza: qualsiasi data futura; CVV: qualsiasi. Istruzioni passo passo nella ta
 
 ## Stile
 
-Direzione grafica «Mercato», un mercato gastronomico contemporaneo: superfici porcellana e avena, verde rosmarino `#1f2b23` per la profondità, paprika `#a8501c` per le azioni, `#D0682C` (colore ufficiale) solo per il logo e per grandi superfici con testo scuro; oliva, zafferano e pomodoro per positivo, attenzione ed errore. Font locali Bricolage Grotesque (titoli, nomi, prezzi) e Figtree (testo). Tutti i valori sono in `resources/css/tokens.css`; il perché di ogni scelta e le regole d'uso sono nella tab “Stile e brand” di `dev/mappa.html`.
+Direzione grafica «Mercato», un mercato gastronomico contemporaneo: superfici porcellana e avena, verde rosmarino `#1f2b23` per la profondità, paprika `#a8501c` per le azioni, `#D0682C` (colore ufficiale) solo per il logo e per grandi superfici con testo scuro; oliva, zafferano e pomodoro per positivo, attenzione ed errore. Font locali Bricolage Grotesque (titoli, nomi, prezzi) e Figtree (testo). Finestre e fogli si muovono allo stesso modo in tutta l'app: 0,2 s, sui telefoni i fogli salgono dal basso rallentando all'arrivo e scendono accelerando; le modali (e da 600 px ogni finestra) compaiono e spariscono in dissolvenza con le stesse curve (`--duration-overlay`, `--ease-enter`, `--ease-exit`). Tutti i valori sono in `resources/css/tokens.css`; il perché di ogni scelta e le regole d'uso sono nella tab “Stile e brand” di `dev/mappa.html`.
 
 Le foto di piatti, ristoranti e cucine sono **solo link esterni** (Unsplash): il progetto non ospita foto, `public/images/` contiene solo il logo.
 
