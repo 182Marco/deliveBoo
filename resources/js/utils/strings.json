@@ -284,7 +284,9 @@
             "settings": { "en": "Your account", "it": "Il tuo account", "de": "Dein Konto", "fr": "Votre compte", "es": "Tu cuenta" },
             "orders": { "en": "My orders", "it": "I miei ordini", "de": "Meine Bestellungen", "fr": "Mes commandes", "es": "Mis pedidos" },
             "saved": { "en": "Saved", "it": "Preferiti", "de": "Favoriten", "fr": "Favoris", "es": "Favoritos" },
-            "avatar": { "en": "Customise avatar", "it": "Personalizza avatar", "de": "Avatar anpassen", "fr": "Personnaliser l'avatar", "es": "Personalizar avatar" }
+            "avatar": { "en": "Customise avatar", "it": "Personalizza avatar", "de": "Avatar anpassen", "fr": "Personnaliser l'avatar", "es": "Personalizar avatar" },
+            "orderAgain": { "en": "Order again", "it": "Ordina di nuovo", "de": "Erneut bestellen", "fr": "Commander à nouveau", "es": "Volver a pedir" },
+            "orderAgainFrom": { "en": "Order again from :restaurant", "it": "Ordina di nuovo da :restaurant", "de": "Erneut bei :restaurant bestellen", "fr": "Commander à nouveau chez :restaurant", "es": "Volver a pedir en :restaurant" }
         },
         "saved": {
             "eyebrow": { "en": "Saved", "it": "Preferiti", "de": "Favoriten", "fr": "Favoris", "es": "Favoritos" },

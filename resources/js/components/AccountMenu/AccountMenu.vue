@@ -6,7 +6,12 @@
     </a>
 
     <details v-else ref="menu" class="account">
-        <summary ref="trigger" class="account-trigger" :aria-label="t('account.menu', { name: user.name })">
+        <summary
+            ref="trigger"
+            class="account-trigger"
+            :aria-label="t('account.menu', { name: user.name })"
+            @click.prevent="toggle"
+        >
             <img
                 v-if="showPhoto"
                 class="account-photo"
@@ -20,7 +25,7 @@
             <Avatar v-else :seed="user.avatar_seed" :overrides="user.avatar_overrides" :size="34" />
             <span class="account-name">{{ user.name }}</span>
         </summary>
-        <div class="account-panel">
+        <div ref="panel" class="account-panel">
             <p class="account-who">
                 <span class="account-label">{{ t("account.signedIn") }}</span>
                 <span class="account-full">{{ fullName }}</span>
@@ -30,6 +35,20 @@
                 <Icon name="receipt" :size="18" />
                 {{ t("account.orders") }}
             </router-link>
+            <!-- one click: the bag becomes the last order (dev/PIANO_RIORDINO.md) -->
+            <button
+                v-if="lastOrder"
+                type="button"
+                class="account-item"
+                :aria-label="t('account.orderAgainFrom', { restaurant: lastOrder.restaurant.name })"
+                @click="orderAgain"
+            >
+                <Icon name="repeat" :size="18" />
+                <span class="account-item-text">
+                    {{ t("account.orderAgain") }}
+                    <span class="account-item-sub">{{ lastOrder.restaurant.name }}</span>
+                </span>
+            </button>
             <router-link v-if="user.role === 'customer'" class="account-item" :to="{ name: 'saved' }" @click="close">
                 <Icon name="heart" :size="18" />
                 {{ t("account.saved") }}

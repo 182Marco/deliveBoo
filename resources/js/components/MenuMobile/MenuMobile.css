@@ -44,7 +44,7 @@
     font-weight: var(--weight-bold);
 }
 
-.drawer-logout {
+.drawer-button {
     width: 100%;
     border-top: 0;
     border-right: 0;
@@ -54,6 +54,21 @@
     font-family: inherit;
     text-align: left;
     cursor: pointer;
+}
+
+.drawer-link-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.drawer-link-sub {
+    overflow: hidden;
+    font-size: var(--text-sm);
+    font-weight: var(--weight-regular);
+    color: var(--ink-muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .drawer-who {

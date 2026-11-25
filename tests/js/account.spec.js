@@ -4,7 +4,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { mount, flushPromises, RouterLinkStub } from "@vue/test-utils";
 import axios from "axios";
 import { createAppStore } from "../../resources/js/store.js";
-import { AccountMenu, MenuMobile } from "../../resources/js/components";
+import { AccountMenu, MenuMobile, ReorderConfirm } from "../../resources/js/components";
 import { accountAreaLink, fullName } from "../../resources/js/components/AccountMenu/AccountMenu.utils.js";
 
 vi.mock("axios", () => ({ default: { get: vi.fn(), post: vi.fn() } }));
@@ -30,8 +30,26 @@ afterEach(() => {
     vi.unstubAllGlobals();
 });
 
+const router = { push: vi.fn() };
+const LAST_ORDER = { id: 42, restaurant: { name: "Sushi Kreis 4", slug: "sushi-kreis-4" } };
+// an answer of POST /api/cart/reorder with one line
+const CART_ANSWER = {
+    data: {
+        cart: {
+            owner: "user", version: 3, restaurant: { id: 9, slug: "sushi-kreis-4", name: "Sushi Kreis 4" },
+            items: [{ plate_id: 30, quantity: 2, line_total: 24, plate: { id: 30, name: "Maki", price: 12, restaurant_id: 9, restaurant_slug: "sushi-kreis-4", orderable: true } }],
+            count: 2, total: 24
+        },
+        notices: []
+    }
+};
+
 const mountMenu = () => {
-    wrapper = mount(AccountMenu, { global: { plugins: [store], stubs: { RouterLink: RouterLinkStub } }, attachTo: document.body });
+    router.push.mockReset();
+    wrapper = mount(AccountMenu, {
+        global: { plugins: [store], stubs: { RouterLink: RouterLinkStub }, mocks: { $router: router } },
+        attachTo: document.body
+    });
     return wrapper;
 };
 
@@ -132,10 +150,65 @@ describe("AccountMenu", () => {
         const details = wrapper.find("details").element;
         details.open = true;
         document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+        await flushPromises();
         expect(details.open).toBe(false);
         details.open = true;
         document.body.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        await flushPromises();
         expect(details.open).toBe(false);
+    });
+
+    it("opens on the trigger and fades out before closing, like the modals", async () => {
+        store.commit("setUser", MARIO);
+        mountMenu();
+        const details = wrapper.find("details").element;
+        const panel = wrapper.find(".account-panel");
+        await wrapper.find("summary").trigger("click");
+        expect(details.open).toBe(true);
+
+        wrapper.find("summary").trigger("click");
+        // the leaving class first, the open attribute only after the animation
+        expect(panel.classes()).toContain("account-panel--leaving");
+        await flushPromises();
+        expect(details.open).toBe(false);
+        expect(panel.classes()).not.toContain("account-panel--leaving");
+    });
+
+    it("offers Order again only to a customer with a last order", () => {
+        store.commit("setUser", MARIO);
+        mountMenu();
+        expect(wrapper.text()).not.toContain("Order again");
+        wrapper.unmount();
+
+        store.commit("setUser", { ...MARIO, role: "restaurateur", last_order: LAST_ORDER });
+        mountMenu();
+        expect(wrapper.text()).not.toContain("Order again");
+    });
+
+    it("Order again fills an empty bag with the last order and opens it", async () => {
+        store.commit("setUser", { ...MARIO, last_order: LAST_ORDER });
+        store.commit("setCartMode", "server");
+        axios.post.mockResolvedValue(CART_ANSWER);
+        mountMenu();
+        const item = wrapper.findAll("button.account-item").find(b => b.text().includes("Order again"));
+        expect(item.text()).toContain("Sushi Kreis 4");
+
+        await item.trigger("click");
+        await flushPromises();
+        expect(axios.post).toHaveBeenCalledWith("/api/cart/reorder/42", { replace: false });
+        expect(store.getters.cartCount).toBe(2);
+        expect(router.push).toHaveBeenCalledWith({ name: "cart" });
+    });
+
+    it("Order again with dishes in the bag asks first", async () => {
+        store.commit("setUser", { ...MARIO, last_order: LAST_ORDER });
+        store.commit("setCartMode", "server");
+        store.commit("setServerCart", CART_ANSWER.data.cart);
+        mountMenu();
+        await wrapper.findAll("button.account-item").find(b => b.text().includes("Order again")).trigger("click");
+        await flushPromises();
+        expect(axios.post).not.toHaveBeenCalled();
+        expect(store.state.reorderAsk).toEqual({ orderId: 42, restaurant: LAST_ORDER.restaurant });
     });
 
     it("logs out and reloads the home page", async () => {
@@ -165,7 +238,11 @@ describe("utils", () => {
 describe("MenuMobile account (under 600px the header has no avatar)", () => {
     const mountDrawer = () => {
         store.commit("toggleMenuMobile");
-        wrapper = mount(MenuMobile, { global: { plugins: [store], stubs: { RouterLink: RouterLinkStub, Transition: false } }, attachTo: document.body });
+        router.push.mockReset();
+        wrapper = mount(MenuMobile, {
+            global: { plugins: [store], stubs: { RouterLink: RouterLinkStub, Transition: false }, mocks: { $router: router } },
+            attachTo: document.body
+        });
         return wrapper;
     };
     const hrefs = () => wrapper.findAll("a.drawer-link").map(a => a.attributes("href"));
@@ -187,6 +264,35 @@ describe("MenuMobile account (under 600px the header has no avatar)", () => {
         expect(block.find("button.drawer-logout").exists()).toBe(true);
     });
 
+    it("puts the account before the links shared with guests and the partner note last", () => {
+        store.commit("setUser", MARIO);
+        mountDrawer();
+        const blocks = [...wrapper.find(".drawer").element.children].map(e => e.className);
+        expect(blocks.indexOf("drawer-nav drawer-account")).toBeLessThan(blocks.indexOf("drawer-nav"));
+        expect(blocks.at(-1)).toBe("drawer-foot");
+    });
+
+    it("no longer lists Add your restaurant (the note at the bottom invites partners)", () => {
+        mountDrawer();
+        expect(hrefs().filter(Boolean)).toEqual(["/login"]);
+        expect(wrapper.find(".drawer-foot").text()).toContain("Own a restaurant?");
+    });
+
+    it("Order again closes the drawer and puts the last order in the bag", async () => {
+        store.commit("setUser", { ...MARIO, last_order: LAST_ORDER });
+        store.commit("setCartMode", "server");
+        axios.post.mockResolvedValue(CART_ANSWER);
+        mountDrawer();
+        const item = wrapper.findAll(".drawer-account button.drawer-button").find(b => b.text().includes("Order again"));
+        expect(item.text()).toContain("Sushi Kreis 4");
+
+        await item.trigger("click");
+        await flushPromises();
+        expect(store.state.menuMobile).toBe(false);
+        expect(axios.post).toHaveBeenCalledWith("/api/cart/reorder/42", { replace: false });
+        expect(router.push).toHaveBeenCalledWith({ name: "cart" });
+    });
+
     it("links partners to their area, without My orders", () => {
         store.commit("setUser", { ...MARIO, role: "restaurateur", home: "/admin" });
         mountDrawer();
@@ -206,5 +312,43 @@ describe("MenuMobile account (under 600px the header has no avatar)", () => {
         expect(axios.post).toHaveBeenCalledWith("/logout");
         expect(store.state.menuMobile).toBe(false);
         expect(assign).toHaveBeenCalledWith("/");
+    });
+});
+
+describe("ReorderConfirm (dev/PIANO_RIORDINO.md)", () => {
+    const mountConfirm = () => {
+        router.push.mockReset();
+        wrapper = mount(ReorderConfirm, { global: { plugins: [store], mocks: { $router: router } }, attachTo: document.body });
+        return wrapper;
+    };
+
+    it("names both restaurants, replaces the bag once confirmed and opens it", async () => {
+        store.commit("setCartMode", "server");
+        store.commit("setServerCart", { ...CART_ANSWER.data.cart, restaurant: { id: 7, slug: "mc-donalds", name: "Mc Donald's" } });
+        mountConfirm();
+        expect(wrapper.find("[role='alertdialog']").exists()).toBe(false);
+
+        store.commit("askReorder", { orderId: 42, restaurant: LAST_ORDER.restaurant });
+        await flushPromises();
+        expect(wrapper.find("#reorder-text").text()).toContain("Mc Donald's");
+        expect(wrapper.find("#reorder-text").text()).toContain("Sushi Kreis 4");
+
+        axios.post.mockResolvedValue(CART_ANSWER);
+        await wrapper.find(".ui-btn--primary").trigger("click");
+        await flushPromises();
+        expect(axios.post).toHaveBeenCalledWith("/api/cart/reorder/42", { replace: true });
+        expect(router.push).toHaveBeenCalledWith({ name: "cart" });
+        expect(store.state.reorderAsk).toBeNull();
+    });
+
+    it("keeps the bag on cancel", async () => {
+        store.commit("setCartMode", "server");
+        mountConfirm();
+        store.commit("askReorder", { orderId: 42, restaurant: LAST_ORDER.restaurant });
+        await flushPromises();
+        await wrapper.find(".ui-btn--outline").trigger("click");
+        await flushPromises();
+        expect(axios.post).not.toHaveBeenCalled();
+        expect(store.state.reorderAsk).toBeNull();
     });
 });

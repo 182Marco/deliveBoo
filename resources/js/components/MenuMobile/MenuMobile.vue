@@ -25,6 +25,58 @@
                 </button>
             </div>
 
+            <!-- logged in: the account first, then the links shared with guests -->
+            <nav v-if="user" class="drawer-nav drawer-account" :aria-label="t('account.menu', { name: user.name })">
+                <p class="drawer-who">
+                    <span class="drawer-who-label">{{ t("account.signedIn") }}</span>
+                    <span class="drawer-who-name">{{ fullName }}</span>
+                </p>
+                <router-link
+                    v-if="user.role === 'customer'"
+                    :to="{ name: 'myOrders' }"
+                    class="drawer-link"
+                    @click="toggleMenuMobile"
+                >
+                    <span class="drawer-link-icon"><Icon name="receipt" /></span>
+                    {{ t("account.orders") }}
+                    <Icon class="drawer-link-arrow" name="chevron-right" :size="18" />
+                </router-link>
+                <!-- one click: the bag becomes the last order (dev/PIANO_RIORDINO.md) -->
+                <button
+                    v-if="lastOrder"
+                    type="button"
+                    class="drawer-link drawer-button"
+                    :aria-label="t('account.orderAgainFrom', { restaurant: lastOrder.restaurant.name })"
+                    @click="orderAgain"
+                >
+                    <span class="drawer-link-icon"><Icon name="repeat" /></span>
+                    <span class="drawer-link-text">
+                        {{ t("account.orderAgain") }}
+                        <span class="drawer-link-sub">{{ lastOrder.restaurant.name }}</span>
+                    </span>
+                    <Icon class="drawer-link-arrow" name="chevron-right" :size="18" />
+                </button>
+                <router-link
+                    v-if="user.role === 'customer'"
+                    :to="{ name: 'saved' }"
+                    class="drawer-link"
+                    @click="toggleMenuMobile"
+                >
+                    <span class="drawer-link-icon"><Icon name="heart" /></span>
+                    {{ t("account.saved") }}
+                    <Icon class="drawer-link-arrow" name="chevron-right" :size="18" />
+                </router-link>
+                <a v-for="link in accountLinks" :key="link.text" :href="link.href" class="drawer-link">
+                    <span class="drawer-link-icon"><Icon :name="link.icon" /></span>
+                    {{ t(link.text) }}
+                    <Icon class="drawer-link-arrow" name="chevron-right" :size="18" />
+                </a>
+                <button type="button" class="drawer-link drawer-button drawer-logout" @click="onLogout">
+                    <span class="drawer-link-icon"><Icon name="logout" /></span>
+                    {{ t("account.logout") }}
+                </button>
+            </nav>
+
             <nav class="drawer-nav" :aria-label="t('nav.mobile')">
                 <router-link
                     v-for="link in routeLinks"
@@ -42,42 +94,6 @@
                     {{ t(link.text) }}
                     <Icon class="drawer-link-arrow" name="chevron-right" :size="18" />
                 </a>
-            </nav>
-
-            <nav v-if="user" class="drawer-nav drawer-account" :aria-label="t('account.menu', { name: user.name })">
-                <p class="drawer-who">
-                    <span class="drawer-who-label">{{ t("account.signedIn") }}</span>
-                    <span class="drawer-who-name">{{ fullName }}</span>
-                </p>
-                <router-link
-                    v-if="user.role === 'customer'"
-                    :to="{ name: 'myOrders' }"
-                    class="drawer-link"
-                    @click="toggleMenuMobile"
-                >
-                    <span class="drawer-link-icon"><Icon name="receipt" /></span>
-                    {{ t("account.orders") }}
-                    <Icon class="drawer-link-arrow" name="chevron-right" :size="18" />
-                </router-link>
-                <router-link
-                    v-if="user.role === 'customer'"
-                    :to="{ name: 'saved' }"
-                    class="drawer-link"
-                    @click="toggleMenuMobile"
-                >
-                    <span class="drawer-link-icon"><Icon name="heart" /></span>
-                    {{ t("account.saved") }}
-                    <Icon class="drawer-link-arrow" name="chevron-right" :size="18" />
-                </router-link>
-                <a v-for="link in accountLinks" :key="link.text" :href="link.href" class="drawer-link">
-                    <span class="drawer-link-icon"><Icon :name="link.icon" /></span>
-                    {{ t(link.text) }}
-                    <Icon class="drawer-link-arrow" name="chevron-right" :size="18" />
-                </a>
-                <button type="button" class="drawer-link drawer-logout" @click="onLogout">
-                    <span class="drawer-link-icon"><Icon name="logout" /></span>
-                    {{ t("account.logout") }}
-                </button>
             </nav>
 
             <div class="drawer-foot">

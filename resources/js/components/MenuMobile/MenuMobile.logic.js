@@ -1,7 +1,7 @@
 import { mapActions, mapMutations, mapState } from "vuex";
 import { Icon } from "../Icon";
 import { Logo } from "../Logo";
-import { t } from "../../utils";
+import { startReorder, t } from "../../utils";
 import { accountAreaLink, fullName } from "../AccountMenu/AccountMenu.utils.js";
 
 // pages of the SPA (router) and pages served by Laravel (full reload); texts are keys of t()
@@ -12,11 +12,8 @@ const ROUTE_LINKS = [
     { to: { name: "cart" }, icon: "bag", text: "nav.bag" }
 ];
 
-const PAGE_LINKS = [
-    // partner CTAs preselect the restaurateur sign-up; one login page for every account
-    { href: "/register?role=restaurateur", icon: "plus", text: "nav.addRestaurant" },
-    { href: "/login", icon: "user", text: "nav.login" }
-];
+// one login page for every account; the partner invite is only the note at the bottom (drawer-foot)
+const PAGE_LINKS = [{ href: "/login", icon: "user", text: "nav.login" }];
 
 const menuMobileLogic = {
     name: "MenuMobile",
@@ -33,6 +30,10 @@ const menuMobileLogic = {
         // under 600px the header has no room for the avatar: the account lives here
         fullName() {
             return fullName(this.user);
+        },
+        // { id, restaurant: { name, slug } } of /api/me, customers only
+        lastOrder() {
+            return this.user?.role === "customer" ? (this.user.last_order ?? null) : null;
         },
         accountLinks() {
             if (!this.user) return [];
@@ -56,6 +57,11 @@ const menuMobileLogic = {
         ...mapMutations(["toggleMenuMobile"]),
         ...mapActions(["logoutUser"]),
         t,
+        orderAgain() {
+            const order = this.lastOrder;
+            this.toggleMenuMobile();
+            startReorder({ store: this.$store, router: this.$router }, { orderId: order.id, restaurant: order.restaurant });
+        },
         async onLogout() {
             this.toggleMenuMobile();
             await this.logoutUser();
