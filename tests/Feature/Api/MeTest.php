@@ -34,7 +34,7 @@ class MeTest extends TestCase
             ->assertJsonPath('user.home', '/')
             ->assertJsonPath('user.avatar_seed', $mario->avatarSeed());
         $this->assertEqualsCanonicalizing(
-            ['id', 'name', 'last_name', 'email', 'phone', 'last_address', 'role', 'home', 'avatar_url', 'avatar_seed', 'avatar_overrides'],
+            ['id', 'name', 'last_name', 'email', 'phone', 'last_address', 'last_order', 'role', 'home', 'avatar_url', 'avatar_seed', 'avatar_overrides'],
             array_keys($response->json('user')),
         );
         $this->assertStringNotContainsString('google-123', $response->getContent());
@@ -49,6 +49,25 @@ class MeTest extends TestCase
         // partners order as guests: nothing to propose
         $owner = User::where('role', User::RESTAURATEUR)->firstOrFail();
         $this->actingAs($owner)->getJson('/api/me')->assertOk()->assertJsonPath('user.last_address', null);
+    }
+
+    public function testCustomerGetsTheLastOrderToReorder()
+    {
+        $mario = $this->mario();
+        $last = $mario->orders()->whereNotNull('restaurant_id')->latest()->latest('id')->firstOrFail();
+
+        $this->actingAs($mario)->getJson('/api/me')->assertOk()
+            ->assertJsonPath('user.last_order.id', $last->id)
+            ->assertJsonPath('user.last_order.restaurant.slug', $last->restaurant->slug);
+        $owner = User::where('role', User::RESTAURATEUR)->firstOrFail();
+        $this->actingAs($owner)->getJson('/api/me')->assertOk()->assertJsonPath('user.last_order', null);
+    }
+
+    public function testCustomerWithoutOrdersHasNoLastOrder()
+    {
+        $fresh = User::factory()->create();
+
+        $this->actingAs($fresh)->getJson('/api/me')->assertOk()->assertJsonPath('user.last_order', null);
     }
 
     public function testPartnerAndAdminGetTheirHome()

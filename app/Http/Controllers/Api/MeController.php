@@ -36,6 +36,8 @@ class MeController extends Controller
             'last_address' => $user->hasRole(User::CUSTOMER)
                 ? $user->orders()->latest()->latest('id')->value('customer_address')
                 : null,
+            // "Order again" of the account menu (dev/PIANO_RIORDINO.md): the last order of a restaurant that still exists
+            'last_order' => $user->hasRole(User::CUSTOMER) ? self::lastOrder($user) : null,
             'role' => $user->role,
             // where the account menu sends partners and admins (the site is the customers' home)
             'home' => $user->homePath(),
@@ -44,5 +46,14 @@ class MeController extends Controller
             'avatar_seed' => $user->avatarSeed(),
             'avatar_overrides' => (object) $user->avatarOverrides(),
         ];
+    }
+
+    /** id and restaurant of the newest order whose restaurant still exists, or null */
+    private static function lastOrder(User $user): ?array
+    {
+        $order = $user->orders()->whereNotNull('restaurant_id')->with('restaurant:id,name,slug')
+            ->latest()->latest('id')->first(['id', 'restaurant_id', 'created_at']);
+
+        return $order?->restaurant ? ['id' => $order->id, 'restaurant' => $order->restaurant->only(['name', 'slug'])] : null;
     }
 }

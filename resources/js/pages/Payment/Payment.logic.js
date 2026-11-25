@@ -79,7 +79,7 @@ const paymentLogic = {
         }
     },
     methods: {
-        ...mapActions(["clearCart"]),
+        ...mapActions(["clearCart", "loadUser"]),
         formatPrice,
         t,
         fieldError(key) {
@@ -167,6 +167,8 @@ const paymentLogic = {
                 this.errors = {};
                 Object.assign(this.$data, emptyCustomer());
                 this.clearCart();
+                // the account menu offers "Order again" for this new order (dev/PIANO_RIORDINO.md)
+                if (this.user) this.loadUser();
                 this.$router.push({ name: "success", query: paymentReceipt(response, this.driver, this.testMode) });
             } catch (error) {
                 // network error: cart and page stay, the customer can try again
