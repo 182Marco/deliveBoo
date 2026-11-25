@@ -1,7 +1,11 @@
 import axios from "axios";
 
-// the logged-in account (null for guests): same session cookie as the Laravel pages (Sanctum SPA mode)
-const fetchMe = async () => (await axios.get("/api/me")).data.user;
+// the logged-in account (null for guests): same session cookie as the Laravel pages (Sanctum SPA mode),
+// and whether the login invites may offer the demo accounts (config/demo.php)
+const fetchMe = async () => {
+    const { data } = await axios.get("/api/me");
+    return { user: data.user ?? null, demoLogin: !!data.demo_login };
+};
 
 // laravel/ui logout; axios adds the X-XSRF-TOKEN header itself (same origin)
 const logout = async () => {

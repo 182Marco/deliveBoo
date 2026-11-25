@@ -4,3 +4,4 @@ export { createCardForm } from "./payments.js";
 export { fetchMe, fetchMyOrders, logout } from "./account.js";
 export { clearServerCart, deleteCartItem, fetchCart, importCart, putCartItem, sendCartItemOnUnload } from "./cart.js";
 export { fetchRestaurantReviews, saveReview } from "./reviews.js";
+export { fetchSaved, saveItem, unsaveItem } from "./saved.js";

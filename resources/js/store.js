@@ -7,11 +7,14 @@ import {
     fetchMe,
     fetchRestaurantMenu,
     fetchRestaurantsByTypes,
+    fetchSaved,
     fetchTypes,
     importCart,
     logout,
     putCartItem,
-    sendCartItemOnUnload
+    saveItem,
+    sendCartItemOnUnload,
+    unsaveItem
 } from "./api";
 import {
     canAddPlate,
@@ -55,7 +58,13 @@ const state = () => ({
     restPagination: {},
     menuPagination: {},
     // logged-in account from /api/me (null = guest); never saved in localStorage
-    user: null
+    user: null,
+    // the login invites offer the demo accounts (/api/me demo_login)
+    demoLogin: false,
+    // "Saved" of a customer (PIANO_PREFERITI.md): ids with a heart, by kind ("restaurant" | "plate")
+    saved: { restaurant: [], plate: [] },
+    // invite to log in after a heart touched by a guest: { name } of what they wanted to save
+    loginPrompt: null
 });
 
 const getters = {
@@ -71,7 +80,10 @@ const getters = {
     cartAmount: (state, getters) => linesTotal(getters.cartLines),
     // { id, slug } of the restaurant of the cart, null when empty
     cartRestaurant: (state, getters) => linesRestaurant(getters.cartLines),
-    portionsOf: (state, getters) => plateId => getters.cartLines.find(l => l.plate.id == plateId)?.quantity ?? 0
+    portionsOf: (state, getters) => plateId => getters.cartLines.find(l => l.plate.id == plateId)?.quantity ?? 0,
+    // hearts are for guests (invite to log in) and customers; partners and admins never see them
+    canSave: state => !state.user || state.user.role === "customer",
+    isSaved: state => (kind, id) => state.saved[kind]?.includes(Number(id)) ?? false
 };
 
 const mutations = {
@@ -146,7 +158,72 @@ const mutations = {
     },
     setUser: (state, user) => {
         state.user = user;
+        // the hearts belong to the account: gone with it
+        if (user?.role !== "customer") state.saved = { restaurant: [], plate: [] };
+    },
+    setDemoLogin: (state, on) => {
+        state.demoLogin = on;
+    },
+    setSavedIds: (state, { restaurant, plate }) => {
+        state.saved = { restaurant: restaurant.map(Number), plate: plate.map(Number) };
+    },
+    setSaved: (state, { kind, id, on }) => {
+        const ids = state.saved[kind].filter(e => e !== Number(id));
+        state.saved = { ...state.saved, [kind]: on ? [...ids, Number(id)] : ids };
+    },
+    openLoginPrompt: (state, prompt) => {
+        state.loginPrompt = prompt;
+    },
+    closeLoginPrompt: state => {
+        state.loginPrompt = null;
     }
+};
+
+// --- "Saved" (PIANO_PREFERITI.md): a heart shows at once, then goes to the server. Clicks on the same
+// item are sent one after the other (never a DELETE overtaken by its PUT); after an error the ids
+// come again from the server, which is always right. Guests get the login invite, nothing is sent.
+const createSavedActions = () => {
+    const chains = {};
+
+    return {
+        loadSaved: async ({ state, commit }) => {
+            if (state.user?.role !== "customer") return;
+            try {
+                const data = await fetchSaved();
+                commit("setSavedIds", {
+                    restaurant: (data?.restaurants ?? []).map(e => e.id),
+                    plate: (data?.plates ?? []).map(e => e.id)
+                });
+            } catch (error) {
+                console.error(error);
+            }
+        },
+        toggleSaved: ({ state, getters, commit, dispatch }, { kind, id, name = "" }) => {
+            if (!state.user) {
+                commit("openLoginPrompt", { name });
+                return Promise.resolve();
+            }
+            if (!getters.canSave) return Promise.resolve();
+
+            const on = !getters.isSaved(kind, id);
+            commit("setSaved", { kind, id, on });
+
+            const key = `${kind}:${id}`;
+            const send = () => (on ? saveItem(kind, id) : unsaveItem(kind, id));
+            const run = (chains[key] ?? Promise.resolve()).then(send).catch(error => {
+                console.error(error);
+                if (error.response?.status === 401) {
+                    // the session expired: a guest again, invited to log in
+                    commit("setUser", null);
+                    commit("openLoginPrompt", { name });
+                    return;
+                }
+                return dispatch("loadSaved");
+            });
+            chains[key] = run;
+            return run;
+        }
+    };
 };
 
 // --- cart: the only way components change it (dev/PIANO_CARRELLO.md) ---
@@ -353,13 +430,16 @@ const actions = {
         }
     },
     // asked on every load: the session lives in the Laravel cookie, not in the store
-    loadUser: async ({ commit }) => {
+    loadUser: async ({ commit, dispatch }) => {
         try {
-            commit("setUser", await fetchMe());
+            const { user, demoLogin } = await fetchMe();
+            commit("setUser", user);
+            commit("setDemoLogin", demoLogin);
         } catch (error) {
             // 403 = banned account, logged out by the server
             commit("setUser", null);
         }
+        await dispatch("loadSaved");
     },
     logoutUser: async ({ commit }) => {
         try {
@@ -381,7 +461,20 @@ const actions = {
 
 // kept in localStorage: not the account (a stale or shared browser must not show it), not the server
 // cart (the server has it) and not the open warning; the local cart only matters while the server cart is off
-const persisted = ({ user, cartMode, serverCart, cartOverrides, cartNotices, cartOffline, warn, ...rest }) => rest;
+// nor the hearts and the login invite (they belong to the session)
+const persisted = ({
+    user,
+    cartMode,
+    serverCart,
+    cartOverrides,
+    cartNotices,
+    cartOffline,
+    warn,
+    demoLogin,
+    saved,
+    loginPrompt,
+    ...rest
+}) => rest;
 
 // a new store for each app (and test): the state is restored from localStorage ("vuex")
 const createAppStore = () =>
@@ -390,7 +483,7 @@ const createAppStore = () =>
         state,
         getters,
         mutations,
-        actions: { ...actions, ...createCartActions() }
+        actions: { ...actions, ...createCartActions(), ...createSavedActions() }
     });
 
 export { createAppStore };
