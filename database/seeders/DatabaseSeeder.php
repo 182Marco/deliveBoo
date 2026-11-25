@@ -41,6 +41,8 @@ class DatabaseSeeder extends Seeder
             OrderHistorySeeder::class,
             // registered customers and the history of the demo customer (orders.user_id)
             CustomerProfilesSeeder::class,
+            // hearts of the demo customer on the places and dishes he orders most
+            SavedSeeder::class,
             // the demo restaurateur's group: years of orders, customers and reviews (Federico Romiti)
             DemoOwnerHistorySeeder::class,
             // reviews of the delivered orders of those accounts (and the rating of every restaurant)

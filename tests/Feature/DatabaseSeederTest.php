@@ -25,13 +25,13 @@ class DatabaseSeederTest extends TestCase
     private $tables = [
         'users', 'types', 'restaurants', 'plates', 'orders', 'order_plate', 'restaurant_type', 'reviews',
         'ingredients', 'plate_ingredient', 'allergens', 'allergen_ingredient', 'allergen_plate',
-        'dietary_tags', 'dietary_tag_plate', 'opening_hours',
+        'dietary_tags', 'dietary_tag_plate', 'opening_hours', 'saved_restaurants', 'saved_plates',
     ];
 
     private const SEEDERS = [
         'AllergensSeeder', 'DietaryTagsSeeder', 'IngredientsSeeder', 'UsersTableSeeder', 'TypesTableSeeder',
         'RestaurantsTableSeeder', 'LegacyRestaurantDetailsSeeder', 'PlatesTableSeeder', 'LegacyPlateDetailsSeeder', 'OwnersSeeder',
-        'CatalogRestaurantsSeeder', 'MenusSeeder', 'OrdersTableSeeder', 'OrderHistorySeeder', 'CustomerProfilesSeeder', 'DemoOwnerHistorySeeder', 'ReviewsSeeder',
+        'CatalogRestaurantsSeeder', 'MenusSeeder', 'OrdersTableSeeder', 'OrderHistorySeeder', 'CustomerProfilesSeeder', 'SavedSeeder', 'DemoOwnerHistorySeeder', 'ReviewsSeeder',
     ];
 
     // the shared test database is seeded once (tests/TestCase.php): start these tests from empty
@@ -39,7 +39,7 @@ class DatabaseSeederTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        foreach (['order_plate', 'dietary_tag_plate', 'allergen_plate', 'plate_ingredient', 'allergen_ingredient', 'restaurant_type',
+        foreach (['saved_restaurants', 'saved_plates', 'order_plate', 'dietary_tag_plate', 'allergen_plate', 'plate_ingredient', 'allergen_ingredient', 'restaurant_type',
                   'opening_hours', 'reviews', 'orders', 'plates', 'restaurants', 'ingredients', 'allergens', 'dietary_tags', 'types', 'users'] as $table) {
             DB::table($table)->delete();
         }
@@ -175,6 +175,22 @@ class DatabaseSeederTest extends TestCase
 
         // "visible" always follows availability
         $this->assertSame(0, DB::table('plates')->whereRaw("(availability = 'available') <> (visible = 1)")->count());
+    }
+
+    public function testTheDemoCustomerSavedWhatHeOrdersMost()
+    {
+        $this->seed();
+        $mario = User::where('email', config('demo.accounts.customer.email'))->firstOrFail();
+
+        $saved = $mario->savedRestaurants()->pluck('restaurants.id');
+        $this->assertCount(\Database\Seeders\SavedSeeder::RESTAURANTS, $saved);
+        $this->assertSame([], $saved->diff($mario->orders()->pluck('restaurant_id'))->values()->all());
+        $this->assertGreaterThan(0, $mario->savedPlates()->count());
+
+        // a heart removed in the demo is not put back by the next seed
+        $mario->savedRestaurants()->detach($saved->first());
+        $this->seed('SavedSeeder');
+        $this->assertCount(\Database\Seeders\SavedSeeder::RESTAURANTS - 1, $mario->savedRestaurants()->get());
     }
 
     public function testTheDemoAccountKeepsItsRestaurantsAndGetsItsGroup()
