@@ -581,7 +581,13 @@
     overflow: hidden;
 }
 
-/* ---------- modal ---------- */
+/* ---------- overlays: modals and sheets ----------
+   One motion for every overlay of the app (Vue and Blade), 0.2s both ways (--duration-overlay):
+   - modal (.ui-modal, centred): fades in decelerating (--ease-enter), fades out accelerating (--ease-exit);
+   - sheet (.ui-modal--sheet, phones < 600px): slides up from the bottom edge and slows down on arrival,
+     leaves downwards starting slow and arriving fast; from 600px it is a centred modal and fades.
+   The scrim (::before of the backdrop) always fades, alone. Leaving: JS adds the --leaving classes and removes the overlay when the
+   animation ends (utils/overlay.js: leaveOverlay) */
 .ui-modal-backdrop {
     position: fixed;
     inset: 0;
@@ -589,8 +595,26 @@
     display: grid;
     place-items: center;
     padding: var(--gutter);
+}
+
+/* the scrim is its own layer: it fades without fading the sheet or modal on top of it */
+.ui-modal-backdrop::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
     background-color: var(--scrim);
-    animation: ui-fade-in var(--duration) var(--ease);
+    animation: ui-fade-in var(--duration-overlay) var(--ease-enter);
+}
+
+/* phones: the sheet sits on the bottom edge, as wide as the screen */
+.ui-modal-backdrop--sheet {
+    align-items: end;
+    padding: 0;
+}
+
+.ui-modal-backdrop--leaving::before {
+    animation: ui-fade-out var(--duration-overlay) var(--ease-exit) forwards;
 }
 
 .ui-modal {
@@ -600,7 +624,23 @@
     border-radius: var(--radius-lg);
     background-color: var(--surface);
     box-shadow: var(--shadow-lg);
-    animation: ui-rise-in var(--duration) var(--ease);
+    animation: ui-fade-in var(--duration-overlay) var(--ease-enter);
+}
+
+.ui-modal--sheet {
+    max-width: none;
+    max-height: 100dvh;
+    overflow-y: auto;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    animation: ui-sheet-in var(--duration-overlay) var(--ease-enter);
+}
+
+.ui-modal--leaving {
+    animation: ui-fade-out var(--duration-overlay) var(--ease-exit) forwards;
+}
+
+.ui-modal--sheet-leaving {
+    animation: ui-sheet-out var(--duration-overlay) var(--ease-exit) forwards;
 }
 
 .ui-modal-actions {
@@ -608,6 +648,25 @@
     display: flex;
     flex-direction: column;
     margin-top: var(--space-4);
+}
+
+/* from 600px a sheet is a centred modal: same fade as every modal */
+@media (min-width: 600px) {
+    .ui-modal-backdrop--sheet {
+        align-items: center;
+        padding: var(--gutter);
+    }
+
+    .ui-modal--sheet {
+        max-width: 480px;
+        max-height: calc(100dvh - 2 * var(--gutter));
+        border-radius: var(--radius-lg);
+        animation-name: ui-fade-in;
+    }
+
+    .ui-modal--sheet-leaving {
+        animation-name: ui-fade-out;
+    }
 }
 
 /* ---------- pagination ---------- */
@@ -711,6 +770,34 @@
     }
     to {
         opacity: 1;
+    }
+}
+
+@keyframes ui-fade-out {
+    from {
+        opacity: 1;
+    }
+    to {
+        opacity: 0;
+    }
+}
+
+/* the bottom sheet of the overlays (phones) */
+@keyframes ui-sheet-in {
+    from {
+        transform: translateY(100%);
+    }
+    to {
+        transform: none;
+    }
+}
+
+@keyframes ui-sheet-out {
+    from {
+        transform: none;
+    }
+    to {
+        transform: translateY(100%);
     }
 }
 
