@@ -12,6 +12,9 @@ const cardInView = (scrollLeft, step) => (step > 0 ? Math.round(scrollLeft / ste
 // strict equality with one of the demo emails (no trimming, no case folding)
 const isDemoEmail = (value, emails) => emails.includes(value);
 
+// "/login?demo=1" (the "test user" links of the site, PIANO_PREFERITI.md) opens the dialog at once
+const shouldAutoOpen = search => new URLSearchParams(search).get("demo") === "1";
+
 // the native dialog when the browser has it (focus trap, Esc, inert page), otherwise the open attribute
 const openDialog = dialog => (typeof dialog.showModal === "function" ? dialog.showModal() : dialog.setAttribute("open", ""));
 const closeDialog = dialog => (typeof dialog.close === "function" ? dialog.close() : dialog.removeAttribute("open"));
@@ -23,7 +26,7 @@ const fill = (input, value) => {
     input.dispatchEvent(new Event("change", { bubbles: true }));
 };
 
-const initDemoAccounts = root => {
+const initDemoAccounts = (root, search = "") => {
     const trigger = root.querySelector("[data-demo-open]");
     const dialog = root.getElementById ? root.getElementById("demoDialog") : root.querySelector("#demoDialog");
     const form = trigger?.closest("form");
@@ -55,11 +58,12 @@ const initDemoAccounts = root => {
         dot.addEventListener("click", () => items[i]?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "start" }))
     );
 
-    trigger.addEventListener("click", () => {
+    const open = () => {
         if (list) list.scrollLeft = 0;
         markDot(0);
         openDialog(dialog);
-    });
+    };
+    trigger.addEventListener("click", open);
     dialog.querySelector("[data-demo-close]")?.addEventListener("click", () => closeDialog(dialog));
     // a click on the backdrop (outside the panel) closes it
     dialog.addEventListener("click", event => {
@@ -82,10 +86,11 @@ const initDemoAccounts = root => {
     email.addEventListener("input", sync);
     // old('email') after a failed login may already be a demo account
     sync();
+    if (shouldAutoOpen(search)) open();
 
     return { sync };
 };
 
-initDemoAccounts(document);
+initDemoAccounts(document, window.location.search);
 
-export { cardInView, initDemoAccounts, isDemoEmail };
+export { cardInView, initDemoAccounts, isDemoEmail, shouldAutoOpen };

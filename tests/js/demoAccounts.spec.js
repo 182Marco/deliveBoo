@@ -1,7 +1,7 @@
 // Login page: "Use test users" and the demo accounts dialog (resources/js/jsBack/demoAccounts.js,
 // markup of resources/views/components/demo-accounts.blade.php).
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { cardInView, initDemoAccounts, isDemoEmail } from "../../resources/js/jsBack/demoAccounts.js";
+import { cardInView, initDemoAccounts, isDemoEmail, shouldAutoOpen } from "../../resources/js/jsBack/demoAccounts.js";
 
 const ACCOUNTS = [
     ["admin@foodsy.test", "foodsy-admin"],
@@ -9,7 +9,7 @@ const ACCOUNTS = [
     ["customer@foodsy.test", "foodsy-demo"]
 ];
 
-const page = (email = "") => {
+const page = (email = "", search = "") => {
     document.body.innerHTML = `
         <form>
             <input id="email" name="email" type="email" value="${email}">
@@ -24,7 +24,7 @@ const page = (email = "") => {
                 <div>${ACCOUNTS.map((_, i) => `<button type="button" class="auth-demo-dot${i ? "" : " auth-demo-dot--active"}" data-demo-dot="${i}"></button>`).join("")}</div>
             </dialog>
         </form>`;
-    initDemoAccounts(document);
+    initDemoAccounts(document, search);
 };
 
 const $ = selector => document.querySelector(selector);
@@ -124,5 +124,25 @@ describe("after a failed login", () => {
     it("does nothing on pages without the button", () => {
         document.body.innerHTML = "<form><input name='email'></form>";
         expect(initDemoAccounts(document)).toBeNull();
+    });
+});
+
+describe("/login?demo=1 from the test user links of the site", () => {
+    it("asks for the dialog only with demo=1", () => {
+        expect(shouldAutoOpen("?demo=1")).toBe(true);
+        expect(shouldAutoOpen("?back=%2Fsaved&demo=1")).toBe(true);
+        expect(shouldAutoOpen("")).toBe(false);
+        expect(shouldAutoOpen("?demo=0")).toBe(false);
+        expect(shouldAutoOpen("?demo")).toBe(false);
+    });
+
+    it("opens the dialog as soon as the page loads", () => {
+        page("", "?demo=1&back=%2Fsaved");
+        expect(dialog().open).toBe(true);
+    });
+
+    it("stays closed on a plain login page", () => {
+        page("", "?back=%2Fsaved");
+        expect(dialog().open).toBe(false);
     });
 });
