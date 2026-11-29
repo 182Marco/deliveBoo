@@ -5,7 +5,7 @@
                 <span v-if="state === 'half'" class="ui-star-half">
                     <Icon name="star" :size="size" class="ui-star" />
                     <span class="ui-star-half-fill">
-                        <Icon name="star" :size="size" filled class="ui-star ui-star--on" />
+                        <Icon name="star" :size="size" filled class="ui-star ui-star--on ui-star--clipped" />
                     </span>
                 </span>
                 <Icon

@@ -581,6 +581,11 @@
     overflow: hidden;
 }
 
+/* the full star inside the half clip keeps its own width (base.css gives svg max-width: 100%, which would squash it to half) */
+.ui-star--clipped {
+    max-width: none;
+}
+
 /* ---------- overlays: modals and sheets ----------
    One motion for every overlay of the app (Vue and Blade), 0.2s both ways (--duration-overlay):
    - modal (.ui-modal, centred): fades in decelerating (--ease-enter), fades out accelerating (--ease-exit);
