@@ -52,6 +52,14 @@
                 <dd class="adm-fact-value">{{ $plate->ingredientList->pluck('name')->implode(', ') ?: $plate->ingredients }}</dd>
             </div>
             <div class="adm-fact">
+                <dt class="adm-fact-label">{{ __('partner.plates.custom.removableTitle') }}</dt>
+                <dd class="adm-fact-value">{{ $plate->ingredientList->filter(fn ($i) => $i->pivot->removable)->pluck('name')->implode(', ') ?: __('partner.plates.custom.none') }}</dd>
+            </div>
+            <div class="adm-fact">
+                <dt class="adm-fact-label">{{ __('partner.plates.custom.extrasTitle') }}</dt>
+                <dd class="adm-fact-value">{{ $plate->extras->map(fn ($e) => __('partner.plates.custom.extraFact', ['name' => $e->ingredient->name, 'price' => number_format($e->price, 2), 'max' => $e->max_quantity]))->implode(' · ') ?: __('partner.plates.custom.none') }}</dd>
+            </div>
+            <div class="adm-fact">
                 <dt class="adm-fact-label">{{ __('partner.plates.allergens') }}</dt>
                 <dd class="adm-fact-value">
                     @if ($plate->allergen_info)

@@ -27,6 +27,8 @@
 
         @include('admin.plates.partials.details', ['plate' => null])
 
+        @include('admin.plates.partials.customization', ['plate' => null])
+
         <div class="ui-field">
             <label class="ui-label" for="img">{{ __('partner.plates.photo') }}</label>
             <input class="ui-file" type="file" name="img" id="img" accept="image/*">
@@ -43,4 +45,5 @@
         </div>
     </form>
 </div>
+@vite('resources/js/jsBack/plateExtras.js')
 @endsection

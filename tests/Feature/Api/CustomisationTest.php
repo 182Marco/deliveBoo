@@ -357,4 +357,40 @@ class CustomisationTest extends TestCase
         $this->assertSame('Onion', $line['options']['removed'][0]['name']);
         $this->assertSame('Cheddar', $line['options']['added'][0]['name']);
     }
+
+    public function testThePartnerSetsExtrasAndRemovableIngredients()
+    {
+        $owner = $this->owner();
+        $this->actingAs($owner)->patch(route('admin.plates.update', $this->plate->id), [
+            'name' => $this->plate->name,
+            'price' => $this->plate->price,
+            'description' => 'A burger.',
+            'ingredients' => 'bun, beef patty, onion, pickles',
+            'availability' => Plate::AVAILABLE,
+            'removable_sent' => 1,
+            'removable_shown' => ['bun', 'beef patty', 'onion', 'pickles'],
+            'removable' => ['pickles'],
+            'extras_sent' => 1,
+            'extras' => [
+                ['name' => 'Jalapeño', 'price' => '1.00', 'max_quantity' => 1],
+                ['name' => '', 'price' => '', 'max_quantity' => 3],
+            ],
+        ])->assertRedirect();
+
+        $plate = $this->plate->fresh(['extras.ingredient', 'ingredientList']);
+        $this->assertSame(['jalapeño'], $plate->extras->pluck('ingredient.name')->all());
+        $this->assertSame(1, $plate->extras[0]->max_quantity);
+        $this->assertSame(['pickles'], $plate->ingredientList->filter(fn ($i) => $i->pivot->removable)->pluck('name')->values()->all());
+
+        $this->actingAs($owner)->get(route('admin.plates.edit', $plate->slug))->assertOk()->assertSee('extras[0][name]', false);
+    }
+
+    public function testThePartnerFormRefusesAnExtraWithoutPrice()
+    {
+        $this->actingAs($this->owner())->patch(route('admin.plates.update', $this->plate->id), [
+            'name' => $this->plate->name, 'price' => $this->plate->price, 'description' => 'A burger.',
+            'ingredients' => 'bun', 'availability' => Plate::AVAILABLE,
+            'extras_sent' => 1, 'extras' => [['name' => 'bacon', 'price' => '', 'max_quantity' => 3]],
+        ])->assertSessionHasErrors('extras.0.price');
+    }
 }

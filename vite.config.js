@@ -19,6 +19,7 @@ export default defineConfig({
                 "resources/js/jsBack/demoAccounts.js",
                 "resources/js/jsBack/avatar.js",
                 "resources/js/jsBack/avatarEditor.js",
+                "resources/js/jsBack/plateExtras.js",
                 "resources/js/jsBack/platform/charts.js",
                 "resources/js/jsBack/platform/maps.js"
             ],

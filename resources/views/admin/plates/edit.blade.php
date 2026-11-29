@@ -30,6 +30,8 @@
 
         @include('admin.plates.partials.details', ['plate' => $plate])
 
+        @include('admin.plates.partials.customization', ['plate' => $plate])
+
         <div class="ui-field">
             <label class="ui-label" for="img">{{ __('partner.plates.photo') }}</label>
             @if ($plate->img)
@@ -50,4 +52,5 @@
     </form>
 </div>
 @include('layouts/deleteConfirm')
+@vite('resources/js/jsBack/plateExtras.js')
 @endsection

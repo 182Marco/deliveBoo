@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Admin;
 use App\Allergen;
 use App\Dietary\Derivation;
 use App\DietaryTag;
+use App\Ingredient;
 use App\Http\Controllers\Controller;
 use App\Plate;
+use App\PlateExtra;
 use App\Restaurant;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -16,6 +18,15 @@ use Illuminate\Validation\Rule;
 
 class PlateController extends Controller
 {
+    // extras a dish can offer (dev/PIANO_PERSONALIZZAZIONE.md)
+    public const MAX_EXTRAS = 15;
+
+    // highest surcharge of one portion of an extra
+    public const MAX_EXTRA_PRICE = 50;
+
+    // fields of the form that are not columns of plates
+    private const NOT_COLUMNS = ['diet', 'allergens', 'img_url', 'extras', 'extras_sent', 'removable', 'removable_sent', 'removable_shown'];
+
     // plates of a restaurant (by slug), only for its owner
     public function index($slug)
     {
@@ -50,7 +61,7 @@ class PlateController extends Controller
         }
 
         // all(), not validated(): the other fields have no rule for every key
-        $data = $this->plateData($request->except(['diet', 'allergens', 'img_url']));
+        $data = $this->plateData($request->except(self::NOT_COLUMNS));
         $data['img'] = $this->photo($request);
 
         $new_plate = new Plate($data);
@@ -72,7 +83,7 @@ class PlateController extends Controller
             return view('admin.notYours.plate');
         }
 
-        $plate->load('ingredientList', 'allergens', 'dietaryTags');
+        $plate->load('ingredientList', 'allergens', 'dietaryTags', 'extras.ingredient');
 
         return view('admin.plates.show', compact('plate'));
     }
@@ -85,7 +96,7 @@ class PlateController extends Controller
             return view('admin.notYours.plate');
         }
 
-        $plate->load('allergens', 'dietaryTags');
+        $plate->load('allergens', 'dietaryTags', 'ingredientList', 'extras.ingredient');
 
         return view('admin.plates.edit', ['plate' => $plate, ...$this->formOptions()]);
     }
@@ -102,7 +113,7 @@ class PlateController extends Controller
             'name' => ['required', Rule::unique('plates')->where('restaurant_id', $plate->restaurant_id)->whereNull('deleted_at')->ignore($id), 'max:80'],
         ]));
 
-        $data = $this->plateData($request->except(['diet', 'allergens', 'restaurant_id', 'img_url']));
+        $data = $this->plateData($request->except([...self::NOT_COLUMNS, 'restaurant_id']));
 
         // a new photo (upload or link) replaces the previous one; an uploaded file is deleted
         $photo = $this->photo($request);
@@ -163,6 +174,15 @@ class PlateController extends Controller
             'diet.*' => ['nullable', Rule::in(DietaryTag::STATUSES)],
             'allergens' => ['nullable', 'array'],
             'allergens.*' => ['nullable', Rule::in([Allergen::CONTAINS, Allergen::MAY_CONTAIN])],
+            // customisation (dev/PIANO_PERSONALIZZAZIONE.md): empty rows of the form are ignored
+            'removable' => ['nullable', 'array'],
+            'removable.*' => ['string', 'max:80'],
+            'removable_shown' => ['nullable', 'array'],
+            'removable_shown.*' => ['string', 'max:80'],
+            'extras' => ['nullable', 'array', 'max:' . self::MAX_EXTRAS],
+            'extras.*.name' => ['nullable', 'string', 'max:80'],
+            'extras.*.price' => ['nullable', 'required_with:extras.*.name', 'numeric', 'min:0', 'max:' . self::MAX_EXTRA_PRICE],
+            'extras.*.max_quantity' => ['nullable', 'integer', 'between:1,' . PlateExtra::MAX_QUANTITY],
             ...$override,
         ];
     }
@@ -197,6 +217,8 @@ class PlateController extends Controller
         return [
             'dietaryTags' => DietaryTag::orderBy('id')->get(),
             'allergens' => Allergen::orderBy('annex_number')->get(),
+            // suggestions of the extras: the verified ingredients of the registry
+            'ingredientNames' => Ingredient::verified()->orderBy('name')->pluck('name'),
         ];
     }
 
@@ -204,6 +226,17 @@ class PlateController extends Controller
     private function saveDetails(Plate $plate, Request $request): void
     {
         $plate->syncIngredients(explode(',', (string) $request->input('ingredients')));
+
+        // what the customer may leave out (sent on edit only) and the extras with their surcharge
+        if ($request->boolean('removable_sent')) {
+            $ids = fn (string $field) => $plate->ingredientList()
+                ->whereIn('name', array_map([Ingredient::class, 'normalizeName'], array_map('strval', (array) $request->input($field, []))))
+                ->pluck('ingredients.id')->all();
+            $plate->syncRemovable($ids('removable'), $ids('removable_shown'));
+        }
+        if ($request->boolean('extras_sent')) {
+            $plate->syncExtras(collect($request->input('extras', []))->filter(fn ($row) => trim((string) ($row['name'] ?? '')) !== '')->values()->all());
+        }
 
         // a declaration left as it was keeps its source; a changed one becomes the restaurant's
         $current = $plate->dietaryTags()->get()->mapWithKeys(fn ($t) => [$t->code => $t->pivot])->all();

@@ -443,6 +443,54 @@
     gap: var(--space-2) var(--space-5);
 }
 
+/* options of an order line: <x-plate-options> */
+.adm-line-options {
+    display: block;
+    font-size: var(--text-xs);
+    color: var(--ink-muted);
+}
+
+/* customisation of a dish (admin/plates/partials/customization): removable ingredients and extras */
+.adm-custom-block {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    padding: var(--space-4);
+    border-radius: var(--radius-md);
+    background-color: var(--oat);
+}
+
+.adm-extra-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* phones: name on its own row, price, portions and bin below */
+.adm-extra-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    align-items: end;
+    gap: var(--space-3);
+    padding-bottom: var(--space-3);
+    border-bottom: 1px solid var(--line-strong);
+}
+
+.adm-extra-name {
+    grid-column: 1 / -1;
+}
+
+.adm-extra-remove {
+    margin-bottom: 2px;
+}
+
+.adm-extra-add {
+    align-self: flex-start;
+}
+
 .adm-current-photo {
     width: 200px;
     aspect-ratio: 4 / 3;
@@ -1523,4 +1571,15 @@
 
 .adm-wide {
     grid-column: 1 / -1;
+}
+
+/* customisation rows: one line from 600px (name, price, portions, bin) */
+@media (min-width: 600px) {
+    .adm-extra-row {
+        grid-template-columns: minmax(0, 1fr) 8rem 6rem auto;
+    }
+
+    .adm-extra-name {
+        grid-column: auto;
+    }
 }

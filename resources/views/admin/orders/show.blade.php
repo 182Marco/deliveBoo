@@ -66,7 +66,10 @@
             <ul class="adm-lines">
                 @foreach ($data->plates as $plate)
                     <li class="adm-line">
-                        <span>@if ($plate->pivot->quantity > 1){{ $plate->pivot->quantity }} × @endif{{ $plate->name }}</span>
+                        <span>
+                            @if ($plate->pivot->quantity > 1){{ $plate->pivot->quantity }} × @endif{{ $plate->name }}
+                            <x-plate-options :options="\App\Plates\PlateOptions::ofPivot($plate->pivot)" />
+                        </span>
                         {{-- the price paid, not the current one of the menu --}}
                         <span class="ui-price">€{{ number_format($plate->pivot->quantity * $plate->pivot->unit_price, 2) }}</span>
                     </li>
