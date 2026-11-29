@@ -60,12 +60,16 @@ class CatalogRestaurantsSeeder extends Seeder
         });
     }
 
-    // weekly services by kind of place: [weekday 0 = Monday, opens, closes]
+    // weekly services by kind of place: [weekday 0 = Monday, opens, closes]; a close before the
+    // opening is after midnight. Night places (CatalogPlan::assignNight) are open every day.
     public static function hours(int $restaurantId, array $r): array
     {
         $rng = new Rng("hours:{$r['name']}");
         $closed = $rng->int(0, 6);
+        $night = $r['night'] ?? null;
         $services = match (true) {
+            $night === 'overnight' => [['11:00', '07:00']],
+            $night === 'late' => [['11:00', (new Rng("night:{$r['name']}"))->pick(['02:00', '03:00'])]],
             in_array($r['cuisine'], ['bakery', 'pastry', 'brunch'], true) => [['07:00', '19:30']],
             $r['cuisine'] === 'gelato' => [['12:00', '00:00']],
             in_array($r['segment'], ['fast_food', 'budget', 'street_food'], true) => [['11:00', $rng->pick(['23:00', '23:30', '01:00'])]],

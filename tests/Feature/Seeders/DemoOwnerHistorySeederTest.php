@@ -60,7 +60,7 @@ class DemoOwnerHistorySeederTest extends TestCase
             }
             // inside the opening hours of that weekday
             $minute = $order->created_at->hour * 60 + $order->created_at->minute;
-            $open = DB::table('opening_hours')->where('restaurant_id', $order->restaurant_id)->where('weekday', $order->created_at->dayOfWeek)->get()
+            $open = DB::table('opening_hours')->where('restaurant_id', $order->restaurant_id)->where('weekday', $order->created_at->dayOfWeekIso - 1)->get()
                 ->contains(fn ($h) => $minute >= $this->minutes($h->opens_at) && ($this->minutes($h->closes_at) <= $this->minutes($h->opens_at) || $minute < $this->minutes($h->closes_at)));
             $hasHours = DB::table('opening_hours')->where('restaurant_id', $order->restaurant_id)->exists();
             $this->assertTrue($open || ! $hasHours, "order {$order->id} outside the opening hours");

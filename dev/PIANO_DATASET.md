@@ -34,6 +34,7 @@
   - ristoranti storici con segmento, descrizione, posizione e orari (`695cf11`);
   - docs: mappa e README (`f41e951`);
   - riseed: il DB conteneva solo dati seminati (conteggi identici, 0 ordini non demo), quindi `migrate:fresh --seed` e poi `db:seed` di controllo (idempotente). Ora: 6516 piatti, 2371 righe di orari, 712 ingredienti.
+  - Orari notturni (2026-11-25, `dev/PIANO_ORARI_NOTTE.md`): `CatalogPlan::assignNight()` apre tutta la notte (11:00–07:00) il 18% dei formati casual e fino alle 02:00/03:00 il 25%; dopo il riseed nessuna mezz'ora della settimana ha meno di 18 locali aperti (6,9%). Corretto anche il giorno degli orari in `DemoOwnerHistorySeeder` (weekday 0 = lunedì). Righe di orari dopo il riseed: 2371 (verificato). Il sito li usa per l'etichetta «Closed» della pagina ristorante e per la partenza degli ordini (`App\Restaurants\OpeningSchedule`, ora di Zurigo; `dev/PIANO_PARTENZA_ORDINI.md`).
   - Nota: il ristorante storico Hyack (sushi) mantiene il suo menu scritto a mano di 21 piatti.
 - **Report di verifica (MySQL dev, dopo `migrate:fresh --seed`):**
   - integrità: 0 violazioni (proprietari, slug, tipi, piatti senza ingredienti, prezzi, quantità, righe di altri ristoranti, totali);
@@ -78,7 +79,7 @@
   - Gli 8.2 e 8.4 sono in un solo commit: la UNIQUE (`order_id`, `plate_id`) rompe il checkout senza il raggruppamento delle quantità.
 - **Problemi aperti / da decidere:**
   - Mappa: il grafico concettuale (`NODES`/`EDGES`) non ha ancora un nodo per il flusso «data/ → Support → seeder»; la tab DB è aggiornata ma non è stata controllata a vista nel browser.
-  - I ristoranti storici non hanno orari, segmento, fascia di prezzo né descrizione (scelta: non alterarli).
+  - ✅ (risolto da `695cf11`: `LegacyRestaurantDetailsSeeder`) I ristoranti storici non avevano orari, segmento, fascia di prezzo né descrizione.
   - Le descrizioni dei piatti si ripetono tra le sedi della stessa catena e tra ristoranti che scelgono la stessa variante.
   - ✅ (risolto: regole portate in `CatalogDataTest`) Il validatore dei dati sta nello scratchpad (che può essere cancellato): le sue regole andranno nel test `CatalogDataTest` (ingredienti esistenti, course, immagini, tier, segmenti).
   - Immagini: nessuna foto di champagne valida, tutte fuori tema o con marchio. Champagne e spumanti useranno `wine_white`/`wine_rose`/`wine_cellar`: limite da riportare nel report. Poche foto anche per `chinese`, `french`, `hummus`, `falafel` e `african`: si usano categorie affini (`dumplings`, `noodles`, `mezze`, `stew`, `curry`).

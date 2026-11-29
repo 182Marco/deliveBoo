@@ -56,7 +56,7 @@ class DemoOwnerHistorySeeder extends Seeder
     private const BRAND_SEASON = [
         'Aloha Poke' => 'summer', 'Da Gennarino' => 'winter', 'Trattoria da Nives' => 'winter', 'Atelier Sale e Brace' => 'festive',
     ];
-    // Sunday = 0, as opening_hours.weekday
+    // weight of the day, Sunday = 0 as gmdate('w'); opening_hours.weekday is Monday = 0 (self::hoursDay)
     private const WEEKDAYS = [1.15, 0.85, 0.85, 0.9, 1.0, 1.3, 1.35];
     // prices of the menu are today's: the history paid less (raised every January)
     private const PRICE_YEARS = [2024 => 0.93, 2025 => 0.965];
@@ -340,7 +340,7 @@ class DemoOwnerHistorySeeder extends Seeder
                 // when: a day of the month and a time inside the opening hours
                 $day = self::draw($rng, $dayCum) + 1;
                 $dayStart = gmmktime(0, 0, 0, $m, $day, $y);
-                $minute = self::orderMinute($rng, $r['hours'][(int) gmdate('w', $dayStart)] ?? [[660, 1380]]);
+                $minute = self::orderMinute($rng, $r['hours'][self::hoursDay($dayStart)] ?? [[660, 1380]]);
                 $ts = $dayStart + $minute * 60 + $rng->int(0, 59);
                 if ($ts > $to) {
                     $ts = $to - $rng->int(600, 7200);
@@ -610,8 +610,9 @@ class DemoOwnerHistorySeeder extends Seeder
 
     private static function dayWeight(array $r, int $y, int $m, int $d, bool $fine): float
     {
-        $weekday = (int) gmdate('w', gmmktime(0, 0, 0, $m, $d, $y));
-        if (empty($r['hours'][$weekday])) {
+        $dayStart = gmmktime(0, 0, 0, $m, $d, $y);
+        $weekday = (int) gmdate('w', $dayStart);
+        if (empty($r['hours'][self::hoursDay($dayStart)])) {
             return 0.0;
         }
         $w = self::WEEKDAYS[$weekday];
@@ -625,6 +626,12 @@ class DemoOwnerHistorySeeder extends Seeder
         };
 
         return $w * $special;
+    }
+
+    // index of opening_hours.weekday (Monday = 0 … Sunday = 6) of a timestamp
+    private static function hoursDay(int $ts): int
+    {
+        return (int) gmdate('N', $ts) - 1;
     }
 
     // a minute of the day inside the opening hours: lunch and dinner peaks, a quiet afternoon

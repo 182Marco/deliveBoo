@@ -2,6 +2,7 @@
 
 namespace App;
 
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -13,6 +14,9 @@ use Illuminate\Support\Str;
 #[Fillable(['name', 'description', 'price_range', 'phone', 'city', 'address', 'img'])]
 class Restaurant extends Model
 {
+    // opening hours are local times of the service area (canton of Zurich), the app runs in UTC
+    public const TIMEZONE = 'Europe/Zurich';
+
     // restaurants are opened by slug (site and admin): on collision append a counter
     public static function uniqueSlug(string $name, ?int $ignoreId = null): string
     {
@@ -46,6 +50,21 @@ class Restaurant extends Model
     {
         return $query->whereNotNull('rating_score')
             ->orderByDesc('rating_score')->orderByDesc('rating_count')->orderBy('id');
+    }
+
+    // open at a moment: a service of that weekday (0 = Monday) already started and not closed yet,
+    // or the part after midnight of a service of the day before (closes_at <= opens_at)
+    public function scopeOpenAt(Builder $query, CarbonInterface $at): Builder
+    {
+        $local = $at->copy()->setTimezone(self::TIMEZONE);
+        $day = $local->dayOfWeekIso - 1;
+        $time = $local->format('H:i:s');
+
+        return $query->whereHas('openingHours', fn (Builder $hours) => $hours->where(fn (Builder $any) => $any
+            ->where(fn (Builder $today) => $today->where('weekday', $day)->where('opens_at', '<=', $time)
+                ->where(fn (Builder $end) => $end->where('closes_at', '>', $time)->orWhereColumn('closes_at', '<=', 'opens_at')))
+            ->orWhere(fn (Builder $tail) => $tail->where('weekday', ($day + 6) % 7)
+                ->whereColumn('closes_at', '<=', 'opens_at')->where('closes_at', '>', $time))));
     }
 
     public function openingHours(): HasMany

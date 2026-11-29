@@ -20,6 +20,13 @@ final class CatalogPlan
     private const CHAIN = ['budget', 'fast_food', 'street_food', 'ethnic'];
     private const SINGLE_ONLY = ['premium', 'fine_dining', 'starred'];
 
+    // night service, so that some places are open at any hour: shares of the casual formats
+    // (bakeries, cafés and ice cream shops excluded) open all night (11:00-07:00) and until late (02:00/03:00)
+    private const NIGHT_SEGMENTS = ['fast_food', 'budget', 'street_food'];
+    private const NIGHT_EXCLUDED_CUISINES = ['bakery', 'pastry', 'brunch', 'gelato'];
+    private const NIGHT_OVERNIGHT_SHARE = 0.18;
+    private const NIGHT_LATE_SHARE = 0.25;
+
     private static array $cache = [];
 
     public static function profile(): array
@@ -112,7 +119,7 @@ final class CatalogPlan
         }
         $owners[] = $romiti;
 
-        return self::$cache[$key] = $owners;
+        return self::$cache[$key] = self::assignNight($owners);
     }
 
     /** @return array<int, array> every planned restaurant with its owner email */
@@ -181,6 +188,39 @@ final class CatalogPlan
     }
 
     // ---------------------------------------------------------------- places
+
+    // night places are picked over the whole catalog, whoever the owner is: a stable order by name
+    // inside every city, then the cities interleaved in proportion to their places, so that every
+    // city gets about the same share of night places
+    private static function assignNight(array $owners): array
+    {
+        $byCity = [];
+        foreach ($owners as $i => $owner) {
+            foreach ($owner['restaurants'] as $j => $r) {
+                if (in_array($r['segment'], self::NIGHT_SEGMENTS, true) && ! in_array($r['cuisine'], self::NIGHT_EXCLUDED_CUISINES, true)) {
+                    $byCity[$r['city']][] = [crc32("night:{$r['name']}"), $r['name'], $i, $j];
+                }
+            }
+        }
+        $turns = [];
+        foreach ($byCity as $city => $list) {
+            sort($list);
+            foreach ($list as $k => [, $name, $i, $j]) {
+                $turns[] = [($k + 0.5) / count($list), $city, $name, $i, $j];
+            }
+        }
+        sort($turns);
+        if (! $turns) {
+            return $owners;
+        }
+        $overnight = max(1, (int) round(count($turns) * self::NIGHT_OVERNIGHT_SHARE));
+        $late = max(1, (int) round(count($turns) * self::NIGHT_LATE_SHARE));
+        foreach (array_slice($turns, 0, $overnight + $late) as $n => [, , , $i, $j]) {
+            $owners[$i]['restaurants'][$j]['night'] = $n < $overnight ? 'overnight' : 'late';
+        }
+
+        return $owners;
+    }
 
     private static function branches(array $concept, int $count, array &$usedNames): array
     {
