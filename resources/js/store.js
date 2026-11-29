@@ -67,7 +67,9 @@ const state = () => ({
     // invite to log in after a heart touched by a guest: { name } of what they wanted to save
     loginPrompt: null,
     // "replace the bag with this order?" (ReorderConfirm, dev/PIANO_RIORDINO.md): { orderId, restaurant } or null
-    reorderAsk: null
+    reorderAsk: null,
+    // departure chosen in the bag (dev/PIANO_PARTENZA_ORDINI.md): { slug, at } or null = as soon as possible
+    departure: null
 });
 
 const getters = {
@@ -104,6 +106,9 @@ const mutations = {
     },
     fillRestByTypesArray: (state, restaurants) => {
         state.restByTypes = restaurants;
+    },
+    setDeparture: (state, departure) => {
+        state.departure = departure;
     },
     fillRest: (state, restaurant) => {
         state.restaurant = restaurant;

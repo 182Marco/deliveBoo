@@ -61,6 +61,8 @@
                         <dd class="bag-row-value bag-row-amount ui-price">€{{ formatPrice(total) }}</dd>
                     </div>
                 </dl>
+                <!-- for everyone: at once, at the opening of a closed restaurant, or the time chosen here -->
+                <DepartureBox v-if="restaurant?.slug" :slug="restaurant.slug" />
                 <router-link
                     v-if="!hasUnavailable"
                     :to="{ name: 'payment' }"

@@ -25,12 +25,20 @@
                         </a>
                         <span v-else class="ui-badge ui-badge--light">{{ t("reviews.noRating") }}</span>
                     </p>
+                    <!-- outside the opening hours (Zurich time): still orderable, it leaves at the opening -->
+                    <p v-if="closed" class="rest-closed">
+                        <span class="ui-badge ui-badge--saffron">
+                            <Icon name="clock" :size="14" />
+                            {{ t("menu.closed") }}
+                        </span>
+                        <span v-if="opensAt" class="rest-opens">{{ t("menu.opensAt", { when: opensAt }) }}</span>
+                    </p>
                 </div>
             </div>
         </section>
 
         <div class="rest-facts">
-            <ul class="ui-container rest-facts-list">
+            <ul :class="['ui-container', 'rest-facts-list', { 'rest-facts-list--four': closed }]">
                 <li class="rest-fact">
                     <span class="rest-fact-icon"><Icon name="pin" :size="18" /></span>
                     <span>
@@ -45,6 +53,13 @@
                         <a class="rest-phone" :href="`tel:${restaurant.location.phone}`">
                             {{ restaurant.location.phone }}
                         </a>
+                    </span>
+                </li>
+                <li v-if="closed" class="rest-fact">
+                    <span class="rest-fact-icon"><Icon name="clock" :size="18" /></span>
+                    <span>
+                        <span class="rest-fact-label">{{ t("menu.closed") }}</span>
+                        {{ t("menu.closedOrder") }}
                     </span>
                 </li>
                 <li class="rest-fact">

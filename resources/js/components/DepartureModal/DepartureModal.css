@@ -1,0 +1,86 @@
+/* sheet on phones, centred modal from 600px: ui-modal--sheet (ui.css), only the content is its own */
+.dep-modal-title {
+    margin-top: var(--space-2);
+}
+
+.dep-modal-lead {
+    margin-top: var(--space-2);
+    font-size: var(--text-sm);
+    color: var(--ink-soft);
+}
+
+.dep-asap {
+    justify-content: center;
+    width: 100%;
+    margin-top: var(--space-5);
+}
+
+.dep-group-label {
+    margin-top: var(--space-5);
+}
+
+/* the 8 days in one row that scrolls sideways (positioned: see the rail trap in AGENTS.md) */
+.dep-days {
+    position: relative;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: max-content;
+    gap: var(--space-2);
+    margin-top: var(--space-2);
+    padding-bottom: var(--space-2);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+}
+
+.dep-day {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0;
+    min-height: 52px;
+    padding: 0 var(--space-4);
+    scroll-snap-align: start;
+}
+
+.dep-day:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+.dep-day-name {
+    white-space: nowrap;
+}
+
+.dep-day-closed {
+    font-size: var(--text-xs);
+    font-weight: var(--weight-regular);
+}
+
+/* quarters of an hour: a grid that scrolls inside the sheet when the day is long */
+.dep-times {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+    gap: var(--space-2);
+    max-height: 216px;
+    margin-top: var(--space-2);
+    padding: 2px;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+}
+
+.dep-time {
+    justify-content: center;
+    padding: 0 var(--space-2);
+    font-variant-numeric: tabular-nums;
+}
+
+.dep-none {
+    margin-top: var(--space-2);
+    font-size: var(--text-sm);
+}
+
+@media (min-width: 600px) {
+    .dep-modal {
+        max-width: 560px;
+    }
+}

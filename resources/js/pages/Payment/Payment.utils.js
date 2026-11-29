@@ -112,15 +112,22 @@ const cardErrors = error => {
 
 // the cart lines ({ plate, quantity }) hold plates of one restaurant only: the first one gives the restaurant.
 // No price: the server computes the amount from the plates (one id per portion).
-const buildOrder = (lines, customer, nonce) => ({
+// scheduledFor: departure chosen in the bag (ISO) or null = the server decides (at once / at the opening)
+const buildOrder = (lines, customer, nonce, scheduledFor = null) => ({
     restaurant_id: lines[0].plate.restaurant_id,
     ...customer,
     plates: lines.flatMap(({ plate, quantity }) => Array(quantity).fill(plate.id)),
-    payment_nonce: nonce
+    payment_nonce: nonce,
+    scheduled_for: scheduledFor
 });
 
 // errors not tied to a form field (payment declined, plates not on the menu)
-const generalErrors = errors => [...(errors.payment ?? []), ...(errors.plates ?? []), ...(errors.payment_nonce ?? [])];
+const generalErrors = errors => [
+    ...(errors.payment ?? []),
+    ...(errors.plates ?? []),
+    ...(errors.payment_nonce ?? []),
+    ...(errors.scheduled_for ?? [])
+];
 
 export {
     buildOrder,

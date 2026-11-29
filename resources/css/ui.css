@@ -455,6 +455,12 @@
     color: var(--tomato);
 }
 
+/* attention, not an error: a restaurant closed right now (orders still accepted) */
+.ui-badge--saffron {
+    background-color: var(--saffron-soft);
+    color: var(--saffron-ink);
+}
+
 
 /* ---------- cards and panels ---------- */
 .ui-card {

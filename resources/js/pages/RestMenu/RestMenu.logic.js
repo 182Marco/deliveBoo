@@ -1,6 +1,6 @@
 import { mapActions, mapGetters, mapState } from "vuex";
 import { FoodImage, Icon, OrderSummary, PaginateEl, Plate, RestReviews, SaveButton, StarsBox, Warning } from "../../components";
-import { formatPrice, t } from "../../utils";
+import { currentLocale, formatPrice, t, whenLabel } from "../../utils";
 
 const restMenuLogic = {
     name: "RestMenu",
@@ -11,6 +11,14 @@ const restMenuLogic = {
         // stored average (arithmetic mean) and number of counted reviews; null average = no reviews yet
         rating() {
             return this.restaurant.rating ?? { average: null, count: 0 };
+        },
+        // closed now (opening = { open, next_opening } of the API): a label, orders still accepted
+        closed() {
+            return this.restaurant.opening?.open === false;
+        },
+        opensAt() {
+            const next = this.restaurant.opening?.next_opening;
+            return this.closed && next ? whenLabel(next, Date.now(), currentLocale(), t) : "";
         },
         amount() {
             return formatPrice(this.cartAmount);

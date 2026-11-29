@@ -66,6 +66,20 @@
     text-decoration: underline;
 }
 
+/* "Closed" and when it opens, on the dark fade of the cover */
+.rest-closed {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-sm);
+    font-weight: var(--weight-bold);
+}
+
+.rest-opens {
+    color: var(--ink-inverse);
+}
+
 /* practical facts right under the cover */
 .rest-facts {
     border-bottom: 1px solid var(--line);
@@ -226,6 +240,17 @@
 
     .rest-dishes {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    /* closed: one more fact, two by two until there is room for four */
+    .rest-facts-list--four {
+        grid-template-columns: repeat(2, auto);
+    }
+}
+
+@media (min-width: 1200px) {
+    .rest-facts-list--four {
+        grid-template-columns: repeat(4, auto);
     }
 }
 

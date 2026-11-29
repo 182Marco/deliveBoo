@@ -1,8 +1,8 @@
 import { markRaw } from "vue";
-import { mapActions, mapGetters, mapState } from "vuex";
-import { Icon, OrderSummary } from "../../components";
+import { mapActions, mapGetters, mapMutations, mapState } from "vuex";
+import { DepartureBox, Icon, OrderSummary } from "../../components";
 import { createCardForm, postOrder } from "../../api";
-import { afterAnimation, formatPrice, t } from "../../utils";
+import { afterAnimation, chosenDeparture, formatPrice, t } from "../../utils";
 import {
     CARD_FIELDS,
     CUSTOMER_FIELDS,
@@ -22,7 +22,7 @@ const COPIED_MS = 2000;
 
 const paymentLogic = {
     name: "Payment",
-    components: { Icon, OrderSummary },
+    components: { DepartureBox, Icon, OrderSummary },
     data: () => ({
         customerFields: CUSTOMER_FIELDS,
         cardFields: CARD_FIELDS,
@@ -44,8 +44,8 @@ const paymentLogic = {
         sending: false
     }),
     computed: {
-        ...mapState(["user"]),
-        ...mapGetters(["cartLines", "cartCount", "cartAmount"]),
+        ...mapState(["user", "departure"]),
+        ...mapGetters(["cartLines", "cartCount", "cartAmount", "cartRestaurant"]),
         // shown on the pay button; the server charges its own total from the db prices
         amount() {
             return formatPrice(this.cartAmount);
@@ -80,6 +80,7 @@ const paymentLogic = {
     },
     methods: {
         ...mapActions(["clearCart", "loadUser"]),
+        ...mapMutations(["setDeparture"]),
         formatPrice,
         t,
         fieldError(key) {
@@ -157,7 +158,8 @@ const paymentLogic = {
         },
         async postForm() {
             this.sending = true;
-            const order = buildOrder(this.cartLines, pickCustomer(this.$data), this.nonce);
+            const departure = chosenDeparture(this.departure, this.cartRestaurant?.slug);
+            const order = buildOrder(this.cartLines, pickCustomer(this.$data), this.nonce, departure);
             try {
                 const response = await postOrder(order);
                 if (response.errors) {
@@ -167,6 +169,7 @@ const paymentLogic = {
                 this.errors = {};
                 Object.assign(this.$data, emptyCustomer());
                 this.clearCart();
+                this.setDeparture(null);
                 // the account menu offers "Order again" for this new order (dev/PIANO_RIORDINO.md)
                 if (this.user) this.loadUser();
                 this.$router.push({ name: "success", query: paymentReceipt(response, this.driver, this.testMode) });

@@ -124,7 +124,10 @@
             </form>
 
             <div class="checkout-aside">
-                <OrderSummary readonly />
+                <OrderSummary readonly>
+                    <!-- when it leaves, as chosen in the bag (changed only there) -->
+                    <DepartureBox v-if="cartRestaurant?.slug" readonly :slug="cartRestaurant.slug" />
+                </OrderSummary>
             </div>
         </div>
         <div

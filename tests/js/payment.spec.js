@@ -214,7 +214,8 @@ describe("tokenization", () => {
             restaurant_id: 7,
             ...CUSTOMER,
             plates: [11, 12],
-            payment_nonce: "fake-valid-nonce"
+            payment_nonce: "fake-valid-nonce",
+            scheduled_for: null
         });
     });
 

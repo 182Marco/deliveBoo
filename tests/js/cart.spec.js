@@ -151,6 +151,6 @@ describe("order payload", () => {
         seed(store, FRIES, 2);
         seed(store, BURGER);
         const order = buildOrder(store.getters.cartLines, { customer_name: "Mario" }, "nonce");
-        expect(order).toEqual({ restaurant_id: 7, customer_name: "Mario", plates: [11, 11, 12], payment_nonce: "nonce" });
+        expect(order).toEqual({ restaurant_id: 7, customer_name: "Mario", plates: [11, 11, 12], payment_nonce: "nonce", scheduled_for: null });
     });
 });

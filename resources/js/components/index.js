@@ -17,6 +17,8 @@ export { OrderSummary } from "./OrderSummary";
 export { PaginateEl } from "./PaginateEl";
 export { Plate } from "./Plate";
 export { QuantityStepper } from "./QuantityStepper";
+export { DepartureBox } from "./DepartureBox";
+export { DepartureModal } from "./DepartureModal";
 export { RestaurantSearch } from "./RestaurantSearch";
 export { RestByTypes } from "./RestByTypes";
 export { RestReviews } from "./RestReviews";
