@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Order;
 use App\Plate;
+use App\Plates\PlateOptions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -50,6 +51,8 @@ class MyOrdersController extends Controller
                 'name' => $plate->name,
                 'quantity' => (int) $plate->pivot->quantity,
                 'unit_price' => (float) $plate->pivot->unit_price,
+                // what was left out and added, with the surcharges paid (null = as on the menu)
+                'options' => PlateOptions::ofPivot($plate->pivot),
             ])->values()->all(),
         ];
     }

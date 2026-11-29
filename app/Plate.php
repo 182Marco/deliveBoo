@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -77,7 +78,13 @@ class Plate extends Model
 
     public function ingredientList(): BelongsToMany
     {
-        return $this->belongsToMany(Ingredient::class, 'plate_ingredient')->withPivot('is_main', 'position')->orderByPivot('position');
+        return $this->belongsToMany(Ingredient::class, 'plate_ingredient')->withPivot('is_main', 'removable', 'position')->orderByPivot('position');
+    }
+
+    // the extras a customer can add, with their surcharge (dev/PIANO_PERSONALIZZAZIONE.md)
+    public function extras(): HasMany
+    {
+        return $this->hasMany(PlateExtra::class)->orderBy('position')->orderBy('id');
     }
 
     // what the restaurant declares: pivot status contains | may_contain
@@ -176,6 +183,42 @@ class Plate extends Model
         }
         $this->ingredientList()->sync($pivot);
         $this->forceFill(['ingredients' => $names->implode(', ')])->saveQuietly();
+    }
+
+    // Which ingredients the customer may leave out (always free): the others define the dish.
+    // Only the ingredients in $shownIds are touched (null = all): one just typed in the form keeps its default.
+    public function syncRemovable(array $ingredientIds, ?array $shownIds = null): void
+    {
+        $removable = array_map('intval', $ingredientIds);
+        $shown = $shownIds === null ? null : array_map('intval', $shownIds);
+        foreach ($this->ingredientList()->get() as $ingredient) {
+            if ($shown === null || in_array($ingredient->id, $shown, true)) {
+                $this->ingredientList()->updateExistingPivot($ingredient->id, ['removable' => in_array($ingredient->id, $removable, true)]);
+            }
+        }
+    }
+
+    // Replaces the extras with the given rows ({ name, price, max_quantity }, in order). Like
+    // syncIngredients, unknown names enter the registry as unverified; repeated names keep the first row.
+    public function syncExtras(array $rows): void
+    {
+        $rows = collect($rows)
+            ->map(fn ($row) => [...$row, 'name' => Ingredient::normalizeName((string) ($row['name'] ?? ''))])
+            ->filter(fn ($row) => $row['name'] !== '')
+            ->unique('name')
+            ->values();
+        $keep = [];
+        foreach ($rows as $i => $row) {
+            $ingredient = Ingredient::firstOrCreate(['name' => $row['name']], ['info_status' => Ingredient::UNVERIFIED]);
+            $extra = $this->extras()->firstOrNew(['ingredient_id' => $ingredient->id]);
+            $extra->fill([
+                'price' => round((float) $row['price'], 2),
+                'max_quantity' => max(1, min(PlateExtra::MAX_QUANTITY, (int) ($row['max_quantity'] ?? PlateExtra::MAX_QUANTITY))),
+                'position' => $i,
+            ])->save();
+            $keep[] = $extra->id;
+        }
+        $this->extras()->whereNotIn('id', $keep)->delete();
     }
 
     // Plates are opened by slug in the admin panel, so the slug must be unique (trashed ones too):

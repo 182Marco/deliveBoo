@@ -16,6 +16,12 @@ class CartException extends RuntimeException
 
     public const TOO_MANY = 'too_many';
 
+    // options the plate does not offer (dev/PIANO_PERSONALIZZAZIONE.md)
+    public const BAD_OPTIONS = 'bad_options';
+
+    // already config('cart.max_variants') customised versions of the plate in the cart
+    public const TOO_MANY_VARIANTS = 'too_many_variants';
+
     // reorder (POST /api/cart/reorder/{order}): the bag holds dishes and the customer did not confirm the replace
     public const NOT_EMPTY = 'cart_not_empty';
 

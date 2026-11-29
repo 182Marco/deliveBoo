@@ -6,14 +6,16 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-// One line of a cart: a plate and its number of portions (unique per cart).
-#[Fillable(['plate_id', 'quantity'])]
+// One line of a cart: a plate, its options (ids only, see App\Plates\PlateOptions) and its number
+// of portions. Unique per cart, plate and options_key: the same plate customised differently is another line.
+#[Fillable(['plate_id', 'quantity', 'options', 'options_key'])]
 class CartItem extends Model
 {
     protected function casts(): array
     {
         return [
             'quantity' => 'integer',
+            'options' => 'array',
         ];
     }
 

@@ -8,6 +8,9 @@ use App\Mail\OrderedMessage;
 use App\Order;
 use App\Payments\PaymentGateway;
 use App\Plate;
+use App\PlateExtra;
+use App\Plates\InvalidPlateOptions;
+use App\Plates\PlateOptions;
 use App\Restaurant;
 use App\Restaurants\OpeningSchedule;
 use App\User;
@@ -32,7 +35,17 @@ class OrderController extends Controller
             'customer_phone' => 'required|string|max:20',
             'customer_address' => 'required|string|max:255',
             'restaurant_id' => 'required|integer|exists:restaurants,id',
-            'plates' => 'required|array|min:1|max:100',
+            // the bag: lines with their options (dev/PIANO_PERSONALIZZAZIONE.md), or the older
+            // format with one plate id per portion (the plates as on the menu)
+            'lines' => 'required_without:plates|array|min:1|max:100',
+            'lines.*.plate_id' => 'required|integer',
+            'lines.*.quantity' => 'required|integer|min:1|max:' . config('cart.max_quantity'),
+            'lines.*.options' => 'sometimes|nullable|array',
+            'lines.*.options.remove' => 'sometimes|array|max:' . PlateOptions::MAX_REMOVED,
+            'lines.*.options.remove.*' => 'integer',
+            'lines.*.options.add' => 'sometimes|array|max:' . PlateOptions::MAX_EXTRAS,
+            'lines.*.options.add.*' => 'integer|min:0|max:' . PlateExtra::MAX_QUANTITY,
+            'plates' => 'required_without:lines|array|min:1|max:100',
             'plates.*' => 'integer',
             'payment_nonce' => 'required|string|max:255',
             // departure chosen in the bag (ISO 8601); none = as soon as possible
@@ -48,30 +61,43 @@ class OrderController extends Controller
             return response()->json(['errors' => ['restaurant_id' => [__('api.order.notAccepting')]]]);
         }
 
-        // the amount is never taken from the client: it is the sum of the prices in the db.
-        // The cart has one entry per portion, so the same id can appear more than once:
-        // it becomes one order line with its quantity.
-        $plateIds = array_map('intval', $r->plates);
-        $quantities = array_count_values($plateIds);
+        // the amount is never taken from the client: it is the sum of the prices in the db, extras included.
+        // Lines with the same plate and the same options become one order line with their quantity.
+        $wanted = $this->wantedLines($r);
+        if (array_sum(array_column($wanted, 'quantity')) > config('cart.max_portions')) {
+            return response()->json(['errors' => ['plates' => [__('api.cart.tooMany', ['max' => config('cart.max_portions')])]]]);
+        }
         $plates = Plate::where('restaurant_id', $r->restaurant_id)
-            ->whereIn('id', array_keys($quantities))
-            ->get(['id', 'name', 'price', 'availability', 'available_from_month', 'available_to_month'])
+            ->whereIn('id', array_unique(array_column($wanted, 'plate_id')))
+            ->with(['ingredientList', 'extras.ingredient'])
+            ->get()
             ->keyBy('id');
-        if ($plates->count() !== count($quantities)) {
+        if ($plates->count() !== count(array_unique(array_column($wanted, 'plate_id')))) {
             return response()->json(['errors' => ['plates' => [__('api.order.notOnMenu')]]]);
         }
         $notOrderable = $plates->reject(fn (Plate $p) => $p->isOrderable())->pluck('name');
         if ($notOrderable->isNotEmpty()) {
             return response()->json(['errors' => ['plates' => [__('api.order.notAvailable', ['plates' => $notOrderable->implode(', ')])]]]);
         }
+        $lines = [];
+        try {
+            foreach ($wanted as $line) {
+                $options = PlateOptions::for($plates[$line['plate_id']], $line['options']);
+                $key = $line['plate_id'] . ':' . $options->key();
+                $lines[$key] ??= ['plate' => $plates[$line['plate_id']], 'options' => $options, 'quantity' => 0];
+                $lines[$key]['quantity'] += $line['quantity'];
+            }
+        } catch (InvalidPlateOptions $e) {
+            return response()->json(['errors' => ['plates' => [$e->getMessage()]]]);
+        }
         $scheduledFor = $this->departure(Restaurant::with('openingHours')->findOrFail($r->restaurant_id), $r->input('scheduled_for'));
         if ($scheduledFor === false) {
             return response()->json(['errors' => ['scheduled_for' => [__('api.order.badDeparture')]]]);
         }
-        $amount = round(collect($quantities)->sum(fn ($qty, $id) => $qty * $plates[$id]->price), 2);
+        $amount = round(collect($lines)->sum(fn ($line) => $line['quantity'] * $line['options']->unitPrice()), 2);
 
         // the order exists before the charge: a failed or interrupted payment leaves a trace
-        $order = DB::transaction(function () use ($r, $amount, $quantities, $plates, $gateway, $scheduledFor) {
+        $order = DB::transaction(function () use ($r, $amount, $lines, $gateway, $scheduledFor) {
             $order = new Order($r->only([
                 'customer_name', 'customer_lastName', 'customer_email', 'customer_phone', 'customer_address', 'restaurant_id',
             ]));
@@ -82,11 +108,16 @@ class OrderController extends Controller
             $order->status = Order::PENDING;
             $order->payment_driver = $gateway->driver();
             $order->save();
-            // one line per plate, with the unit price paid (the history survives later price changes)
-            $order->plates()->attach(collect($quantities)->map(fn ($qty, $id) => [
-                'quantity' => $qty,
-                'unit_price' => $plates[$id]->price,
-            ])->all());
+            // one line per plate and options, with the unit price paid (extras included) and the names and
+            // surcharges of the options: the history survives later changes of the menu
+            foreach ($lines as $line) {
+                $order->plates()->attach($line['plate']->id, [
+                    'quantity' => $line['quantity'],
+                    'unit_price' => $line['options']->unitPrice(),
+                    'options' => ($details = $line['options']->describe()) ? json_encode($details) : null,
+                    'options_key' => $line['options']->key(),
+                ]);
+            }
 
             return $order;
         });
@@ -119,7 +150,7 @@ class OrderController extends Controller
             }
         }
 
-        $data = [...$order->only(['id', 'restaurant_id', 'price', 'customer_name', 'customer_lastName', 'customer_email', 'customer_phone', 'customer_address', 'status', 'transaction_id']), 'scheduled_for' => $order->scheduled_for?->toIso8601ZuluString(), 'plates' => $plateIds];
+        $data = [...$order->only(['id', 'restaurant_id', 'price', 'customer_name', 'customer_lastName', 'customer_email', 'customer_phone', 'customer_address', 'status', 'transaction_id']), 'scheduled_for' => $order->scheduled_for?->toIso8601ZuluString(), 'plates' => collect($lines)->flatMap(fn ($line) => array_fill(0, $line['quantity'], $line['plate']->id))->values()->all()];
 
         // the payment is done: a mail failure must not turn it into an error for the customer
         try {
@@ -129,6 +160,26 @@ class OrderController extends Controller
         }
 
         return response()->json($data);
+    }
+
+    /**
+     * The lines asked by the client: { plate_id, quantity, options } from "lines", or one per plate
+     * of the older "plates" format (one id per portion, no options).
+     *
+     * @return array<int, array{plate_id:int, quantity:int, options:mixed}>
+     */
+    private function wantedLines(Request $r): array
+    {
+        if ($r->has('lines')) {
+            return array_map(fn ($line) => [
+                'plate_id' => (int) $line['plate_id'],
+                'quantity' => (int) $line['quantity'],
+                'options' => $line['options'] ?? null,
+            ], $r->input('lines'));
+        }
+
+        return collect(array_count_values(array_map('intval', $r->plates)))
+            ->map(fn ($qty, $id) => ['plate_id' => $id, 'quantity' => $qty, 'options' => null])->values()->all();
     }
 
     /**

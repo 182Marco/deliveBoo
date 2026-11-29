@@ -73,4 +73,6 @@ Route::prefix('cart')->controller(CartController::class)->middleware(['cart.toke
     Route::post('/reorder/{order}', 'reorder')->whereNumber('order')->middleware('auth:sanctum');
     Route::put('/items/{plate}', 'update')->whereNumber('plate');
     Route::delete('/items/{plate}', 'destroy')->whereNumber('plate');
+    // "Edit" of a customised line from the bag (dev/PIANO_PERSONALIZZAZIONE.md)
+    Route::put('/items/{plate}/replace', 'replace')->whereNumber('plate');
 });

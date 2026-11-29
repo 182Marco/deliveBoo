@@ -1,0 +1,8 @@
+[
+    { "options": null, "key": "" },
+    { "options": { "remove": [], "add": {} }, "key": "" },
+    { "options": { "remove": [7, 3, 3] }, "key": "r3.7" },
+    { "options": { "add": { "15": 1, "12": 2 } }, "key": "a12x2.15x1" },
+    { "options": { "remove": [7, 3], "add": { "15": 1, "12": 2, "9": 0 } }, "key": "r3.7|a12x2.15x1" },
+    { "options": { "remove": ["10", "2"], "add": { "100": "3", "20": 1 } }, "key": "r2.10|a20x1.100x3" }
+]

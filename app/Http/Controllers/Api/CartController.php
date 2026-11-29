@@ -8,6 +8,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Middleware\EnsureCartToken;
 use App\Order;
 use App\Plate;
+use App\PlateExtra;
+use App\Plates\PlateOptions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -29,23 +31,27 @@ class CartController extends Controller
         return $this->answer($request, $cart, notices: $notices);
     }
 
-    // PUT /api/cart/items/{plate} { quantity, replace? }: absolute quantity, 0 removes (add and update)
+    // PUT /api/cart/items/{plate} { quantity, replace?, options? }: absolute quantity of the line of the plate
+    // with those options ({ remove: [ingredient ids], add: { extra id: portions } }, none = as on the menu);
+    // 0 removes it (add and update)
     public function update(Request $request, int $plate): JsonResponse
     {
         $data = $request->validate([
             'quantity' => ['required', 'integer', 'min:0', 'max:' . config('cart.max_quantity')],
             'replace' => ['sometimes', 'boolean'],
+            ...$this->optionRules(),
         ]);
         $plate = Plate::withTrashed()->findOrFail($plate);
         $quantity = (int) $data['quantity'];
+        $options = $data['options'] ?? null;
 
         if ($quantity === 0) {
-            return $this->remove($request, $plate);
+            return $this->remove($request, $plate, PlateOptions::keyOfRaw($options));
         }
 
         $cart = $this->carts->findOrCreate($request->user(), $this->token($request));
         try {
-            $cart = $this->carts->setQuantity($cart, $plate, $quantity, (bool) ($data['replace'] ?? false));
+            $cart = $this->carts->setQuantity($cart, $plate, $quantity, (bool) ($data['replace'] ?? false), $options);
         } catch (CartException $e) {
             return $this->answer($request, $cart->fresh(), $e);
         }
@@ -53,10 +59,34 @@ class CartController extends Controller
         return $this->answer($request, $cart);
     }
 
-    // DELETE /api/cart/items/{plate}: idempotent, also for a plate deleted by the restaurant
+    // DELETE /api/cart/items/{plate}?options=<options_key>: idempotent, also for a plate deleted by the
+    // restaurant; no options = the line of the plate as on the menu
     public function destroy(Request $request, int $plate): JsonResponse
     {
-        return $this->remove($request, Plate::withTrashed()->findOrFail($plate));
+        $key = $request->query('options', '');
+
+        return $this->remove($request, Plate::withTrashed()->findOrFail($plate), is_string($key) ? $key : '');
+    }
+
+    // PUT /api/cart/items/{plate}/replace { from, options, quantity }: "Edit" from the bag, the line with
+    // the options key "from" becomes "quantity" portions with the new options, in one write
+    public function replace(Request $request, int $plate): JsonResponse
+    {
+        $data = $request->validate([
+            'from' => ['present', 'nullable', 'string', 'max:191'],
+            'quantity' => ['required', 'integer', 'min:1', 'max:' . config('cart.max_quantity')],
+            ...$this->optionRules(),
+        ]);
+        $plate = Plate::withTrashed()->findOrFail($plate);
+        $cart = $this->carts->findOrCreate($request->user(), $this->token($request));
+
+        try {
+            $cart = $this->carts->replaceLine($cart, $plate, (string) ($data['from'] ?? ''), $data['options'] ?? null, (int) $data['quantity']);
+        } catch (CartException $e) {
+            return $this->answer($request, $cart->fresh(), $e);
+        }
+
+        return $this->answer($request, $cart);
     }
 
     // DELETE /api/cart: idempotent
@@ -97,11 +127,23 @@ class CartController extends Controller
         return $this->answer($request, $cart, notices: $notices);
     }
 
-    private function remove(Request $request, Plate $plate): JsonResponse
+    private function remove(Request $request, Plate $plate, string $key = ''): JsonResponse
     {
         $cart = $this->carts->find($request->user(), $this->token($request));
 
-        return $this->answer($request, $cart ? $this->carts->setQuantity($cart, $plate, 0) : null);
+        return $this->answer($request, $cart ? $this->carts->removeLine($cart, $plate, $key) : null);
+    }
+
+    // the shape of the options; what the plate really offers is checked by App\Plates\PlateOptions
+    private function optionRules(): array
+    {
+        return [
+            'options' => ['sometimes', 'nullable', 'array'],
+            'options.remove' => ['sometimes', 'array', 'max:' . PlateOptions::MAX_REMOVED],
+            'options.remove.*' => ['integer'],
+            'options.add' => ['sometimes', 'array', 'max:' . PlateOptions::MAX_EXTRAS],
+            'options.add.*' => ['integer', 'min:0', 'max:' . PlateExtra::MAX_QUANTITY],
+        ];
     }
 
     private function token(Request $request): string

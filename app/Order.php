@@ -74,6 +74,6 @@ class Order extends Model
     {
         // quantity and unit price paid: the history does not follow later price changes.
         // withTrashed: a plate deleted by the restaurateur stays in its past orders
-        return $this->belongsToMany(Plate::class)->withPivot('quantity', 'unit_price')->withTrashed();
+        return $this->belongsToMany(Plate::class)->withPivot('quantity', 'unit_price', 'options', 'options_key')->withTrashed();
     }
 }

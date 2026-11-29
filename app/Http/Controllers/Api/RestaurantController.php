@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Plate;
+use App\Plates\PlateOptions;
 use App\Restaurant;
 use App\Restaurants\OpeningSchedule;
 use Carbon\CarbonImmutable;
@@ -76,7 +77,7 @@ class RestaurantController extends Controller
         $rest = Restaurant::where('slug', $slug)->firstOrFail();
 
         $menu = $rest->plates()
-            ->with('ingredientList:id,name')
+            ->with(PlateOptions::MENU_RELATIONS)
             ->orderByRaw('case when course is null then 1 else 0 end')
             ->orderByRaw($this->courseOrderSql())
             ->orderBy('id')
@@ -84,7 +85,11 @@ class RestaurantController extends Controller
             ->through(fn (Plate $p) => $p->setAttribute('restaurant_slug', $rest->slug)
                 ->setAttribute('orderable', $p->isOrderable())
                 ->setAttribute('ingredient_list', $p->ingredientList->pluck('name'))
-                ->makeHidden('ingredientList'));
+                // what the customer can leave out (free) and add (with a surcharge): dev/PIANO_PERSONALIZZAZIONE.md
+                // (the relations are dropped after use: the "extras" attribute is the payload, not the models)
+                ->forceFill(PlateOptions::menu($p))
+                ->unsetRelation('ingredientList')
+                ->unsetRelation('extras'));
 
         return response()->json([
             'rating' => ['average' => $rest->rating_avg, 'count' => $rest->rating_count],

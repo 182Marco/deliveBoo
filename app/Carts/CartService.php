@@ -6,12 +6,16 @@ use App\Cart;
 use App\CartItem;
 use App\Order;
 use App\Plate;
+use App\Plates\InvalidPlateOptions;
+use App\Plates\PlateOptions;
 use App\Restaurant;
 use App\User;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
 // The single place that reads and writes carts (dev/PIANO_CARRELLO.md).
+// A line is a plate with its options (dev/PIANO_PERSONALIZZAZIONE.md): the same plate customised
+// differently is another line, identified by (plate_id, options_key).
 // Owner of a cart: the logged-in account, otherwise the guest token of the cookie (stored as SHA-256).
 // Every write runs in a transaction with the cart row locked, then recomputes restaurant and version:
 // concurrent requests (two tabs, double clicks) are applied one after the other, never interleaved.
@@ -50,16 +54,19 @@ class CartService
     }
 
     /**
-     * Absolute number of portions of a plate (0 removes the line).
-     * Lowering or removing is always allowed; raising needs an orderable plate of the cart's restaurant,
+     * Absolute number of portions of a line: a plate with its options (0 removes the line).
+     * Lowering or removing is always allowed, even with options the plate no longer offers;
+     * raising needs an orderable plate of the cart's restaurant and options the plate offers today,
      * unless $replace empties a cart of another restaurant first.
      *
      * @throws CartException
      */
-    public function setQuantity(Cart $cart, Plate $plate, int $quantity, bool $replace = false): Cart
+    public function setQuantity(Cart $cart, Plate $plate, int $quantity, bool $replace = false, mixed $options = null): Cart
     {
-        return $this->write($cart, function (Cart $cart) use ($plate, $quantity, $replace) {
-            $line = $cart->items()->where('plate_id', $plate->id)->first();
+        $key = PlateOptions::keyOfRaw($options);
+
+        return $this->write($cart, function (Cart $cart) use ($plate, $quantity, $replace, $options, $key) {
+            $line = $cart->items()->where('plate_id', $plate->id)->where('options_key', $key)->first();
             $current = $line?->quantity ?? 0;
 
             if ($quantity === 0) {
@@ -70,23 +77,70 @@ class CartService
 
             if ($quantity > $current) {
                 $this->assertCanAdd($cart, $plate, $replace);
+                $checked = $this->checkedOptions($plate, $options);
                 if ($replace && $cart->restaurant_id !== null && $cart->restaurant_id !== $plate->restaurant_id) {
                     $cart->items()->delete();
                     $line = null;
                     $current = 0;
                 }
-                $others = (int) $cart->items()->where('plate_id', '!=', $plate->id)->sum('quantity');
-                if ($others + $quantity > config('cart.max_portions')) {
-                    throw new CartException(CartException::TOO_MANY, 422, __('api.cart.tooMany', ['max' => config('cart.max_portions')]));
+                $this->assertRoom($cart, $quantity, $line);
+                if ($line === null) {
+                    $this->assertVariantRoom($cart, $plate, $key);
                 }
             }
 
             if ($line !== null) {
                 $line->forceFill(['quantity' => $quantity])->save();
             } else {
-                $cart->items()->create(['plate_id' => $plate->id, 'quantity' => $quantity]);
+                $cart->items()->create(['plate_id' => $plate->id, 'quantity' => $quantity, 'options' => $checked->toArray(), 'options_key' => $key]);
             }
         });
+    }
+
+    /**
+     * "Edit" from the bag: the line with the options $fromKey becomes $quantity portions with $options,
+     * in one transaction. If another line already has the new options, the two are summed (within limits).
+     *
+     * @throws CartException
+     */
+    public function replaceLine(Cart $cart, Plate $plate, string $fromKey, mixed $options, int $quantity): Cart
+    {
+        return $this->write($cart, function (Cart $cart) use ($plate, $fromKey, $options, $quantity) {
+            $this->assertCanAdd($cart, $plate, false);
+            $checked = $this->checkedOptions($plate, $options);
+            $key = $checked->key();
+            $from = $cart->items()->where('plate_id', $plate->id)->where('options_key', $fromKey)->first();
+            $target = $key === $fromKey ? $from : $cart->items()->where('plate_id', $plate->id)->where('options_key', $key)->first();
+            if ($target === null) {
+                $this->assertVariantRoom($cart, $plate, $key, $fromKey);
+            }
+            $wanted = min($quantity + ($target !== null && $target->isNot($from) ? $target->quantity : 0), config('cart.max_quantity'));
+            $others = (int) $cart->items()->whereKeyNot(array_filter([$from?->id, $target?->id]))->sum('quantity');
+            if ($others + $wanted > config('cart.max_portions')) {
+                throw new CartException(CartException::TOO_MANY, 422, __('api.cart.tooMany', ['max' => config('cart.max_portions')]));
+            }
+
+            if ($target !== null) {
+                $target->forceFill(['quantity' => $wanted])->save();
+                if ($from !== null && $from->isNot($target)) {
+                    $from->delete();
+                }
+
+                return;
+            }
+            if ($from !== null) {
+                $from->forceFill(['quantity' => $wanted, 'options' => $checked->toArray(), 'options_key' => $key])->save();
+
+                return;
+            }
+            $cart->items()->create(['plate_id' => $plate->id, 'quantity' => $wanted, 'options' => $checked->toArray(), 'options_key' => $key]);
+        });
+    }
+
+    /** removes the line of a plate with the options key $key ('' = as on the menu): idempotent */
+    public function removeLine(Cart $cart, Plate $plate, string $key = ''): Cart
+    {
+        return $this->write($cart, fn (Cart $cart) => $cart->items()->where('plate_id', $plate->id)->where('options_key', $key)->delete());
     }
 
     public function clear(Cart $cart): Cart
@@ -130,7 +184,7 @@ class CartService
                 if ($plate->restaurant_id !== $restaurantId || $quantity < 1) {
                     continue;
                 }
-                $cart->items()->create(['plate_id' => $plate->id, 'quantity' => $quantity]);
+                $cart->items()->create(['plate_id' => $plate->id, 'quantity' => $quantity, 'options_key' => '']);
                 $total += $quantity;
             }
         });
@@ -150,45 +204,58 @@ class CartService
     {
         $notices = [];
         $cart = $this->write($cart, function (Cart $cart) use ($order, $replace, &$notices) {
-            $plates = $order->plates()->get()->groupBy('id');
             if ($order->restaurant_id === null || $this->restaurantRefusesOrders($order->restaurant_id)) {
                 throw new CartException(CartException::NOT_ACCEPTING, 422, __('api.order.notAccepting'));
             }
 
+            // one entry per line of the order (a plate can appear with different options)
             $lines = [];
             $removed = [];
             $priceChanged = false;
-            foreach ($plates as $rows) {
-                $plate = $rows->first();
+            $optionsChanged = false;
+            foreach ($order->plates()->with(PlateOptions::MENU_RELATIONS)->get() as $plate) {
                 if ($plate->trashed() || ! $plate->isOrderable() || $plate->restaurant_id !== $order->restaurant_id) {
                     $removed[] = $plate->name;
 
                     continue;
                 }
-                $priceChanged = $priceChanged || $rows->contains(fn (Plate $p) => round((float) $p->pivot->unit_price, 2) !== round((float) $plate->price, 2));
-                $lines[$plate->id] = (int) $rows->sum(fn (Plate $p) => (int) $p->pivot->quantity);
+                [$options, $changed] = PlateOptions::sanitize($plate, PlateOptions::fromSnapshot(PlateOptions::ofPivot($plate->pivot)));
+                $optionsChanged = $optionsChanged || $changed;
+                $priceChanged = $priceChanged || round((float) $plate->pivot->unit_price, 2) !== $options->unitPrice();
+                $key = $plate->id . ':' . $options->key();
+                $lines[$key] ??= ['plate_id' => $plate->id, 'options' => $options, 'quantity' => 0];
+                $lines[$key]['quantity'] += (int) $plate->pivot->quantity;
             }
 
             if ($lines === []) {
                 throw new CartException(CartException::NOTHING_LEFT, 422, __('api.cart.nothingToReorder'));
             }
+            [$lines, $dropped] = self::capVariants($lines, fn ($line) => $line['options']->key());
+            $optionsChanged = $optionsChanged || $dropped;
             if (! $replace && $cart->items()->exists()) {
                 throw new CartException(CartException::NOT_EMPTY, 409, __('api.cart.notEmpty'));
             }
 
             $cart->items()->delete();
             $total = 0;
-            foreach ($lines as $plateId => $quantity) {
-                $quantity = min($quantity, config('cart.max_quantity'), config('cart.max_portions') - $total);
+            foreach ($lines as $line) {
+                $quantity = min($line['quantity'], config('cart.max_quantity'), config('cart.max_portions') - $total);
                 if ($quantity < 1) {
                     break;
                 }
-                $cart->items()->create(['plate_id' => $plateId, 'quantity' => $quantity]);
+                $cart->items()->create([
+                    'plate_id' => $line['plate_id'], 'quantity' => $quantity,
+                    'options' => $line['options']->toArray(), 'options_key' => $line['options']->key(),
+                ]);
                 $total += $quantity;
             }
 
+            $removed = array_values(array_unique($removed));
             if ($removed) {
                 $notices[] = ['code' => 'removed', 'params' => ['plates' => implode(', ', $removed)]];
+            }
+            if ($optionsChanged) {
+                $notices[] = ['code' => 'optionsChanged', 'params' => []];
             }
             if ($priceChanged) {
                 $notices[] = ['code' => 'pricesChanged', 'params' => []];
@@ -215,7 +282,7 @@ class CartService
             $mine = Cart::where('user_id', $user->id)->lockForUpdate()->first();
             $demo = $user->isDemoAccount();
 
-            $guestLines = $guest ? $this->orderableLines($guest) : ['lines' => collect(), 'removed' => []];
+            $guestLines = $guest ? $this->orderableLines($guest) : ['lines' => collect(), 'removed' => [], 'restaurant_id' => null, 'optionsChanged' => false];
             $guestEmpty = $guestLines['lines']->isEmpty();
             $mineEmpty = $mine === null || ! $mine->items()->exists();
 
@@ -228,7 +295,9 @@ class CartService
             $notices = [];
             $sameRestaurant = ! $mineEmpty && ! $guestEmpty && $mine->restaurant_id === $guestLines['restaurant_id'];
             if ($sameRestaurant) {
-                $this->mergeLines($mine, $guestLines['lines']);
+                if ($this->mergeLines($mine, $guestLines['lines'])) {
+                    $guestLines['optionsChanged'] = true;
+                }
                 $guest->delete();
                 $target = $mine;
                 $notices[] = ['code' => 'merged', 'params' => []];
@@ -239,11 +308,18 @@ class CartService
                 $mine?->delete();
                 $target = $guest ?? Cart::forceCreate(['user_id' => $user->id]);
                 $target->forceFill(['user_id' => $user->id, 'guest_token' => null])->save();
-                $target->items()->whereNotIn('plate_id', $guestLines['lines']->keys())->delete();
+                // the guest lines, without the plates no longer orderable and with today's options
+                $target->items()->delete();
+                foreach ($guestLines['lines'] as $line) {
+                    $target->items()->create($line);
+                }
             }
 
             if ($guestLines['removed'] && ! $demo) {
                 $notices[] = ['code' => 'removed', 'params' => ['plates' => implode(', ', $guestLines['removed'])]];
+            }
+            if ($guestLines['optionsChanged'] && ! $demo) {
+                $notices[] = ['code' => 'optionsChanged', 'params' => []];
             }
             $this->write($target, fn () => null);
             if ($notices) {
@@ -264,24 +340,43 @@ class CartService
         return $notices;
     }
 
-    /** what the site shows: lines with the current prices and availability of the plates */
+    /**
+     * What the site shows: lines with the current prices and availability of the plates. A line whose
+     * options the plate no longer offers is priced with what is left and marked not orderable.
+     */
     public function snapshot(?Cart $cart, bool $forUser): array
     {
-        $items = $cart?->items()->with(['plate.restaurant:id,slug,name'])->get() ?? collect();
-        $lines = $items->map(fn (CartItem $item) => [
-            'plate_id' => $item->plate_id,
-            'quantity' => $item->quantity,
-            'line_total' => round($item->quantity * $item->plate->price, 2),
-            'plate' => [
-                'id' => $item->plate->id,
-                'name' => $item->plate->name,
-                'price' => $item->plate->price,
-                'img' => $item->plate->img,
-                'orderable' => ! $item->plate->trashed() && $item->plate->isOrderable(),
-                'restaurant_id' => $item->plate->restaurant_id,
-                'restaurant_slug' => $item->plate->restaurant?->slug,
-            ],
-        ])->values();
+        $items = $cart?->items()->with(['plate.restaurant:id,slug,name', ...array_map(fn ($r) => 'plate.' . $r, PlateOptions::MENU_RELATIONS)])->get() ?? collect();
+        // the lines of the same dish together: every dish where it first entered the cart,
+        // its plain line first, then its customised versions in the order they were added
+        $items = $items->groupBy('plate_id')
+            ->flatMap(fn ($lines) => $lines->sortBy(fn (CartItem $i) => [$i->options_key === '' ? 0 : 1, $i->id]))
+            ->values();
+        $lines = $items->map(function (CartItem $item) {
+            [$options, $changed] = PlateOptions::sanitize($item->plate, $item->options);
+            $unit = $options->unitPrice();
+
+            return [
+                'line' => $item->plate_id . ':' . $item->options_key,
+                'plate_id' => $item->plate_id,
+                'quantity' => $item->quantity,
+                'options' => PlateOptions::normalize($item->options),
+                'options_key' => $item->options_key,
+                'details' => $options->describe(),
+                'unit_price' => $unit,
+                'line_total' => round($item->quantity * $unit, 2),
+                'plate' => [
+                    'id' => $item->plate->id,
+                    'name' => $item->plate->name,
+                    'price' => $item->plate->price,
+                    'img' => $item->plate->img,
+                    'orderable' => ! $changed && ! $item->plate->trashed() && $item->plate->isOrderable(),
+                    'restaurant_id' => $item->plate->restaurant_id,
+                    'restaurant_slug' => $item->plate->restaurant?->slug,
+                    ...PlateOptions::menu($item->plate),
+                ],
+            ];
+        })->values();
         $restaurant = $lines->isEmpty() ? null : $items->first()->plate->restaurant;
 
         return [
@@ -294,35 +389,92 @@ class CartService
         ];
     }
 
-    /** lines of a cart that can still be ordered ([plate_id => quantity]), and the names of the others */
+    /**
+     * Lines of a cart that can still be ordered (create() attributes, keyed by line, options brought to
+     * what the plate offers today), the names of the plates that cannot, and whether options changed.
+     */
     private function orderableLines(Cart $cart): array
     {
-        $items = $cart->items()->with('plate')->get();
+        $items = $cart->items()->with(array_map(fn ($r) => 'plate.' . $r, PlateOptions::MENU_RELATIONS))->get();
         [$ok, $gone] = $items->partition(fn (CartItem $i) => ! $i->plate->trashed() && $i->plate->isOrderable()
             && ! $this->restaurantRefusesOrders($i->plate->restaurant_id));
 
+        $lines = collect();
+        $optionsChanged = false;
+        foreach ($ok as $item) {
+            [$options, $changed] = PlateOptions::sanitize($item->plate, $item->options);
+            $optionsChanged = $optionsChanged || $changed;
+            $key = $item->plate_id . ':' . $options->key();
+            $had = $lines[$key]['quantity'] ?? 0;
+            $lines->put($key, [
+                'plate_id' => $item->plate_id, 'options' => $options->toArray(), 'options_key' => $options->key(),
+                'quantity' => min($had + $item->quantity, config('cart.max_quantity')),
+            ]);
+        }
+
+        [$kept, $dropped] = self::capVariants($lines->all(), fn ($line) => $line['options_key']);
+
         return [
-            'lines' => $ok->mapWithKeys(fn (CartItem $i) => [$i->plate_id => $i->quantity]),
-            'removed' => $gone->map(fn (CartItem $i) => $i->plate->name)->values()->all(),
+            'lines' => collect($kept),
+            'removed' => $gone->map(fn (CartItem $i) => $i->plate->name)->unique()->values()->all(),
             'restaurant_id' => $ok->first()?->plate->restaurant_id,
+            'optionsChanged' => $optionsChanged || $dropped,
         ];
     }
 
-    /** same restaurant: the larger quantity of each plate, within the limits of a cart */
-    private function mergeLines(Cart $cart, $guestLines): void
+    /**
+     * Keeps at most config('cart.max_variants') customised versions of each plate, in order; the plate as on
+     * the menu always stays. Used where lines come from elsewhere (reorder, login), which never refuse.
+     *
+     * @return array{0: array, 1: bool} the lines kept (same keys) and whether some were dropped
+     */
+    private static function capVariants(array $lines, callable $keyOf): array
     {
-        $current = $cart->items()->pluck('quantity', 'plate_id');
-        $total = (int) $current->sum();
-        foreach ($guestLines as $plateId => $quantity) {
-            $had = (int) ($current[$plateId] ?? 0);
-            $wanted = min(max($had, $quantity), config('cart.max_quantity'));
+        $versions = [];
+        $kept = [];
+        foreach ($lines as $index => $line) {
+            if ($keyOf($line) !== '') {
+                $versions[$line['plate_id']] = ($versions[$line['plate_id']] ?? 0) + 1;
+                if ($versions[$line['plate_id']] > config('cart.max_variants')) {
+                    continue;
+                }
+            }
+            $kept[$index] = $line;
+        }
+
+        return [$kept, count($kept) !== count($lines)];
+    }
+
+    /**
+     * Same restaurant: the larger quantity of each line, within the limits of a cart (portions and versions
+     * of a plate). Returns whether a version of the guest had to be left out.
+     */
+    private function mergeLines(Cart $cart, $guestLines): bool
+    {
+        $current = $cart->items()->get()->keyBy(fn (CartItem $i) => $i->plate_id . ':' . $i->options_key);
+        $total = (int) $current->sum('quantity');
+        $versions = $current->filter(fn (CartItem $i) => $i->options_key !== '')->countBy('plate_id')->all();
+        $dropped = false;
+        foreach ($guestLines as $key => $line) {
+            if (! $current->has($key) && $line['options_key'] !== '') {
+                if (($versions[$line['plate_id']] ?? 0) >= config('cart.max_variants')) {
+                    $dropped = true;
+
+                    continue;
+                }
+                $versions[$line['plate_id']] = ($versions[$line['plate_id']] ?? 0) + 1;
+            }
+            $had = (int) ($current[$key]->quantity ?? 0);
+            $wanted = min(max($had, $line['quantity']), config('cart.max_quantity'));
             $wanted = min($wanted, $had + config('cart.max_portions') - $total);
             if ($wanted <= $had) {
                 continue;
             }
-            $cart->items()->updateOrCreate(['plate_id' => $plateId], ['quantity' => $wanted]);
+            $cart->items()->updateOrCreate(['plate_id' => $line['plate_id'], 'options_key' => $line['options_key']], [...$line, 'quantity' => $wanted]);
             $total += $wanted - $had;
         }
+
+        return $dropped;
     }
 
     /** runs $change on the locked cart, then recomputes its restaurant and bumps the version */
@@ -351,6 +503,47 @@ class CartService
         }
         if (! $replace && $cart->restaurant_id !== null && $cart->restaurant_id !== $plate->restaurant_id) {
             throw new CartException(CartException::OTHER_RESTAURANT, 409, __('api.cart.otherRestaurant'));
+        }
+    }
+
+    /** @throws CartException */
+    private function checkedOptions(Plate $plate, mixed $options): PlateOptions
+    {
+        try {
+            return PlateOptions::for($plate, $options);
+        } catch (InvalidPlateOptions $e) {
+            throw new CartException(CartException::BAD_OPTIONS, 422, $e->getMessage());
+        }
+    }
+
+    /**
+     * $quantity portions in $line (null = a new line) fit in the cart.
+     *
+     * @throws CartException
+     */
+    private function assertRoom(Cart $cart, int $quantity, ?CartItem $line): void
+    {
+        $others = (int) $cart->items()->when($line, fn ($q) => $q->whereKeyNot($line->id))->sum('quantity');
+        if ($others + $quantity > config('cart.max_portions')) {
+            throw new CartException(CartException::TOO_MANY, 422, __('api.cart.tooMany', ['max' => config('cart.max_portions')]));
+        }
+    }
+
+    /**
+     * A new line with the options $key fits the versions allowed for the plate ($ignoreKey = the line being
+     * moved by an edit). The plate as on the menu ('') is never a version.
+     *
+     * @throws CartException
+     */
+    private function assertVariantRoom(Cart $cart, Plate $plate, string $key, ?string $ignoreKey = null): void
+    {
+        if ($key === '') {
+            return;
+        }
+        $versions = $cart->items()->where('plate_id', $plate->id)->where('options_key', '!=', '')
+            ->when($ignoreKey !== null, fn ($q) => $q->where('options_key', '!=', $ignoreKey))->count();
+        if ($versions >= config('cart.max_variants')) {
+            throw new CartException(CartException::TOO_MANY_VARIANTS, 422, __('api.cart.tooManyVariants', ['max' => config('cart.max_variants')]));
         }
     }
 
