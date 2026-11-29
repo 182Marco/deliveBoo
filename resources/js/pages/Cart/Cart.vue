@@ -23,11 +23,22 @@
         <div v-else class="bag-layout">
             <section class="bag-list" :aria-label="t('cart.list')">
                 <ul class="bag-lines">
-                    <li v-for="line in lines" :key="line.plate.id" class="bag-line">
+                    <li v-for="line in lines" :key="line.line" class="bag-line">
                         <FoodImage class="bag-photo" :src="line.plate.img" :alt="line.plate.name" />
                         <div class="bag-info">
                             <h2 class="bag-name">{{ line.plate.name }}</h2>
-                            <p class="bag-unit">{{ t("summary.each", { price: formatPrice(line.plate.price) }) }}</p>
+                            <!-- what was left out and added (dev/PIANO_PERSONALIZZAZIONE.md) -->
+                            <p v-if="labels(line).length" class="bag-options">{{ labels(line).join(" · ") }}</p>
+                            <p class="bag-unit">{{ t("summary.each", { price: formatPrice(line.unitPrice) }) }}</p>
+                            <button
+                                v-if="canEdit(line)"
+                                type="button"
+                                class="ui-link bag-edit"
+                                :aria-label="t('customize.editLine', { name: line.plate.name })"
+                                @click="edit(line)"
+                            >
+                                {{ t("customize.edit") }}
+                            </button>
                             <span v-if="line.plate.orderable === false" class="ui-badge ui-badge--tomato bag-unavailable">
                                 {{ t("dish.unavailable") }}
                             </span>
@@ -37,10 +48,10 @@
                             small
                             :count="line.quantity"
                             :item="line.plate.name"
-                            @increment="addOne(line.plate)"
-                            @decrement="removeOne(line.plate)"
+                            @increment="setLineQuantity({ line: line.line, quantity: line.quantity + 1 })"
+                            @decrement="setLineQuantity({ line: line.line, quantity: line.quantity - 1 })"
                         />
-                        <span class="bag-line-total ui-price">€{{ formatPrice(line.quantity * line.plate.price) }}</span>
+                        <span class="bag-line-total ui-price">€{{ formatPrice(line.quantity * line.unitPrice) }}</span>
                     </li>
                 </ul>
                 <button type="button" class="ui-btn ui-btn--danger ui-btn--sm bag-clear" @click="clearCart">

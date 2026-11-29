@@ -22,6 +22,22 @@
     background-color: var(--forest-soft);
 }
 
+.stepper-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+/* on a light surface: the extras of the customisation sheet */
+.stepper--light {
+    background-color: var(--oat);
+    color: var(--ink);
+    box-shadow: none;
+}
+
+.stepper-btn--light:hover {
+    background-color: var(--oat-deep);
+}
+
 .stepper-count {
     min-width: 1.75rem;
     font-weight: var(--weight-bold);
@@ -37,4 +53,22 @@
 .stepper-btn--small {
     width: 30px;
     height: 30px;
+}
+
+/* narrow dish card (the photo is under 210px): 28px high, so pencil + 3 versions and the + fit the photo
+   (dev/PIANO_PERSONALIZZAZIONE.md). The container "dish" is the article of components/Plate */
+@container dish (max-width: 279px) {
+    .stepper--fit {
+        padding: 2px;
+    }
+
+    .stepper-btn--fit {
+        width: 24px;
+        height: 24px;
+    }
+
+    .stepper-count--fit {
+        min-width: 1.25rem;
+        font-size: var(--text-sm);
+    }
 }

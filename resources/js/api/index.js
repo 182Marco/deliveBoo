@@ -2,6 +2,15 @@ export { fetchDepartures, fetchTypes, fetchRestaurantsByTypes, fetchRestaurantMe
 export { postOrder } from "./orders.js";
 export { createCardForm } from "./payments.js";
 export { fetchMe, fetchMyOrders, logout } from "./account.js";
-export { clearServerCart, deleteCartItem, fetchCart, importCart, putCartItem, reorderCart, sendCartItemOnUnload } from "./cart.js";
+export {
+    clearServerCart,
+    deleteCartItem,
+    fetchCart,
+    importCart,
+    putCartItem,
+    reorderCart,
+    replaceCartLine,
+    sendCartItemOnUnload
+} from "./cart.js";
 export { fetchRestaurantReviews, saveReview } from "./reviews.js";
 export { fetchSaved, saveItem, unsaveItem } from "./saved.js";

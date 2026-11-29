@@ -72,6 +72,17 @@
     line-height: var(--leading-snug);
 }
 
+.bag-options {
+    margin-top: var(--space-1);
+    font-size: var(--text-sm);
+    color: var(--ink-soft);
+}
+
+.bag-edit {
+    margin-top: var(--space-1);
+    font-size: var(--text-sm);
+}
+
 .bag-unit {
     font-size: var(--text-sm);
     font-variant-numeric: tabular-nums;

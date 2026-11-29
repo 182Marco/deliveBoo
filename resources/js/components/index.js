@@ -16,6 +16,7 @@ export { MenuMobile } from "./MenuMobile";
 export { OrderSummary } from "./OrderSummary";
 export { PaginateEl } from "./PaginateEl";
 export { Plate } from "./Plate";
+export { PlateCustomizer } from "./PlateCustomizer";
 export { QuantityStepper } from "./QuantityStepper";
 export { DepartureBox } from "./DepartureBox";
 export { DepartureModal } from "./DepartureModal";

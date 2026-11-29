@@ -13,6 +13,7 @@ import {
     logout,
     putCartItem,
     reorderCart,
+    replaceCartLine,
     saveItem,
     sendCartItemOnUnload,
     unsaveItem
@@ -21,6 +22,13 @@ import {
     canAddPlate,
     cartLines,
     createCartQueue,
+    describeOptions,
+    groupLines,
+    lineKey,
+    normalizeOptions,
+    optionsKey,
+    optionsPayload,
+    unitPrice,
     isNewerSnapshot,
     linesCount,
     linesRestaurant,
@@ -32,6 +40,8 @@ import {
 
 // other tabs of the same browser get every new cart at once (dev/PIANO_CARRELLO.md)
 const CART_CHANNEL = "foodsy-cart";
+// portions of one line (config/cart.php max_quantity)
+const MAX_LINE_QUANTITY = 20;
 
 const state = () => ({
     alltypes: [],
@@ -48,7 +58,8 @@ const state = () => ({
     cartMode: "pending",
     // last cart confirmed by the server ({ owner, version, restaurant, items, count, total })
     serverCart: null,
-    // changes on their way to the server, shown at once: { [plateId]: { plate, quantity, seq } }
+    // changes on their way to the server, shown at once, by line (plate + options, utils/plateOptions.js):
+    // { [line]: { plate, quantity, options, details, unitPrice, seq } }
     cartOverrides: {},
     // messages about the cart, shown by CartNotice: [{ id, code, params }]
     cartNotices: [],
@@ -69,15 +80,19 @@ const state = () => ({
     // "replace the bag with this order?" (ReorderConfirm, dev/PIANO_RIORDINO.md): { orderId, restaurant } or null
     reorderAsk: null,
     // departure chosen in the bag (dev/PIANO_PARTENZA_ORDINI.md): { slug, at } or null = as soon as possible
-    departure: null
+    departure: null,
+    // dish customisation sheet (PlateCustomizer, dev/PIANO_PERSONALIZZAZIONE.md): { plate, line } or null;
+    // line = the bag line being edited, null = a new line
+    customizing: null
 });
 
 const getters = {
     selectedTypesLenght: state => state.typesSelected.length,
     // the cart as every component reads it: lines { plate, quantity }, never the storage
+    // (the lines of the same dish always one after the other: groupLines)
     cartLines: state =>
         state.cartMode === "server"
-            ? withOverrides(snapshotLines(state.serverCart), state.cartOverrides)
+            ? groupLines(withOverrides(snapshotLines(state.serverCart), state.cartOverrides))
             : cartLines(state.cart),
     // false until the first answer of the server (the bag page shows "loading", not an empty bag)
     cartReady: state => state.cartMode !== "pending",
@@ -85,7 +100,13 @@ const getters = {
     cartAmount: (state, getters) => linesTotal(getters.cartLines),
     // { id, slug } of the restaurant of the cart, null when empty
     cartRestaurant: (state, getters) => linesRestaurant(getters.cartLines),
-    portionsOf: (state, getters) => plateId => getters.cartLines.find(l => l.plate.id == plateId)?.quantity ?? 0,
+    // every portion of a plate in the bag, whatever its options
+    portionsOf: (state, getters) => plateId =>
+        getters.cartLines.filter(l => l.plate.id == plateId).reduce((acc, l) => acc + l.quantity, 0),
+    // the customised versions of a dish in the bag, in bag order (the dish as on the menu is not one)
+    variantsOf: (state, getters) => plateId => getters.cartLines.filter(l => l.plate.id == plateId && l.line !== `${plateId}:`),
+    // portions of one line (plate + options)
+    lineQuantity: (state, getters) => key => getters.cartLines.find(l => l.line === key)?.quantity ?? 0,
     // hearts are for guests (invite to log in) and customers; partners and admins never see them
     canSave: state => !state.user || state.user.role === "customer",
     isSaved: state => (kind, id) => state.saved[kind]?.includes(Number(id)) ?? false
@@ -132,14 +153,24 @@ const mutations = {
     setServerCart: (state, snapshot) => {
         if (isNewerSnapshot(state.serverCart, snapshot)) state.serverCart = snapshot;
     },
-    setCartOverride: (state, { plate, quantity, seq }) => {
-        state.cartOverrides = { ...state.cartOverrides, [plate.id]: { plate, quantity, seq } };
+    setCartOverride: (state, { plate, quantity, seq, options = null }) => {
+        const key = lineKey(plate.id, options);
+        const extra = optionsKey(options)
+            ? { options: normalizeOptions(options), details: describeOptions(plate, options), unitPrice: unitPrice(plate, options) }
+            : {};
+        state.cartOverrides = { ...state.cartOverrides, [key]: { plate, quantity, seq, ...extra } };
     },
-    // only the change that is done: a newer click on the same plate keeps its own
-    dropCartOverride: (state, { plateId, seq }) => {
-        if (state.cartOverrides[plateId]?.seq !== seq) return;
-        const { [plateId]: _done, ...rest } = state.cartOverrides;
+    // only the change that is done: a newer click on the same line keeps its own
+    dropCartOverride: (state, { line, seq }) => {
+        if (state.cartOverrides[line]?.seq !== seq) return;
+        const { [line]: _done, ...rest } = state.cartOverrides;
         state.cartOverrides = rest;
+    },
+    openCustomizer: (state, { plate, line = null }) => {
+        state.customizing = { plate, line };
+    },
+    closeCustomizer: state => {
+        state.customizing = null;
     },
     pushCartNotice: (state, notice) => {
         // the same message twice in a row is shown once
@@ -289,7 +320,7 @@ const createCartActions = () => {
     };
 
     // sends one change; an expired CSRF token (419) is renewed by a GET and the request tried once more
-    const send = async (context, request, { plateIds, seqOf }) => {
+    const send = async (context, request, { lines, seqOf }) => {
         try {
             try {
                 applyCart(context, await request());
@@ -301,7 +332,7 @@ const createCartActions = () => {
         } catch (error) {
             failed(context, error);
         } finally {
-            plateIds.forEach(plateId => context.commit("dropCartOverride", { plateId, seq: seqOf }));
+            lines.forEach(line => context.commit("dropCartOverride", { line, seq: seqOf }));
         }
     };
 
@@ -342,12 +373,13 @@ const createCartActions = () => {
                 console.error(error);
             }
         },
-        // absolute number of portions of a plate; 0 removes it
-        setQuantity: async (context, { plate, quantity }) => {
+        // absolute number of portions of a line: a plate with its options (none = as on the menu); 0 removes it
+        setQuantity: async (context, { plate, quantity, options = null }) => {
             if (loading) await loading;
             const { state, getters, commit } = context;
             const target = Math.max(0, quantity);
             if (state.cartMode !== "server") {
+                // the local cart (server cart off) has no customisation
                 const current = getters.portionsOf(plate.id);
                 for (let i = current; i < target; i++) commit("addPlate", { ...plate });
                 for (let i = current; i > target; i--) commit("removePlate", plate);
@@ -355,13 +387,14 @@ const createCartActions = () => {
             }
             if (!canWrite(context)) return;
             const mySeq = ++seq;
-            commit("setCartOverride", { plate, quantity: target, seq: mySeq });
-            await queue.push(plate.id, () =>
-                send(context, () => (target ? putCartItem(plate.id, target) : deleteCartItem(plate.id)), {
-                    plateIds: [plate.id],
-                    seqOf: mySeq
-                })
-            );
+            const key = lineKey(plate.id, options);
+            const payload = optionsPayload(options);
+            commit("setCartOverride", { plate, quantity: target, seq: mySeq, options });
+            const request = () => {
+                if (target) return payload ? putCartItem(plate.id, target, payload) : putCartItem(plate.id, target);
+                return payload ? deleteCartItem(plate.id, optionsKey(options)) : deleteCartItem(plate.id);
+            };
+            await queue.push(key, () => send(context, request, { lines: [key], seqOf: mySeq }));
         },
         // a plate of another restaurant opens the warning instead (false = not added)
         addOne: async ({ getters, commit, dispatch }, plate) => {
@@ -370,12 +403,55 @@ const createCartActions = () => {
                 commit("changeWarn");
                 return false;
             }
-            await dispatch("setQuantity", { plate, quantity: getters.portionsOf(plate.id) + 1 });
+            await dispatch("setQuantity", { plate, quantity: getters.lineQuantity(lineKey(plate.id)) + 1 });
             return true;
         },
         removeOne: async ({ getters, dispatch }, plate) => {
             if (loading) await loading;
-            await dispatch("setQuantity", { plate, quantity: getters.portionsOf(plate.id) - 1 });
+            await dispatch("setQuantity", { plate, quantity: getters.lineQuantity(lineKey(plate.id)) - 1 });
+        },
+        // the customisation sheet adds portions of a plate with its options (dev/PIANO_PERSONALIZZAZIONE.md);
+        // another restaurant opens the warning instead (false = not added)
+        addConfigured: async ({ getters, commit, dispatch }, { plate, options = null, quantity = 1 }) => {
+            if (loading) await loading;
+            if (!canAddPlate(getters.cartRestaurant, plate)) {
+                commit("changeWarn");
+                return false;
+            }
+            const current = getters.lineQuantity(lineKey(plate.id, options));
+            await dispatch("setQuantity", { plate, options, quantity: Math.min(current + quantity, MAX_LINE_QUANTITY) });
+            return true;
+        },
+        // stepper of a line of the bag (+1 / −1 keep its options)
+        setLineQuantity: async ({ getters, dispatch }, { line, quantity }) => {
+            const current = getters.cartLines.find(l => l.line === line);
+            if (!current) return;
+            await dispatch("setQuantity", { plate: current.plate, options: current.options, quantity });
+        },
+        // "Edit" of a line of the bag: it becomes `quantity` portions with the new options, in one request.
+        // Same options = only the quantity changes
+        replaceLine: async (context, { line, options = null, quantity }) => {
+            if (loading) await loading;
+            const { state, getters, commit, dispatch } = context;
+            const current = getters.cartLines.find(l => l.line === line);
+            if (!current) return;
+            const key = lineKey(current.plate.id, options);
+            if (key === line || state.cartMode !== "server") {
+                await dispatch("setQuantity", { plate: current.plate, options, quantity });
+                return;
+            }
+            if (!canWrite(context)) return;
+            const mySeq = ++seq;
+            const target = Math.min(getters.lineQuantity(key) + quantity, MAX_LINE_QUANTITY);
+            commit("setCartOverride", { plate: current.plate, quantity: 0, seq: mySeq, options: current.options });
+            commit("setCartOverride", { plate: current.plate, quantity: target, seq: mySeq, options });
+            const from = optionsKey(current.options);
+            await queue.push(`replace:${line}`, () =>
+                send(context, () => replaceCartLine(current.plate.id, from, optionsPayload(options), quantity), {
+                    lines: [line, key],
+                    seqOf: mySeq
+                })
+            );
         },
         clearCart: async context => {
             if (loading) await loading;
@@ -386,10 +462,14 @@ const createCartActions = () => {
             }
             if (!canWrite(context)) return;
             const mySeq = ++seq;
-            // every plate shown or on its way goes to 0 at once; waiting changes are dropped by the queue
-            const plates = [...getters.cartLines.map(l => l.plate), ...Object.values(state.cartOverrides).map(o => o.plate)];
-            plates.forEach(plate => commit("setCartOverride", { plate, quantity: 0, seq: mySeq }));
-            await queue.push("*", () => send(context, clearServerCart, { plateIds: plates.map(p => p.id), seqOf: mySeq }), {
+            // every line shown or on its way goes to 0 at once; waiting changes are dropped by the queue
+            const lines = [
+                ...getters.cartLines.map(l => ({ plate: l.plate, options: l.options })),
+                ...Object.values(state.cartOverrides).map(o => ({ plate: o.plate, options: o.options ?? null }))
+            ];
+            lines.forEach(({ plate, options }) => commit("setCartOverride", { plate, quantity: 0, seq: mySeq, options }));
+            const keys = [...new Set(lines.map(({ plate, options }) => lineKey(plate.id, options)))];
+            await queue.push("*", () => send(context, clearServerCart, { lines: keys, seqOf: mySeq }), {
                 reset: true
             });
         },
@@ -444,10 +524,12 @@ const createCartActions = () => {
             document.addEventListener("visibilitychange", () => {
                 if (document.visibilityState === "visible" && !queue.busy()) dispatch("loadCart");
             });
-            // the page goes away with changes not yet confirmed: they leave anyway (keepalive), one per plate
+            // the page goes away with changes not yet confirmed: they leave anyway (keepalive), one per line
             window.addEventListener("pagehide", () => {
                 if (context.state.cartMode !== "server") return;
-                Object.values(context.state.cartOverrides).forEach(({ plate, quantity }) => sendCartItemOnUnload(plate.id, quantity));
+                Object.values(context.state.cartOverrides).forEach(({ plate, quantity, options }) =>
+                    sendCartItemOnUnload(plate.id, quantity, optionsPayload(options), optionsKey(options))
+                );
             });
         },
         // for the tests: resolves when every change has been answered
@@ -519,6 +601,7 @@ const persisted = ({
     saved,
     loginPrompt,
     reorderAsk,
+    customizing,
     ...rest
 }) => rest;
 

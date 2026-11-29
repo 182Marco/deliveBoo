@@ -255,8 +255,10 @@
 }
 
 @media (min-width: 900px) {
+    /* 300px aside: the photo of a dish stays at least ~174px high, room for the customisation controls
+       (pencil + 2 versions on top, + at the bottom: dev/PIANO_PERSONALIZZAZIONE.md) */
     .rest-layout {
-        grid-template-columns: minmax(0, 1fr) 340px;
+        grid-template-columns: minmax(0, 1fr) 300px;
     }
 
     .rest-aside {

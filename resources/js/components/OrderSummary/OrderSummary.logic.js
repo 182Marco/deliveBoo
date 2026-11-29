@@ -1,7 +1,7 @@
 import { mapActions, mapGetters } from "vuex";
 import { Icon } from "../Icon";
 import { QuantityStepper } from "../QuantityStepper";
-import { formatPrice, t } from "../../utils";
+import { formatPrice, optionsLabels, t } from "../../utils";
 
 // live summary of the bag: editable on the menu and in the bag, read-only at checkout
 const orderSummaryLogic = {
@@ -15,16 +15,19 @@ const orderSummaryLogic = {
         ctaLabel: { type: String, default: "" }
     },
     computed: {
-        // one line per plate, with its number of portions
+        // one line per plate and options, with its number of portions
         ...mapGetters({ lines: "cartLines", count: "cartCount", total: "cartAmount" }),
         amount() {
             return formatPrice(this.total);
         }
     },
     methods: {
-        ...mapActions(["addOne", "removeOne"]),
+        ...mapActions(["setLineQuantity"]),
         formatPrice,
-        t
+        t,
+        labels(line) {
+            return optionsLabels(line.details, t);
+        }
     }
 };
 

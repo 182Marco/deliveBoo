@@ -87,8 +87,8 @@ describe("sync queue and pure helpers", () => {
     });
 
     it("withOverrides changes quantities in place, removes zeros and appends new plates", () => {
-        const confirmed = [{ plate: FRIES, quantity: 1 }, { plate: BURGER, quantity: 2 }];
-        const overrides = { 12: { plate: BURGER, quantity: 0 }, 11: { plate: FRIES, quantity: 4 }, 30: { plate: SUSHI, quantity: 1 } };
+        const confirmed = [{ line: "11:", plate: FRIES, quantity: 1 }, { line: "12:", plate: BURGER, quantity: 2 }];
+        const overrides = { "12:": { plate: BURGER, quantity: 0 }, "11:": { plate: FRIES, quantity: 4 }, "30:": { plate: SUSHI, quantity: 1 } };
         expect(withOverrides(confirmed, overrides).map(l => [l.plate.id, l.quantity])).toEqual([[11, 4], [30, 1]]);
     });
 

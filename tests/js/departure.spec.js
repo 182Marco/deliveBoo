@@ -88,7 +88,7 @@ describe("departure helpers", () => {
         expect(chosenDeparture({ slug: "pizza", at: SLOT }, "sushi")).toBeNull();
         expect(chosenDeparture(null, "sushi")).toBeNull();
         const lines = [{ plate: { id: 7, restaurant_id: 3 }, quantity: 2 }];
-        expect(buildOrder(lines, {}, "nonce", SLOT)).toMatchObject({ plates: [7, 7], scheduled_for: SLOT });
+        expect(buildOrder(lines, {}, "nonce", SLOT)).toMatchObject({ lines: [{ plate_id: 7, quantity: 2, options: null }], scheduled_for: SLOT });
         expect(buildOrder(lines, {}, "nonce").scheduled_for).toBeNull();
     });
 

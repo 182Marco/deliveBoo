@@ -2,7 +2,7 @@ import { mapState } from "vuex";
 import { DemoHint, FoodImage, Icon, PaginateEl, ReviewModal, StarsBox } from "../../components";
 import { loginUrl } from "../../components/DemoHint/DemoHint.utils.js";
 import { fetchMyOrders } from "../../api";
-import { currentLocale, formatPrice, scrollToTop, startReorder, t, toPagination } from "../../utils";
+import { currentLocale, formatPrice, optionsLabels, scrollToTop, startReorder, t, toPagination } from "../../utils";
 import { REVIEW_WINDOW_DAYS, toOrderView, withReview } from "./MyOrders.utils.js";
 
 // how long the "review published" notice stays
@@ -57,6 +57,10 @@ const myOrdersLogic = {
         clearTimeout(this.noticeTimer);
     },
     methods: {
+        // what was left out and added (dev/PIANO_PERSONALIZZAZIONE.md)
+        optionsText(options) {
+            return optionsLabels(options, t).join(" · ");
+        },
         t,
         formatPrice,
         async load(page) {

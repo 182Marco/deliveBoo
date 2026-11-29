@@ -30,18 +30,34 @@ const createCartQueue = () => {
     return { busy, idle, push };
 };
 
-// lines of a server snapshot, in the shape of cartLines: { plate, quantity }
-const snapshotLines = snapshot => (snapshot?.items ?? []).map(({ plate, quantity }) => ({ plate, quantity }));
+// lines of a server snapshot, in the shape of cartLines: { line, plate, quantity, options, details, unitPrice }.
+// A line is a plate with its options (dev/PIANO_PERSONALIZZAZIONE.md)
+const snapshotLines = snapshot =>
+    (snapshot?.items ?? []).map(({ line, plate, quantity, options, details, unit_price }) => ({
+        line: line ?? `${plate.id}:`,
+        plate,
+        quantity,
+        options: options ?? { remove: [], add: {} },
+        details: details ?? null,
+        unitPrice: unit_price ?? plate.price
+    }));
 
-// the confirmed lines with the changes still on their way ({ [plateId]: { plate, quantity } }) on top:
-// changed quantities in place, 0 removes, new plates at the end in the order they were added
+// the confirmed lines with the changes still on their way ({ [line]: { plate, quantity, options, details, unitPrice } })
+// on top: changed quantities in place, 0 removes, new lines at the end in the order they were added
 const withOverrides = (lines, overrides) => {
     const changed = lines
-        .map(line => (overrides[line.plate.id] ? { ...line, quantity: overrides[line.plate.id].quantity } : line))
+        .map(line => (overrides[line.line] ? { ...line, quantity: overrides[line.line].quantity } : line))
         .filter(line => line.quantity > 0);
-    const added = Object.values(overrides)
-        .filter(({ plate, quantity }) => quantity > 0 && !lines.some(line => line.plate.id == plate.id))
-        .map(({ plate, quantity }) => ({ plate, quantity }));
+    const added = Object.entries(overrides)
+        .filter(([key, { quantity }]) => quantity > 0 && !lines.some(line => line.line === key))
+        .map(([key, { plate, quantity, options, details, unitPrice }]) => ({
+            line: key,
+            plate,
+            quantity,
+            options: options ?? { remove: [], add: {} },
+            details: details ?? null,
+            unitPrice: unitPrice ?? plate.price
+        }));
     return [...changed, ...added];
 };
 

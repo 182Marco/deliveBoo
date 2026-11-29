@@ -6,10 +6,19 @@ import axios from "axios";
 // A 404 on GET means the server cart is switched off: the site keeps its local cart.
 const fetchCart = async () => (await axios.get("/api/cart")).data;
 
-// absolute number of portions (idempotent: a repeated request changes nothing)
-const putCartItem = async (plateId, quantity) => (await axios.put(`/api/cart/items/${plateId}`, { quantity })).data;
+// absolute number of portions of the line of a plate with its options (idempotent: a repeated request changes
+// nothing). options = { remove: [ingredient ids], add: { extra id: portions } } (dev/PIANO_PERSONALIZZAZIONE.md);
+// none = the plate as on the menu
+const putCartItem = async (plateId, quantity, options = null) =>
+    (await axios.put(`/api/cart/items/${plateId}`, options ? { quantity, options } : { quantity })).data;
 
-const deleteCartItem = async plateId => (await axios.delete(`/api/cart/items/${plateId}`)).data;
+// key = options key of the line (utils/plateOptions.js optionsKey); none = the plate as on the menu
+const deleteCartItem = async (plateId, key = "") =>
+    (key ? await axios.delete(`/api/cart/items/${plateId}`, { params: { options: key } }) : await axios.delete(`/api/cart/items/${plateId}`)).data;
+
+// "Edit" from the bag: the line with the options key `from` becomes `quantity` portions with `options`
+const replaceCartLine = async (plateId, from, options, quantity) =>
+    (await axios.put(`/api/cart/items/${plateId}/replace`, { from, options, quantity })).data;
 
 const clearServerCart = async () => (await axios.delete("/api/cart")).data;
 
@@ -31,8 +40,8 @@ const xsrfToken = () =>
 
 // while the page unloads (reload, closed tab, link to a Laravel page): fetch with keepalive still
 // reaches the server, axios would be cancelled. Absolute quantity: sending it twice changes nothing.
-const sendCartItemOnUnload = (plateId, quantity) =>
-    fetch(`/api/cart/items/${plateId}`, {
+const sendCartItemOnUnload = (plateId, quantity, options = null, key = "") =>
+    fetch(`/api/cart/items/${plateId}${quantity > 0 || !key ? "" : `?options=${encodeURIComponent(key)}`}`, {
         method: quantity > 0 ? "PUT" : "DELETE",
         keepalive: true,
         credentials: "same-origin",
@@ -42,7 +51,7 @@ const sendCartItemOnUnload = (plateId, quantity) =>
             "X-Requested-With": "XMLHttpRequest",
             "X-XSRF-TOKEN": xsrfToken()
         },
-        body: quantity > 0 ? JSON.stringify({ quantity }) : undefined
+        body: quantity > 0 ? JSON.stringify(options ? { quantity, options } : { quantity }) : undefined
     }).catch(() => {});
 
-export { clearServerCart, deleteCartItem, fetchCart, importCart, putCartItem, reorderCart, sendCartItemOnUnload };
+export { clearServerCart, deleteCartItem, fetchCart, importCart, putCartItem, reorderCart, replaceCartLine, sendCartItemOnUnload };

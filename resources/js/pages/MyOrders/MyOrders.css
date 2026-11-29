@@ -127,6 +127,12 @@
     overflow-wrap: anywhere;
 }
 
+.orders-options {
+    display: block;
+    font-size: var(--text-xs);
+    color: var(--ink-muted);
+}
+
 .orders-line-price {
     color: var(--ink-soft);
 }

@@ -10,6 +10,7 @@
         <CartNotice />
         <LoginPrompt />
         <ReorderConfirm />
+        <PlateCustomizer />
     </div>
 </template>
 

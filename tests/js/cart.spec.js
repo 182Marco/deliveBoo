@@ -147,10 +147,24 @@ describe("bag page states", () => {
 });
 
 describe("order payload", () => {
-    it("one plate id per portion and the restaurant of the bag; no price is sent", () => {
+    it("one line per plate and options with its portions and the restaurant of the bag; no price is sent", () => {
         seed(store, FRIES, 2);
         seed(store, BURGER);
         const order = buildOrder(store.getters.cartLines, { customer_name: "Mario" }, "nonce");
-        expect(order).toEqual({ restaurant_id: 7, customer_name: "Mario", plates: [11, 11, 12], payment_nonce: "nonce", scheduled_for: null });
+        expect(order).toEqual({
+            restaurant_id: 7,
+            customer_name: "Mario",
+            lines: [
+                { plate_id: 11, quantity: 2, options: null },
+                { plate_id: 12, quantity: 1, options: null }
+            ],
+            payment_nonce: "nonce",
+            scheduled_for: null
+        });
+    });
+
+    it("a customised line sends its options, never its price", () => {
+        const lines = [{ plate: { ...FRIES }, quantity: 1, options: { remove: [3], add: { 9: 2 } }, unitPrice: 99 }];
+        expect(buildOrder(lines, {}, "nonce").lines).toEqual([{ plate_id: 11, quantity: 1, options: { remove: [3], add: { 9: 2 } } }]);
     });
 });

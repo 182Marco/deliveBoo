@@ -72,6 +72,13 @@
     justify-self: end;
 }
 
+/* what was left out and added: a full row under the name */
+.summary-options {
+    grid-column: 1 / -1;
+    font-size: var(--text-xs);
+    color: var(--ink-soft);
+}
+
 .summary-unit {
     font-size: var(--text-sm);
     color: var(--ink-muted);

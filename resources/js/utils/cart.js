@@ -7,10 +7,20 @@ const countPortions = (cart, plate) => cart.filter(e => e.id == plate.id).length
 const uniquePlates = cart =>
     cart.reduce((acc, cur) => (acc.some(e => e.id === cur.id) ? acc : [...acc, cur]), []);
 
-// one line per plate, in cart order: { plate, quantity }
-const cartLines = cart => uniquePlates(cart).map(plate => ({ plate, quantity: countPortions(cart, plate) }));
+// one line per plate, in cart order, in the shape of the server lines: { line, plate, quantity, options, details, unitPrice }.
+// The local cart (server cart off) has no customisation: every plate is as on the menu
+const cartLines = cart =>
+    uniquePlates(cart).map(plate => ({
+        line: `${plate.id}:`,
+        plate,
+        quantity: countPortions(cart, plate),
+        options: { remove: [], add: {} },
+        details: null,
+        unitPrice: plate.price
+    }));
 
-const linesTotal = lines => lines.reduce((acc, { plate, quantity }) => acc + quantity * plate.price, 0);
+// the price of a line includes its extras (unitPrice); older lines only know the plate price
+const linesTotal = lines => lines.reduce((acc, { plate, quantity, unitPrice }) => acc + quantity * (unitPrice ?? plate.price), 0);
 
 const linesCount = lines => lines.reduce((acc, { quantity }) => acc + quantity, 0);
 
@@ -18,7 +28,24 @@ const linesCount = lines => lines.reduce((acc, { quantity }) => acc + quantity, 
 const linesRestaurant = lines =>
     lines.length ? { id: lines[0].plate.restaurant_id, slug: lines[0].plate.restaurant_slug } : null;
 
+// the lines of the same dish always together (dev/PIANO_PERSONALIZZAZIONE.md): every dish where it first
+// entered the bag, its plain line first, then its customised versions in the order they were added
+const groupLines = lines => {
+    const order = [];
+    const groups = new Map();
+    lines.forEach(line => {
+        const id = String(line.plate.id);
+        if (!groups.has(id)) {
+            groups.set(id, []);
+            order.push(id);
+        }
+        groups.get(id).push(line);
+    });
+    const plainFirst = group => [...group.filter(l => l.line === `${l.plate.id}:`), ...group.filter(l => l.line !== `${l.plate.id}:`)];
+    return order.flatMap(id => plainFirst(groups.get(id)));
+};
+
 // a single order can contain plates of one restaurant only
 const canAddPlate = (restaurant, plate) => !restaurant || restaurant.id == plate.restaurant_id;
 
-export { canAddPlate, cartLines, countPortions, linesCount, linesRestaurant, linesTotal, uniquePlates };
+export { canAddPlate, cartLines, countPortions, groupLines, linesCount, linesRestaurant, linesTotal, uniquePlates };

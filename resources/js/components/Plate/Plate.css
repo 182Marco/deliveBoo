@@ -1,4 +1,6 @@
 .dish {
+    /* the controls on the photo shrink when the card is narrow (@container dish below) */
+    container: dish / inline-size;
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
@@ -17,7 +19,8 @@
 .dish-flag {
     position: absolute;
     top: var(--space-3);
-    left: var(--space-3);
+    /* next to the heart (.save-btn is 44px) */
+    left: calc(var(--space-3) + 44px + var(--space-2));
     padding: var(--space-1) var(--space-3);
     border-radius: var(--radius-pill);
     background-color: var(--surface);
@@ -27,18 +30,71 @@
     box-shadow: var(--shadow-sm);
 }
 
-/* heart top right; the "unavailable" flag stays top left */
+/* heart top left: the right side is the column of the bag controls */
 .dish-save {
     position: absolute;
     top: var(--space-3);
-    right: var(--space-3);
+    left: var(--space-3);
 }
 
 /* add button (or the stepper) sits on the photo, where the eye already is */
+/* the dish as on the menu: + or its green stepper, always bottom right */
 .dish-action {
     position: absolute;
     right: var(--space-3);
     bottom: var(--space-3);
+}
+
+/* customisation, top right: the pencil for a new version, then the versions coming down */
+.dish-custom {
+    position: absolute;
+    top: var(--space-3);
+    right: var(--space-3);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: var(--space-2);
+}
+
+/* with versions every control is 34px (28px in a narrow card, see the end of the file) */
+.dish-custom--compact {
+    gap: var(--space-1);
+}
+
+/* one version: its pencil on the left, its white stepper on the right */
+.dish-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+}
+
+.dish-edit {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: var(--radius-pill);
+    background-color: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--shadow-md);
+    transition:
+        background-color var(--duration-fast) var(--ease),
+        transform var(--duration-fast) var(--ease);
+}
+
+.dish-edit:hover {
+    background-color: var(--oat);
+    transform: scale(1.06);
+}
+
+.dish-edit:active {
+    transform: scale(0.94);
+}
+
+.dish-edit--compact {
+    width: 34px;
+    height: 34px;
+    box-shadow: var(--shadow-sm);
 }
 
 .dish-add {
@@ -62,6 +118,11 @@
 
 .dish-add:active {
     transform: scale(0.94);
+}
+
+.dish-add--compact {
+    width: 34px;
+    height: 34px;
 }
 
 .dish-body {
@@ -104,4 +165,28 @@
     font-size: var(--text-xs);
     letter-spacing: 0.01em;
     color: var(--ink-muted);
+}
+
+/* narrow card (under 280px: photo under 210px, at 600–630px and 900–1000px of screen) with versions:
+   28px controls and 8px margins, so pencil + 3 versions + the + (172px) fit the shortest photo (174px) */
+@container dish (max-width: 279px) {
+    .dish-custom--compact {
+        top: var(--space-2);
+        right: var(--space-2);
+    }
+
+    .dish-action--compact {
+        right: var(--space-2);
+        bottom: var(--space-2);
+    }
+
+    .dish-edit--compact {
+        width: 28px;
+        height: 28px;
+    }
+
+    .dish-add--compact {
+        width: 28px;
+        height: 28px;
+    }
 }

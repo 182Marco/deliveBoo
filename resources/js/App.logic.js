@@ -3,12 +3,13 @@ import { CartNotice } from "./components/CartNotice";
 import { Header } from "./components/Header";
 import { LoginPrompt } from "./components/LoginPrompt";
 import { Footer } from "./components/Footer";
+import { PlateCustomizer } from "./components/PlateCustomizer";
 import { ReorderConfirm } from "./components/ReorderConfirm";
 import { t } from "./utils";
 
 const appLogic = {
     name: "App",
-    components: { CartNotice, Header, Footer, LoginPrompt, ReorderConfirm },
+    components: { CartNotice, Header, Footer, LoginPrompt, PlateCustomizer, ReorderConfirm },
     created() {
         this.getTypes();
         this.loadUser();

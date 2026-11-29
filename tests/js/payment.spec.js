@@ -213,7 +213,10 @@ describe("tokenization", () => {
         expect(axios.post).toHaveBeenCalledWith("/api/orders", {
             restaurant_id: 7,
             ...CUSTOMER,
-            plates: [11, 12],
+            lines: [
+                { plate_id: 11, quantity: 1, options: null },
+                { plate_id: 12, quantity: 1, options: null }
+            ],
             payment_nonce: "fake-valid-nonce",
             scheduled_for: null
         });

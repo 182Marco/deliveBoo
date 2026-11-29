@@ -35,7 +35,10 @@ describe("mutations and getters", () => {
         store.commit("addPlate", a);
         store.commit("addPlate", b);
         store.commit("addPlate", a);
-        expect(store.getters.cartLines).toEqual([{ plate: a, quantity: 2 }, { plate: b, quantity: 1 }]);
+        expect(store.getters.cartLines.map(({ line, plate, quantity }) => ({ line, plate, quantity }))).toEqual([
+            { line: "1:", plate: a, quantity: 2 },
+            { line: "2:", plate: b, quantity: 1 }
+        ]);
         expect(store.getters.cartCount).toBe(3);
         expect(store.getters.cartAmount).toBe(12);
         expect(store.getters.cartRestaurant).toEqual({ id: 7, slug: "seven" });

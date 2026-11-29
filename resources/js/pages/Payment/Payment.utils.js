@@ -1,4 +1,5 @@
 import { t } from "../../utils/i18n.js";
+import { optionsPayload } from "../../utils/plateOptions.js";
 
 // customer fields of the order form: keys are the names expected by POST /api/orders; labels are keys of t()
 const CUSTOMER_FIELDS = [
@@ -110,13 +111,13 @@ const cardErrors = error => {
     );
 };
 
-// the cart lines ({ plate, quantity }) hold plates of one restaurant only: the first one gives the restaurant.
-// No price: the server computes the amount from the plates (one id per portion).
+// the cart lines ({ plate, quantity, options }) hold plates of one restaurant only: the first one gives the restaurant.
+// No price: the server computes the amount from the plates and their options (dev/PIANO_PERSONALIZZAZIONE.md).
 // scheduledFor: departure chosen in the bag (ISO) or null = the server decides (at once / at the opening)
 const buildOrder = (lines, customer, nonce, scheduledFor = null) => ({
     restaurant_id: lines[0].plate.restaurant_id,
     ...customer,
-    plates: lines.flatMap(({ plate, quantity }) => Array(quantity).fill(plate.id)),
+    lines: lines.map(({ plate, quantity, options }) => ({ plate_id: plate.id, quantity, options: optionsPayload(options) })),
     payment_nonce: nonce,
     scheduled_for: scheduledFor
 });

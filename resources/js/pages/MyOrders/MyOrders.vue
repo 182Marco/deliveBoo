@@ -74,7 +74,10 @@
                     <ul class="orders-lines">
                         <li v-for="(line, i) in order.lines" :key="`line_${order.id}_${i}`" class="orders-line">
                             <span class="orders-qty">{{ line.quantity }}×</span>
-                            <span class="orders-dish">{{ line.name }}</span>
+                            <span class="orders-dish">
+                                {{ line.name }}
+                                <span v-if="line.options" class="orders-options">{{ optionsText(line.options) }}</span>
+                            </span>
                             <span class="ui-price orders-line-price">€{{ formatPrice(line.quantity * line.unit_price) }}</span>
                         </li>
                     </ul>

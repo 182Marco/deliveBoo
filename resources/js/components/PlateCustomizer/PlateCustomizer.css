@@ -1,0 +1,150 @@
+/* sheet on phones (thumb reach), centred modal from 600px: ui-modal--sheet (ui.css) */
+.custom-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+}
+
+.custom-close {
+    margin-right: calc(-1 * var(--space-2));
+}
+
+.custom-photo {
+    aspect-ratio: 4 / 3;
+    margin-top: var(--space-3);
+    border-radius: var(--radius-md);
+}
+
+.custom-title-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-4);
+    margin-top: var(--space-4);
+}
+
+.custom-name {
+    font-family: var(--font-display);
+}
+
+.custom-base {
+    font-size: var(--text-lg);
+    color: var(--brand-strong);
+}
+
+.custom-description {
+    margin-top: var(--space-2);
+    font-size: var(--text-sm);
+    color: var(--ink-soft);
+}
+
+.custom-group {
+    margin-top: var(--space-5);
+    padding: 0;
+    border: 0;
+}
+
+.custom-legend {
+    padding: 0;
+    font-family: var(--font-display);
+    font-size: var(--text-md);
+    font-weight: var(--weight-bold);
+}
+
+.custom-hint {
+    margin-top: var(--space-1);
+}
+
+.custom-list {
+    display: flex;
+    flex-direction: column;
+    margin-top: var(--space-2);
+    padding: 0;
+    list-style: none;
+}
+
+.custom-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-height: 52px;
+    padding: var(--space-2) 0;
+    border-bottom: 1px solid var(--line);
+}
+
+.custom-check {
+    flex: 1;
+}
+
+.custom-free {
+    font-size: var(--text-xs);
+    font-weight: var(--weight-bold);
+    color: var(--olive);
+}
+
+.custom-extra {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.custom-extra-name {
+    font-size: var(--text-sm);
+    font-weight: var(--weight-medium);
+}
+
+.custom-extra-price {
+    font-size: var(--text-sm);
+    color: var(--brand-strong);
+}
+
+.custom-allergens {
+    font-size: var(--text-xs);
+    color: var(--ink-muted);
+}
+
+/* the sheet ends with the foot: nothing scrolls under it */
+.custom-modal {
+    padding-bottom: 0;
+}
+
+/* the button stays in reach while the options scroll */
+.custom-foot {
+    position: sticky;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin-top: var(--space-5);
+    padding: var(--space-3) 0 var(--space-5);
+    border-top: 1px solid var(--line);
+    background-color: var(--surface);
+}
+
+.custom-submit {
+    flex: 1;
+    justify-content: space-between;
+}
+
+/* limit reached: the message and the way to the bag */
+.custom-limit {
+    margin-top: var(--space-5);
+}
+
+.custom-limit-title {
+    display: block;
+    margin-bottom: var(--space-1);
+}
+
+.custom-limit-actions {
+    padding-bottom: var(--space-5);
+}
+
+@media (min-width: 600px) {
+    .custom-modal {
+        max-width: 520px;
+    }
+}

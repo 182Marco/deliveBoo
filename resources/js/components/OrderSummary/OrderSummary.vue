@@ -14,10 +14,11 @@
         </div>
 
         <ul v-else class="summary-lines">
-            <li v-for="line in lines" :key="line.plate.id" class="summary-line">
+            <li v-for="line in lines" :key="line.line" class="summary-line">
                 <p class="summary-name">{{ line.plate.name }}</p>
-                <span class="summary-line-total ui-price">€{{ formatPrice(line.quantity * line.plate.price) }}</span>
-                <span class="summary-unit">{{ t("summary.each", { price: formatPrice(line.plate.price) }) }}</span>
+                <span class="summary-line-total ui-price">€{{ formatPrice(line.quantity * line.unitPrice) }}</span>
+                <span v-if="labels(line).length" class="summary-options">{{ labels(line).join(" · ") }}</span>
+                <span class="summary-unit">{{ t("summary.each", { price: formatPrice(line.unitPrice) }) }}</span>
                 <span v-if="readonly" class="summary-qty">× {{ line.quantity }}</span>
                 <QuantityStepper
                     v-else
@@ -25,8 +26,8 @@
                     small
                     :count="line.quantity"
                     :item="line.plate.name"
-                    @increment="addOne(line.plate)"
-                    @decrement="removeOne(line.plate)"
+                    @increment="setLineQuantity({ line: line.line, quantity: line.quantity + 1 })"
+                    @decrement="setLineQuantity({ line: line.line, quantity: line.quantity - 1 })"
                 />
             </li>
         </ul>
