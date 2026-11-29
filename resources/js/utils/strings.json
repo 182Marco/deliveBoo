@@ -1412,6 +1412,7 @@
         "order": {
             "notOnMenu": { "en": "Some plates are not on the menu of this restaurant.", "it": "Alcuni piatti non sono nel menu di questo ristorante.", "de": "Einige Gerichte stehen nicht auf der Speisekarte dieses Restaurants.", "fr": "Certains plats ne sont pas à la carte de ce restaurant.", "es": "Algunos platos no están en la carta de este restaurante." },
             "notAvailable": { "en": "Not available right now: :plates.", "it": "Non disponibili al momento: :plates.", "de": "Gerade nicht verfügbar: :plates.", "fr": "Indisponible pour le moment : :plates.", "es": "No disponible ahora mismo: :plates." },
+            "badDeparture": { "en": "This departure time is not available: choose another one.", "it": "Questo orario di partenza non è disponibile: scegline un altro.", "de": "Diese Startzeit ist nicht verfügbar: wähle eine andere.", "fr": "Cet horaire de départ n'est pas disponible : choisissez-en un autre.", "es": "Esta hora de salida no está disponible: elige otra." },
             "notAccepting": { "en": "This restaurant is not taking orders right now.", "it": "Questo ristorante al momento non accetta ordini.", "de": "Dieses Restaurant nimmt gerade keine Bestellungen an.", "fr": "Ce restaurant ne prend pas de commandes pour le moment.", "es": "Este restaurante no acepta pedidos en este momento." }
         },
         "payment": {

@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Plate;
 use App\Restaurant;
+use App\Restaurants\OpeningSchedule;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -14,12 +16,14 @@ class RestaurantController extends Controller
 
     private const SEARCH_LIMIT = 8;
 
+    private const TOP_LIMIT = 12;
+
     // "Guest favourites": the 12 restaurants with the best Bayesian score (stored on the restaurant
     // by App\Reviews\RestaurantRating). average = arithmetic mean shown to people, count = reviews
     public function restTopRated(): JsonResponse
     {
         $top = Restaurant::topRated()
-            ->take(12)
+            ->take(self::TOP_LIMIT)
             ->get()
             ->each(fn (Restaurant $rest) => $rest->setAttribute('average', $rest->rating_avg)->setAttribute('count', $rest->rating_count));
 
@@ -87,7 +91,30 @@ class RestaurantController extends Controller
             'location' => $rest,
             'types' => $rest->types()->pluck('name'),
             'menu' => $menu,
+            'opening' => $this->opening(OpeningSchedule::of($rest), CarbonImmutable::now()),
         ]);
+    }
+
+    // departure times of the bag (dev/PIANO_PARTENZA_ORDINI.md): open now, next opening and the
+    // bookable quarters of an hour from now to 7 days ahead, grouped by local day (Zurich)
+    public function departures(string $slug): JsonResponse
+    {
+        $hours = OpeningSchedule::of(Restaurant::where('slug', $slug)->firstOrFail());
+        $now = CarbonImmutable::now();
+
+        return response()->json([...$this->opening($hours, $now), 'days' => $hours->departureSlots($now)]);
+    }
+
+    // open = the restaurant takes orders that leave at once; closed ones take orders that leave at next_opening
+    private function opening(OpeningSchedule $hours, CarbonImmutable $now): array
+    {
+        $open = $hours->isOpenAt($now);
+
+        return [
+            'open' => $open,
+            'next_opening' => $open ? null : $hours->nextOpening($now)?->toIso8601ZuluString(),
+            'timezone' => Restaurant::TIMEZONE,
+        ];
     }
 
     // menu order of the courses (Plate::COURSES), portable between MySQL and SQLite

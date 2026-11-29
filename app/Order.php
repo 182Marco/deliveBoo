@@ -10,8 +10,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable(['price', 'customer_name', 'customer_lastName', 'customer_email', 'customer_phone', 'customer_address', 'restaurant_id'])]
-// status, payment_driver, transaction_id, payment_error and user_id are not fillable on purpose:
-// only the payment flow (Api\OrderController) writes them (user_id from the session, never from the client)
+// status, payment_driver, transaction_id, payment_error, user_id and scheduled_for are not fillable on purpose:
+// only the payment flow (Api\OrderController) writes them (user_id from the session, never from the client;
+// scheduled_for checked against the opening hours, App\Restaurants\OpeningSchedule)
 class Order extends Model
 {
     public const PENDING = 'pending';
@@ -31,6 +32,8 @@ class Order extends Model
             // DECIMAL on MySQL is read as a string
             'price' => 'float',
             'delivered_at' => 'datetime',
+            // null = leaves as soon as it is paid (dev/PIANO_PARTENZA_ORDINI.md)
+            'scheduled_for' => 'datetime',
         ];
     }
 

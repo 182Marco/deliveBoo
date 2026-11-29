@@ -35,6 +35,8 @@ Route::controller(RestaurantController::class)->group(function () {
 });
 // reviews of the restaurant page: summary and the visible reviews with a text, 4 per page
 Route::get('/restaurants/{slug}/reviews', [RestaurantReviewController::class, 'index'])->middleware('throttle:60,1');
+// departure times of the bag: open now, next opening, quarters of an hour up to 7 days ahead (dev/PIANO_PARTENZA_ORDINI.md)
+Route::get('/restaurants/{slug}/departures', [RestaurantController::class, 'departures'])->middleware('throttle:60,1');
 
 // payment driver and client token for the card form of the Payment page
 Route::get('/payments/config', [PaymentController::class, 'config'])->middleware('throttle:30,1');

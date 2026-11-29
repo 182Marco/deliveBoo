@@ -9,7 +9,9 @@ use App\Order;
 use App\Payments\PaymentGateway;
 use App\Plate;
 use App\Restaurant;
+use App\Restaurants\OpeningSchedule;
 use App\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -33,6 +35,8 @@ class OrderController extends Controller
             'plates' => 'required|array|min:1|max:100',
             'plates.*' => 'integer',
             'payment_nonce' => 'required|string|max:255',
+            // departure chosen in the bag (ISO 8601); none = as soon as possible
+            'scheduled_for' => 'nullable|date',
         ]);
 
         if ($validator->fails()) {
@@ -60,16 +64,21 @@ class OrderController extends Controller
         if ($notOrderable->isNotEmpty()) {
             return response()->json(['errors' => ['plates' => [__('api.order.notAvailable', ['plates' => $notOrderable->implode(', ')])]]]);
         }
+        $scheduledFor = $this->departure(Restaurant::with('openingHours')->findOrFail($r->restaurant_id), $r->input('scheduled_for'));
+        if ($scheduledFor === false) {
+            return response()->json(['errors' => ['scheduled_for' => [__('api.order.badDeparture')]]]);
+        }
         $amount = round(collect($quantities)->sum(fn ($qty, $id) => $qty * $plates[$id]->price), 2);
 
         // the order exists before the charge: a failed or interrupted payment leaves a trace
-        $order = DB::transaction(function () use ($r, $amount, $quantities, $plates, $gateway) {
+        $order = DB::transaction(function () use ($r, $amount, $quantities, $plates, $gateway, $scheduledFor) {
             $order = new Order($r->only([
                 'customer_name', 'customer_lastName', 'customer_email', 'customer_phone', 'customer_address', 'restaurant_id',
             ]));
             // a logged-in customer owns the order (step 7.1); guests, partners and admins order as guests
             $order->user_id = $r->user()?->hasRole(User::CUSTOMER) ? $r->user()->id : null;
             $order->price = $amount;
+            $order->scheduled_for = $scheduledFor;
             $order->status = Order::PENDING;
             $order->payment_driver = $gateway->driver();
             $order->save();
@@ -110,7 +119,7 @@ class OrderController extends Controller
             }
         }
 
-        $data = [...$order->only(['id', 'restaurant_id', 'price', 'customer_name', 'customer_lastName', 'customer_email', 'customer_phone', 'customer_address', 'status', 'transaction_id']), 'plates' => $plateIds];
+        $data = [...$order->only(['id', 'restaurant_id', 'price', 'customer_name', 'customer_lastName', 'customer_email', 'customer_phone', 'customer_address', 'status', 'transaction_id']), 'scheduled_for' => $order->scheduled_for?->toIso8601ZuluString(), 'plates' => $plateIds];
 
         // the payment is done: a mail failure must not turn it into an error for the customer
         try {
@@ -120,5 +129,25 @@ class OrderController extends Controller
         }
 
         return response()->json($data);
+    }
+
+    /**
+     * When the order leaves (dev/PIANO_PARTENZA_ORDINI.md): null = at once (the restaurant is open),
+     * the next opening when it is closed, or the time chosen by the customer: within 7 days and while
+     * the restaurant is open (false = refused). A chosen time already gone while paying = the default.
+     */
+    private function departure(Restaurant $restaurant, ?string $chosen): CarbonImmutable|false|null
+    {
+        $now = CarbonImmutable::now();
+        $hours = OpeningSchedule::of($restaurant);
+        if ($chosen !== null) {
+            $at = CarbonImmutable::parse($chosen)->utc()->startOfMinute();
+            if ($at > $now) {
+                return $at <= $now->addDays(OpeningSchedule::DAYS_AHEAD) && $hours->isOpenAt($at) ? $at : false;
+            }
+        }
+        $next = $hours->nextOpening($now);
+
+        return $next === null || $next->equalTo($now) ? null : $next;
     }
 }
