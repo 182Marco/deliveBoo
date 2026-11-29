@@ -10,6 +10,7 @@ use Database\Seeders\Support\Rng;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 // Order history of the generated restaurants, January 2025 - November 2026: synthetic customers
 // (some regulars, many occasional), lunch and dinner peaks, quantities and the unit price paid.
@@ -122,9 +123,13 @@ class OrderHistorySeeder extends Seeder
         ];
     }
 
+    // share of the order lines of a customisable dish that were customised (dev/PIANO_PERSONALIZZAZIONE.md)
+    public const CUSTOMISED_SHARE = 0.15;
+
     /** @return int[] the ids of the inserted orders, in the same order as $orders */
     public static function insert(array $orders): array
     {
+        $orders = self::customise($orders);
         $all = [];
         foreach (array_chunk($orders, 500) as $chunk) {
             // seeding runs alone: the rows of one insert get consecutive ids, in order
@@ -136,8 +141,12 @@ class OrderHistorySeeder extends Seeder
             }
             $pivot = [];
             foreach ($chunk as $k => $o) {
-                foreach ($o['lines'] as $plateId => [$qty, $price]) {
-                    $pivot[] = ['order_id' => $ids[$k], 'plate_id' => $plateId, 'quantity' => $qty, 'unit_price' => $price];
+                foreach ($o['lines'] as $plateId => $line) {
+                    [$qty, $price] = $line;
+                    $pivot[] = [
+                        'order_id' => $ids[$k], 'plate_id' => $plateId, 'quantity' => $qty, 'unit_price' => $price,
+                        'options' => $line[2] ?? null, 'options_key' => $line[3] ?? '',
+                    ];
                 }
             }
             foreach (array_chunk($pivot, 1000) as $p) {
@@ -147,6 +156,68 @@ class OrderHistorySeeder extends Seeder
         }
 
         return $all;
+    }
+
+    /**
+     * Some lines of the dishes with extras were customised: an ingredient left out (free) and/or one or two
+     * extras, paid at their price. The unit price and the total of the order grow with the surcharge, and
+     * the line keeps the snapshot of the options like App\Plates\PlateOptions::describe(). Deterministic:
+     * the generator is keyed by the customer, the time and the dish.
+     */
+    private static function customise(array $orders): array
+    {
+        $plateIds = collect($orders)->flatMap(fn ($o) => array_keys($o['lines']))->unique()->values();
+        $extras = DB::table('plate_extras as e')->join('ingredients as i', 'i.id', '=', 'e.ingredient_id')
+            ->whereIn('e.plate_id', $plateIds)->orderBy('e.position')->orderBy('e.id')
+            ->get(['e.id', 'e.plate_id', 'e.price', 'e.max_quantity', 'i.name'])->groupBy('plate_id');
+        if ($extras->isEmpty()) {
+            return $orders;
+        }
+        $removable = DB::table('plate_ingredient as pi')->join('ingredients as i', 'i.id', '=', 'pi.ingredient_id')
+            ->whereIn('pi.plate_id', $extras->keys())->where('pi.removable', true)
+            ->get(['pi.plate_id', 'i.id', 'i.name'])->groupBy('plate_id');
+        $slugs = DB::table('plates')->whereIn('id', $extras->keys())->pluck('slug', 'id');
+
+        foreach ($orders as &$o) {
+            foreach ($o['lines'] as $plateId => &$line) {
+                if (! $extras->has($plateId)) {
+                    continue;
+                }
+                $rng = new Rng("options:{$o['row']['customer_email']}|{$o['row']['created_at']}|{$slugs[$plateId]}");
+                if (! $rng->chance(self::CUSTOMISED_SHARE)) {
+                    continue;
+                }
+                $removed = [];
+                $candidates = $removable->get($plateId, collect())->all();
+                if ($candidates && $rng->chance(0.5)) {
+                    $pick = $rng->pick($candidates);
+                    $removed[] = ['id' => (int) $pick->id, 'name' => Str::ucfirst($pick->name)];
+                }
+                $added = [];
+                if (! $removed || $rng->chance(0.5)) {
+                    $picked = array_slice($rng->shuffle($extras[$plateId]->all()), 0, $rng->int(1, 2));
+                    usort($picked, fn ($a, $b) => $a->id <=> $b->id);
+                    foreach ($picked as $extra) {
+                        $added[] = [
+                            'id' => (int) $extra->id, 'name' => Str::ucfirst($extra->name),
+                            'quantity' => min($extra->max_quantity, $rng->chance(0.2) ? 2 : 1), 'unit_price' => (float) $extra->price,
+                        ];
+                    }
+                }
+                $surcharge = round(array_sum(array_map(fn ($e) => $e['quantity'] * $e['unit_price'], $added)), 2);
+                $key = implode('|', array_filter([
+                    $removed ? 'r' . $removed[0]['id'] : '',
+                    $added ? 'a' . implode('.', array_map(fn ($e) => "{$e['id']}x{$e['quantity']}", $added)) : '',
+                ]));
+                [$qty, $price] = $line;
+                $line = [$qty, round($price + $surcharge, 2), json_encode(['removed' => $removed, 'added' => $added]), $key];
+                $o['row']['price'] = round($o['row']['price'] + $qty * $surcharge, 2);
+            }
+            unset($line);
+        }
+        unset($o);
+
+        return $orders;
     }
 
     // synthetic customers: the first ones are the most frequent

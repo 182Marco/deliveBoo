@@ -25,7 +25,8 @@ final class PlateWriter
     public function add(int $plateId, array $ingredients, int $main, array $declarations): void
     {
         foreach (array_values($ingredients) as $pos => $row) {
-            $this->ingredients[] = ['plate_id' => $plateId, 'ingredient_id' => $row['id'], 'is_main' => $pos < $main, 'position' => $pos];
+            // the main ingredients define the dish: the customer can leave out only the others (dev/PIANO_PERSONALIZZAZIONE.md)
+            $this->ingredients[] = ['plate_id' => $plateId, 'ingredient_id' => $row['id'], 'is_main' => $pos < $main, 'removable' => $pos >= $main, 'position' => $pos];
         }
         foreach ($declarations['allergens'] as $code => $status) {
             $this->allergens[] = ['plate_id' => $plateId, 'allergen_id' => $this->allergenIds[$code], 'status' => $status];
