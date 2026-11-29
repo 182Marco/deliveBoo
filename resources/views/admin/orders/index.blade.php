@@ -28,7 +28,12 @@
                 <li class="adm-orders-item">
                     <a class="adm-order-row" href="{{ route('admin.orders.show', $order->id) }}" aria-label="{{ __('partner.orders.details') }} #{{ $order->id }}">
                         <span class="adm-order-id adm-mono">#{{ $order->id }}</span>
-                        <span class="adm-order-date">{{ $order->created_at->translatedFormat('j M Y') }}</span>
+                        <span class="adm-order-date">
+                            {{ $order->created_at->translatedFormat('j M Y') }}
+                            @if ($order->scheduled_for)
+                                <span class="adm-order-leaves"><x-icon name="clock" size="14" /> {{ __('partner.orders.leaves', ['date' => $order->scheduled_for->setTimezone(\App\Restaurant::TIMEZONE)->translatedFormat('j M, H:i')]) }}</span>
+                            @endif
+                        </span>
                         <span class="adm-order-name">{{ $order->customer_name }} {{ $order->customer_lastName }}</span>
                         <span class="adm-order-address">{{ $order->customer_address }}</span>
                         <span class="adm-order-total ui-price">€{{ number_format($order->price, 2) }}</span>

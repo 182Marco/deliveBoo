@@ -634,6 +634,9 @@
             "processedBy": { "en": "Processed by", "it": "Elaborato da", "de": "Abgewickelt von", "fr": "Traité par", "es": "Procesado por" },
             "transaction": { "en": "Transaction ID", "it": "ID transazione", "de": "Transaktions-ID", "fr": "ID de transaction", "es": "ID de transacción" },
             "dishes": { "en": "Dishes", "it": "Piatti", "de": "Gerichte", "fr": "Plats", "es": "Platos" },
+            "departure": { "en": "Departure", "it": "Partenza", "de": "Lieferstart", "fr": "Départ", "es": "Salida" },
+            "asap": { "en": "As soon as paid", "it": "Appena pagato", "de": "Sofort nach der Zahlung", "fr": "Dès le paiement", "es": "En cuanto se pague" },
+            "leaves": { "en": "Leaves :date", "it": "Parte :date", "de": "Start :date", "fr": "Départ :date", "es": "Sale :date" },
             "totalPaid": { "en": "Total paid", "it": "Totale pagato", "de": "Bezahlt gesamt", "fr": "Total payé", "es": "Total pagado" },
             "provider": {
                 "braintree": { "en": "Braintree", "it": "Braintree", "de": "Braintree", "fr": "Braintree", "es": "Braintree" },

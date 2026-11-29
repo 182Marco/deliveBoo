@@ -545,6 +545,15 @@
     white-space: nowrap;
 }
 
+/* scheduled departure under the date (Zurich time) */
+.adm-order-leaves {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    color: var(--saffron-ink);
+    font-weight: var(--weight-bold);
+}
+
 .adm-order-name {
     grid-area: name;
     overflow: hidden;

@@ -30,6 +30,17 @@
                     <dt class="adm-fact-label">{{ __('partner.common.phone') }}</dt>
                     <dd class="adm-fact-value">{{ $data->customer_phone }}</dd>
                 </div>
+                {{-- null = leaves as soon as paid; otherwise the time chosen or the next opening (Zurich time) --}}
+                <div class="adm-fact">
+                    <dt class="adm-fact-label">{{ __('partner.orders.departure') }}</dt>
+                    <dd class="adm-fact-value">
+                        @if ($data->scheduled_for)
+                            {{ __('partner.orders.leaves', ['date' => $data->scheduled_for->setTimezone(\App\Restaurant::TIMEZONE)->translatedFormat('D j M Y, H:i')]) }}
+                        @else
+                            {{ __('partner.orders.asap') }}
+                        @endif
+                    </dd>
+                </div>
             </dl>
 
             {{-- proof of payment: the id the provider gave to the transaction --}}
