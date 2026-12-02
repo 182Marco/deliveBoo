@@ -16,9 +16,10 @@
 
 > Legenda: **[x] completato** (fatto e verificato) · **[~] verificato solo in prova** (misurato in un ambiente isolato, nulla
 > di implementato nel repository) · **[!] bloccato** (serve un intervento del proprietario) · **[ ] da fare**.
-> Step corrente: **1b — in attesa della risposta del supporto Northflank** sui costi (richiesta inviata dal proprietario).
-> **Deploy bloccato** finché la risposta non chiarisce le condizioni economiche e il proprietario non approva. Nessuna risorsa
-> cloud creata, nessun upgrade, nessun addebito autorizzato. Riepilogo autonomo per riprendere: `NORTHFLANK_RESUME_CONTEXT.md`.
+> Step corrente: **5 — generatore di continuità `App\Demo\Continuation`** (fase A). Il 2026-12-02 il proprietario ha approvato la
+> prova su Northflank senza attendere la risposta del supporto: risorse create e prova superata (1b-northflank-prova). Le
+> risorse **restano accese e generano costi a listino** (~11,5–11,9 $/mese, copertura dei 20 $ non confermata). Riepilogo
+> cloud e comandi: `NORTHFLANK_RESUME_CONTEXT.md`.
 
 **Analisi e piano**
 - [x] 0a. Analisi del codice e prima stesura — 2026-11-30
@@ -41,16 +42,51 @@
   privato + servizio Laravel `nf-compute-20` pubblico sulla porta 80) **in sola lettura** con CLI/API e documentazione
   ufficiale — 2026-11-30 (evidenze in §9.19, «Analisi dei costi della configurazione definitiva»). Stima a listino
   ~11,50–11,90 $/mese; copertura dei 20 $ del Sandbox **non verificata**.
-- [!] 1b-northflank-supporto. Richiesta di chiarimento inviata al supporto Northflank dal proprietario: **in attesa di
-  risposta**. Prossimo passo: analizzare la risposta e decidere se procedere.
-- [!] 1b-northflank-prova. Creazione di servizio e MySQL di prova: **bloccata** fino alla risposta del supporto e
-  all'approvazione esplicita del proprietario (comandi esatti già preparati in `NORTHFLANK_RESUME_CONTEXT.md`).
-- [ ] 1b-fly. Solo se Northflank non supera la prova: stessa prova su Fly.io (anche qui serve una carta).
+- [~] 1b-northflank-supporto. Nessuna risposta del supporto: il 2026-12-02 il proprietario approva comunque la prova e la
+  cancellazione della cache Docker del Codespace.
+- [x] 1b-northflank-prova. — 2026-12-02. Creati nel progetto `default`: addon `foodsy-mysql` (MySQL 8.4.11, `nf-compute-20`,
+  6 GB NVMe, TLS, privato), secret group `foodsy-env` (variabili di produzione + alias `DB_*` dall'addon, `APP_KEY` generata
+  senza stamparla), servizio combinato `foodsy-web` (`nf-compute-20`, porta 80 pubblica, build dal `Dockerfile` di `main` su
+  Northflank con CI disattivata: nessuna build automatica ai push). Al posto dell'immagine su GHCR (il token del Codespace non
+  può pubblicare pacchetti) la build la fa Northflank dal repository già collegato. Esito e misure in §9.19 «Prova su
+  Northflank». Nota: il `README`/`Dockerfile` non cambiano finché lo step 9 non definisce `deploy.yml`.
+- [ ] 1b-fly. Non necessario: Northflank ha superato la prova.
 
-**Fase A — Dati demo sempre attuali** (nessuno step iniziato)
-- [ ] 2. Migration `demo_state`, colonne `demo_key`, `users.last_login_at`; `Timeline`, `DemoGuard`, `DemoRows`, `DemoLock`, `config/demo_data.php`
-- [ ] 3. Seeder relativi al tempo + profilo `public`: via le date assolute, scrittura di `demo_key`, test esistenti adeguati
-- [ ] 4. `foodsy:demo:install` (esplicito, protetto, idempotente) e `foodsy:demo:adopt` (DB esistente, non distruttivo)
+**Fase A — Dati demo sempre attuali**
+- [x] 2. Migration `demo_state`, colonne `demo_key`, `users.last_login_at`; `Timeline`, `DemoGuard`, `DemoRows`, `DemoLock`, `config/demo_data.php`
+  — 2026-12-02, branch `feat/demo-data`. Anche `DemoState` (chiave → JSON) e il listener `RecordLastLogin`. `history_months = 35`
+  conta il mese d'installazione (as-of 2026-11-23 → epoch 2024-01-01, come `owner_history.from`). Verifica: `TimelineTest`,
+  `DemoGuardTest`, `DemoRowsTest` (proprietà, legacy, lock, last_login_at) 24 verdi; `migrate` → `rollback --step=3` → `migrate`
+  su SQLite temporaneo; suite completa 430 PHP + 458 JS verdi, `route:list` ok, `npm run build` ok. DB di sviluppo **non**
+  migrato (si farà allo step 26). Doc: mappa (FILES, `demo_state` in DB_TABLES/DB_ALONE), AGENTS (trappola «Dati demo»),
+  README («Dati demo sempre attuali») aggiornati.
+- [x] 3. Seeder relativi al tempo + profilo `public`: via le date assolute, scrittura di `demo_key`, test esistenti adeguati
+  — 2026-12-02. `Support\SeedTime` (giorno d'installazione = timeline di `demo_state`, altrimenti `SEED_AS_OF`, vuoto = oggi;
+  `phpunit.xml` lo fissa a 2026-11-23); `OrderHistorySeeder::from()/to()` (22 mesi prima del mese d'installazione → 2 giorni
+  prima), `DemoOwnerHistorySeeder` con `owner_history.months` (35; test 3), `STORIES` in mesi prima dell'installazione,
+  rincari per anni prima dell'anno d'installazione; vacanze di Mario come regola annuale (primo lunedì dal 28 luglio, 14
+  giorni: riproduce le date di prima); `ReviewsSeeder` limitato al giorno d'installazione e ai soli ordini con `demo_key`;
+  `SavedSeeder` relativo. `App\Demo\DemoKeys` = formule uniche delle chiavi (riusate da adopt allo step 4), scritte da tutti i
+  seeder di `users`, `restaurants`, `plates`, `orders` (2021 = `legacy:`), `reviews`. Profilo `public` in `config/seeding.php`.
+  Verifica: `SeededDemoKeysTest` (5) + suite 435 PHP / 458 JS verdi, `route:list` ok. Seed in SQLite temporaneo con as-of
+  2026-11-23: **`full` identico a §1.1** (184.780 ordini 2021-01-03 → 2026-11-23, 30.996 clienti, Romiti 174.569 su 33 locali,
+  Mario 271, 144.000 recensioni, 261 ristoranti, 6.528 piatti, 0 righe senza `demo_key`, 208 MB, 466 s con Xdebug attivo);
+  **`public`** 60.999 ordini, 10.617 clienti, Romiti 57.847 (minimo 35 ordini al mese per locale), Mario 250, 47.652
+  recensioni, 208 ristoranti, 5.389 piatti, 76 MB. Doc: mappa (SeedTime, DemoKeys, test, seeder e config), AGENTS (regole
+  seeder e `SEED_AS_OF`), README (profilo `public`, date relative) aggiornati; `dev/PIANO_DATASET.md` da allineare allo step 25.
+- [x] 4. `foodsy:demo:install` (esplicito, protetto, idempotente) e `foodsy:demo:adopt` (DB esistente, non distruttivo)
+  — 2026-12-02. `DemoInstall` (marcatore installing → seeder → installed, lock, ripresa con profilo e giorno del marcatore,
+  rifiuti di §9.15), `DemoAdopt` + `App\Demo\Adoption` (riconosce le righe seminate con le stesse chiavi di `DemoKeys`, scrive
+  solo `demo_key` dove è null, `--dry-run`, mai in production, limite = mezzanotte UTC dopo il giorno d'installazione perché
+  lo storico di Romiti chiude il giorno in UTC). Seeder storici con `data()` statico (Users, Restaurants, Plates). Verifica:
+  `DemoInstallTest` (7: installazione = seed dello stesso giorno, rilancio senza effetti, ripresa dopo interruzione, rifiuti,
+  lock), `DemoAdoptTest` (3: chiavi identiche a un'installazione, righe dei visitatori e ordini reali anche di Mario non marcati,
+  dry-run, rifiuti); la riproducibilità (`DemoInstallReproducibilityTest` del piano) è dentro `DemoInstallTest`; suite 445 PHP
+  verdi, `route:list` ok. Verifica sul caso reale (SQLite temporaneo): seed `full` con as-of
+  2026-11-23 (233 s con Xdebug spento), tutte le `demo_key` azzerate, `adopt --as-of=2026-11-23 --profile=full` in 39 s → marcate
+  31.057 utenti, 261 ristoranti, 6.528 piatti, 184.780 ordini, 144.000 recensioni, **impronte delle chiavi identiche** a quelle
+  scritte dai seeder in tutte e cinque le tabelle. Doc: mappa (comandi in FILES e CMDS, Adoption, test), AGENTS (comandi e regola
+  install/adopt), README (sezione dati demo) aggiornati.
 - [ ] 5. Generatore di continuità `App\Demo\Continuation` (ordini, clienti, recensioni, persona Mario)
 - [ ] 6. `foodsy:demo:refresh`, `foodsy:demo:maintain`, `foodsy:demo:status`, invarianti
 - [ ] 7. Conservazione: aggregati (`stats_monthly`, `promotion_stats`), verifica e congelamento, potatura ordinata, spazio MySQL
@@ -87,6 +123,9 @@
 **Decisioni che richiedono l'approvazione del proprietario**: elenco in §15.
 
 ## Problemi aperti / note di lavoro
+
+- **2026-12-02 · disco del Codespace al 100 %** (~275 MB liberi su `/workspaces`): bastano per test e build, **non** per
+  build Docker o seed `full`. Liberare spazio (es. `docker builder prune`, ~5,7 GB di cache) è una decisione del proprietario.
 
 - **2026-11-30 · Northflank, analisi costi (sola lettura)**: progetto `default` vuoto in `europe-west`; MySQL 8.4.11 disponibile;
   `nf-compute-20` = 0,2 vCPU condivisa + 512 MB, **5,40 $/mese** per istanza (API); 6 GB NVMe ≈ 0,70 $/mese; totale stimato
@@ -1141,6 +1180,21 @@ TLS e accesso pubblico, lanciare `migrate` + seed `test` dal runner di GitHub Ac
 (`workflow_dispatch`, environment protetto), misurare tempi e consumi, riavviare e ridistribuire per verificare la persistenza,
 leggere il consumo stimato nella console. Se un piano richiesto non fosse disponibile gratis o il costo superasse i 20 $, la
 prova si ferma e si passa a Fly.io (stesso elenco di azioni: account, carta, token).
+
+#### Prova su Northflank (2026-12-02, risorse reali nel progetto `default`)
+- **Risorse**: `foodsy-mysql` (MySQL 8.4.11, `nf-compute-20`, 6 GB NVMe, TLS, privato, regione `europe-west`), secret group
+  `foodsy-env`, servizio combinato `foodsy-web` (`nf-compute-20`, `https://http--foodsy-web--b6btfvmxvjhv.code.run`).
+- **Build**: Northflank dal `Dockerfile` di `main` (commit `d087035`), build plan predefinito `nf-compute-400-16`, ~2 minuti,
+  BuildKit senza problemi. CI disattivata (`disabledCI`): nessuna build ai push; in futuro la comanda `deploy.yml`.
+- **TLS obbligatorio**: MySQL ha `require_secure_transport=ON`; serve `MYSQL_ATTR_SSL_CA=/etc/ssl/certs/ca-certificates.crt`
+  (certificato verificato con il bundle di sistema dell'immagine), messo nell'ambiente del servizio insieme ad `APP_URL`.
+- **Migration + seed `test`** dentro il container: 48 s (197 ordini, 69 utenti, 21 ristoranti).
+- **Memoria** del container app a riposo dopo il seed: ~191 MB su 512 MB; disco del container 4,9 GB, quasi vuoto.
+- **Tempi** (da Codespace): home 0,06–0,07 s a caldo (1,4 s la prima richiesta), `/api/restaurants` 0,08 s, `/api/me` 0,10 s,
+  `/api/cart` 0,38 s, `/login` 0,21 s, login del ristoratore demo 1,67 s (bcrypt su 0,2 vCPU), `/admin` 0,37 s,
+  `/admin/stats` 0,39 s.
+- **Da fare più avanti**: seed `public` (quando esisterà `foodsy:demo:install`, step 4) e misura di memoria/tempi con ~61.000
+  ordini; persistenza dopo `restart service` / nuovo deploy / `restart addon`; soglie `db_warn_mb`/`db_max_mb`.
 
 ## 10. Predisposizione per un futuro agente AI (nessuna infrastruttura oggi)
 

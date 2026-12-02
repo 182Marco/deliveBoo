@@ -5,6 +5,11 @@
 return [
     'profile' => env('SEED_PROFILE', 'full'),
 
+    // install day the generated history ends on (YYYY-MM-DD, Zurich); empty = today. Every date of the
+    // seeders is relative to it (Database\Seeders\Support\SeedTime); on an installed demo the day saved in
+    // demo_state wins. phpunit.xml fixes it so the suite does not change from one day to the next.
+    'as_of' => env('SEED_AS_OF'),
+
     // password of every generated restaurateur (the historic accounts keep their own)
     'owner_password' => env('SEED_OWNER_PASSWORD', 'foodsy-demo'),
     // password of every registered synthetic customer (CustomerProfilesSeeder)
@@ -22,9 +27,23 @@ return [
             'registered_customers' => 300,
             // Mario Rossi's history: probability of a lunch or dinner order on a day (1.0 = about 250 orders)
             'mario_scale' => 1.0,
-            // the demo restaurateur's group (DemoOwnerHistorySeeder): history from this date, at least
-            // min_monthly orders a month in every restaurant, customers per restaurant in the city pools
-            'owner_history' => ['from' => '2024-01-01', 'min_monthly' => 100, 'scale' => 1.0, 'pool_per_restaurant' => 1100],
+            // the demo restaurateur's group (DemoOwnerHistorySeeder): history of the last `months` whole months
+            // (install month included), at least min_monthly orders a month in every restaurant, customers per
+            // restaurant in the city pools
+            'owner_history' => ['months' => 35, 'min_monthly' => 100, 'scale' => 1.0, 'pool_per_restaurant' => 1100],
+        ],
+        // the public demo on a free plan (PROMOTIONS_IMPLEMENTATION_PLAN.md §9.16): the same story as "full"
+        // (all of Romiti's restaurants, Mario, segments) with smaller volumes and customer pools
+        'public' => [
+            'new_owners' => 16,
+            'romiti_new' => 30,
+            'menu_min' => null,
+            'menu_max' => null,
+            'orders_scale' => 0.4,
+            'customers' => 600,
+            'registered_customers' => 150,
+            'mario_scale' => 1.0,
+            'owner_history' => ['months' => 35, 'min_monthly' => 35, 'scale' => 0.33, 'pool_per_restaurant' => 380],
         ],
         'test' => [
             'new_owners' => 2,
@@ -35,7 +54,7 @@ return [
             'customers' => 20,
             'registered_customers' => 5,
             'mario_scale' => 0.15,
-            'owner_history' => ['from' => '2026-09-01', 'min_monthly' => 4, 'scale' => 0.03, 'pool_per_restaurant' => 12],
+            'owner_history' => ['months' => 3, 'min_monthly' => 4, 'scale' => 0.03, 'pool_per_restaurant' => 12],
             // one budget pizzeria, one vegan kitchen and a starred restaurant (with champagne)
             'concepts' => [['Pizzeria Il Vicoletto', 'Germoglio Vegan Kitchen'], ['Aurora Cucina d\'Autore']],
         ],

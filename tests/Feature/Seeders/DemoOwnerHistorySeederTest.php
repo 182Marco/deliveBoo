@@ -35,7 +35,7 @@ class DemoOwnerHistorySeederTest extends TestCase
         $this->assertNotEmpty($ids);
         foreach ($ids as $id) {
             $months = DB::table('orders')->where('restaurant_id', $id)
-                ->where('created_at', '>=', $profile['from'])->where('created_at', '<', '2026-11-01')
+                ->where('created_at', '>=', DemoOwnerHistorySeeder::from($profile))->where('created_at', '<', '2026-11-01')
                 ->get(['created_at'])->groupBy(fn ($o) => substr($o->created_at, 0, 7));
             $this->assertCount(2, $months, "restaurant {$id}: one group of orders per full month");
             foreach ($months as $month => $orders) {
@@ -54,7 +54,7 @@ class DemoOwnerHistorySeederTest extends TestCase
             $this->assertNotEmpty($order->plates);
             $this->assertTrue($order->plates->every(fn ($p) => $p->restaurant_id === $order->restaurant_id));
             $this->assertEqualsWithDelta($order->plates->sum(fn ($p) => $p->pivot->quantity * $p->pivot->unit_price), $order->price, 0.01);
-            $this->assertTrue($order->created_at->lessThanOrEqualTo(DemoOwnerHistorySeeder::TO . ' 23:59:59'));
+            $this->assertTrue($order->created_at->lessThanOrEqualTo(DemoOwnerHistorySeeder::to() . ' 23:59:59'));
             if ($order->fulfillment_status === Order::DELIVERED) {
                 $this->assertTrue($order->delivered_at->greaterThan($order->created_at));
             }

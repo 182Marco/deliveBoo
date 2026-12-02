@@ -47,7 +47,7 @@ class SavedSeeder extends Seeder
             ->pluck('order_plate.plate_id');
 
         // the favourite first on the page: hearts one day apart, newest = most ordered
-        $at = fn (int $i) => Carbon::now()->startOfDay()->subDays($i);
+        $at = fn (int $i) => Carbon::parse(\Database\Seeders\Support\SeedTime::asOf())->subDays($i);
         DB::table('saved_restaurants')->insert($restaurants->values()->map(fn ($id, $i) => [
             'user_id' => $mario->id, 'restaurant_id' => $id, 'created_at' => $at($i), 'updated_at' => $at($i),
         ])->all());

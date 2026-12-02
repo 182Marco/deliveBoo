@@ -1,8 +1,14 @@
 # Ripresa del lavoro: hosting Foodsy su Northflank
 
 > File autosufficiente per riprendere in una nuova conversazione. Aggiornato il **2026-11-30**.
-> Stato: **in attesa della risposta del supporto Northflank sui costi. Deploy bloccato.**
-> Nessuna risorsa cloud creata · nessun upgrade del piano · nessun addebito autorizzato.
+> Stato al 2026-12-02: **risorse create e prova superata** su approvazione del proprietario (senza risposta del supporto).
+> Le risorse sono accese e consumano a listino (~11,5–11,9 $/mese, copertura dei 20 $ non confermata). Dettagli e misure:
+> `PROMOTIONS_IMPLEMENTATION_PLAN.md` §9.19 «Prova su Northflank».
+>
+> - `foodsy-mysql` (addon), `foodsy-env` (secret group), `foodsy-web` (servizio combinato da GitHub `main`, CI disattivata)
+> - URL: `https://http--foodsy-web--b6btfvmxvjhv.code.run` · DB con seed `test`
+> - Nuova build: `northflank start service build --projectId default --serviceId foodsy-web --input '{"sha":"<commit>"}'`
+> - Comandi nel container: `script -qfc 'northflank exec service --projectId default --serviceId foodsy-web --cmd "php artisan …"' /dev/null`
 
 ## 1. Contesto essenziale
 - **Foodsy** (repository `deliveBoo`): Laravel 13 (PHP 8.4) + sito Vue 3 + area partner Blade, database **MySQL**. Progetto

@@ -27,6 +27,8 @@ class User extends Authenticatable
             'banned_at' => 'datetime',
             // not fillable: written only by Admin\AvatarController
             'avatar' => 'array',
+            // not fillable: written only by App\Listeners\RecordLastLogin
+            'last_login_at' => 'datetime',
         ];
     }
 

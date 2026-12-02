@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Demo\DemoKeys;
 use Illuminate\Database\Seeder;
 use App\User;
 use Illuminate\Support\Facades\DB;
@@ -9,14 +10,10 @@ use Illuminate\Support\Facades\Hash;
 
 class UsersTableSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     *
-     * @return void
-     */
-    public function run()
+    /** historic accounts (restaurateurs) written by this seeder; also used by foodsy:demo:adopt */
+    public static function data(): array
     {
-        $users =[
+        return [
             [
                 "name" => "Domenico",
                 "last_name" => "Politi",
@@ -103,6 +100,11 @@ class UsersTableSeeder extends Seeder
                 "vat_number" => "66789244561",
             ],
         ];
+    }
+
+    public function run(): void
+    {
+        $users = self::data();
 
         // idempotent: users are identified by their email (UNIQUE).
         // Existing users are never overwritten (password or data changed by hand stay as they are).
@@ -120,6 +122,8 @@ class UsersTableSeeder extends Seeder
                 $new_user->vat_number = $user['vat_number'];
                 // role is not fillable: historic accounts are restaurateurs
                 $new_user->role = User::RESTAURATEUR;
+                // not fillable: marks the row as written by the seeders (App\Demo\DemoKeys)
+                $new_user->demo_key = DemoKeys::user($user['email']);
                 // save
                 $new_user->save();
             }

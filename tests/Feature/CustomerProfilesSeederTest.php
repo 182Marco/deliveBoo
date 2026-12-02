@@ -32,7 +32,7 @@ class CustomerProfilesSeederTest extends TestCase
             $this->assertSame($mario->email, $order->customer_email);
             $this->assertSame('Rossi', $order->customer_lastName);
             $created = Carbon::parse($order->created_at);
-            $this->assertTrue($created->betweenIncluded(OrderHistorySeeder::FROM, Carbon::parse(OrderHistorySeeder::TO)->endOfDay()));
+            $this->assertTrue($created->betweenIncluded(OrderHistorySeeder::from(), Carbon::parse(OrderHistorySeeder::to())->endOfDay()));
             // lunch at the office on weekdays, dinner at home
             if ($created->hour < 15) {
                 $this->assertFalse($created->isWeekend(), "lunch order {$order->id} on a weekend");

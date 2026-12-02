@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Demo\DemoKeys;
 use Illuminate\Database\Seeder;
 use App\Plate;
 use App\Restaurant;
@@ -10,15 +11,11 @@ use Illuminate\Support\Str;
 
 class PlatesTableSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     *
-     * @return void
-     */
-    public function run()
+    /** historic plates (restaurant = restaurant name); also used by foodsy:demo:adopt */
+    public static function data(): array
     {
         // data: restaurant = restaurant name
-        $plates =[
+        return [
             // Mc Downalds Plates
             [
                 "restaurant" => "Mc Donald's",
@@ -1280,6 +1277,11 @@ class PlatesTableSeeder extends Seeder
                 "img" => "https://images.unsplash.com/photo-1488477181946-6428a0291777?auto=format&fit=crop&w=800&q=75",
             ],
         ];
+    }
+
+    public function run(): void
+    {
+        $plates = self::data();
 
         // idempotent: a plate is identified by (restaurant, name).
         // The restaurant is looked up by name, never by autoincrement id.
@@ -1312,6 +1314,7 @@ class PlatesTableSeeder extends Seeder
                 $new_plate->visible = $plate['visible'];
                 $new_plate->price = $plate['price'];
                 $new_plate->img = $plate['img'];
+                $new_plate->demo_key = DemoKeys::plate($new_plate->slug);
                 // save
                 $new_plate->save();
             }

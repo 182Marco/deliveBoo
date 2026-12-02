@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Demo\DemoKeys;
 use App\Order;
 use App\Reviews\RestaurantRating;
 use App\User;
@@ -9,12 +10,13 @@ use Database\Seeders\Support\Catalog;
 use Database\Seeders\Support\CatalogPlan;
 use Database\Seeders\Support\ReviewWriter;
 use Database\Seeders\Support\Rng;
+use Database\Seeders\Support\SeedTime;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 // The long, rich history of the demo restaurateur (Federico Romiti, config/demo.php): every restaurant
-// he owns gets orders month by month from January 2024 (at least 100 a month in the full profile),
+// he owns gets orders month by month for the last 35 months (at least 100 a month in the full profile),
 // almost all of them reviewed, so the partner hub shows statistics, reviews and trends, and a future
 // AI assistant finds real patterns in his data. Profile and stories in dev/PIANO_DATASET.md.
 //
@@ -29,12 +31,24 @@ use Illuminate\Support\Facades\Hash;
 //   of the place, the delivery time and the dishes; the text starts from the real cause; the owner
 //   answers most of them, the last days stay unanswered; a few inappropriate ones for moderation.
 //
-// Deterministic (Rng keyed by names, never ids) and idempotent: a restaurant whose history exists
+// Dates: only relative to the install day (SeedTime), installed on 2026-11-23 the history starts in
+// January 2024. Deterministic (Rng keyed by names, never ids) and idempotent: a restaurant whose history exists
 // (an order with the TX_PREFIX transaction) is skipped, existing accounts are kept.
 class DemoOwnerHistorySeeder extends Seeder
 {
-    public const TO = '2026-11-23';
     public const TX_PREFIX = 'hub-';
+
+    /** the last day of the history: the install day */
+    public static function to(): string
+    {
+        return SeedTime::asOf();
+    }
+
+    /** the first day of the history: first day of the first of the profile's months */
+    public static function from(array $profile): string
+    {
+        return SeedTime::monthsBefore(max(0, $profile['months'] - 1));
+    }
 
     // orders in a month at the beginning of the history, by segment (full profile, before the floor)
     private const BASE = [
@@ -58,25 +72,63 @@ class DemoOwnerHistorySeeder extends Seeder
     ];
     // weight of the day, Sunday = 0 as gmdate('w'); opening_hours.weekday is Monday = 0 (self::hoursDay)
     private const WEEKDAYS = [1.15, 0.85, 0.85, 0.9, 1.0, 1.3, 1.35];
-    // prices of the menu are today's: the history paid less (raised every January)
-    private const PRICE_YEARS = [2024 => 0.93, 2025 => 0.965];
+    // prices of the menu are today's: the history paid less (raised every January).
+    // Years before the install year => factor; older years keep the oldest factor.
+    private const PRICE_YEARS = [1 => 0.965, 2 => 0.93];
     private const PAYMENT_ERRORS = ['Do Not Honor', 'Insufficient Funds', 'Expired Card', 'Processor Declined'];
 
-    // What happened to some restaurants (full profile names; missing names are ignored):
-    // growth = volume at the end against the start · quality = [from date, average stars] steps
-    // late = [from, to, extra minutes min, max] (whole months): deliveries late, more cancellations, customers leave
+    // What happened to some restaurants (full profile names; missing names are ignored). Every date is a
+    // number of MONTHS BEFORE THE INSTALL MONTH (stories() turns them into dates: installed in November 2026,
+    // 11 = December 2025), so every install tells the same story:
+    // growth = volume at the end against the start · quality = [from, average stars] steps (START = from the beginning)
+    // late = [from, to (whole month), extra minutes min, max]: deliveries late, more cancellations, customers leave
     // decline = [from, factor at the end] · price_rise = [from, factor] · weak_dish: one dish disappoints
     // topics = [from, topics]: what the unhappy customers talk about from that date
+    private const START = 1000;
     private const STORIES = [
-        'the garage' => ['growth' => 1.75, 'quality' => [['2024-01-01', 3.7], ['2025-03-01', 4.45]]],
-        'Burger Station Seefeld' => ['growth' => 1.9, 'quality' => [['2024-01-01', 4.55]]],
-        'Burger Station Opfikon Glattbrugg' => ['late' => ['2025-12-01', '2026-02-28', 22, 48]],
-        'Da Gennarino Oberwinterthur' => ['decline' => ['2026-01-01', 0.62], 'quality' => [['2024-01-01', 4.25], ['2026-01-01', 3.55]], 'topics' => ['2026-01-01', ['portion', 'food']]],
-        'Trattoria da Nives Enge' => ['price_rise' => ['2026-03-01', 1.14], 'decline' => ['2026-03-01', 0.85], 'topics' => ['2026-03-01', ['value']]],
+        'the garage' => ['growth' => 1.75, 'quality' => [[self::START, 3.7], [20, 4.45]]],
+        'Burger Station Seefeld' => ['growth' => 1.9, 'quality' => [[self::START, 4.55]]],
+        'Burger Station Opfikon Glattbrugg' => ['late' => [11, 9, 22, 48]],
+        'Da Gennarino Oberwinterthur' => ['decline' => [10, 0.62], 'quality' => [[self::START, 4.25], [10, 3.55]], 'topics' => [10, ['portion', 'food']]],
+        'Trattoria da Nives Enge' => ['price_rise' => [8, 1.14], 'decline' => [8, 0.85], 'topics' => [8, ['value']]],
         'Sakura Sushi Express Gfenn' => ['weak_dish' => true],
         'Aloha Poke Uster' => ['growth' => 1.2],
-        'Atelier Sale e Brace' => ['growth' => 1.3, 'quality' => [['2024-01-01', 4.7]]],
+        'Atelier Sale e Brace' => ['growth' => 1.3, 'quality' => [[self::START, 4.7]]],
     ];
+
+    private static ?array $stories = null;
+
+    /** STORIES with dates (YYYY-MM-DD) computed from the install day */
+    private static function stories(): array
+    {
+        if (self::$stories !== null && (self::$stories['_as_of'] ?? null) === SeedTime::asOf()) {
+            return self::$stories;
+        }
+        $date = fn (int $n) => $n === self::START ? '1970-01-01' : SeedTime::monthsBefore($n);
+        $out = ['_as_of' => SeedTime::asOf()];
+        foreach (self::STORIES as $name => $story) {
+            foreach ($story['quality'] ?? [] as $i => [$from, $q]) {
+                $story['quality'][$i] = [$date($from), $q];
+            }
+            if (isset($story['late'])) {
+                $story['late'][0] = $date($story['late'][0]);
+                $story['late'][1] = SeedTime::endOfMonthBefore($story['late'][1]);
+            }
+            foreach (['decline', 'price_rise', 'topics'] as $field) {
+                if (isset($story[$field])) {
+                    $story[$field][0] = $date($story[$field][0]);
+                }
+            }
+            $out[$name] = $story;
+        }
+
+        return self::$stories = $out;
+    }
+
+    private static function story(string $name): array
+    {
+        return self::stories()[$name] ?? [];
+    }
 
     // customers
     private const REGISTERED = 0.94;
@@ -104,8 +156,8 @@ class DemoOwnerHistorySeeder extends Seeder
             return;
         }
         $this->zones = self::zones($restaurants, $profile);
-        $from = self::ts($profile['from']);
-        $to = self::ts(self::TO) + 86399;
+        $from = self::ts(self::from($profile));
+        $to = self::ts(self::to()) + 86399;
 
         // the group exists from before the first order
         $opening = gmdate('Y-m-d H:i:s', $from - 45 * 86400);
@@ -244,6 +296,7 @@ class DemoOwnerHistorySeeder extends Seeder
                 'name' => $c['name'],
                 'last_name' => $c['last_name'],
                 'email' => $c['email'],
+                'demo_key' => DemoKeys::user($c['email']),
                 'phone' => $c['phone'],
                 'password' => $password,
                 'role' => User::CUSTOMER,
@@ -276,7 +329,7 @@ class DemoOwnerHistorySeeder extends Seeder
     private function simulate(array $r, array $profile, int $from, int $to, callable $emit): void
     {
         $rng = new Rng("hub:{$r['name']}");
-        $story = self::STORIES[$r['name']] ?? [];
+        $story = self::story($r['name']);
         $season = self::SEASONS[self::BRAND_SEASON[self::brand($r['name'])] ?? 'default'];
         $fine = in_array($r['segment'], ['premium', 'fine_dining', 'starred'], true);
         $base = (self::BASE[$r['segment']] ?? 110) * $profile['scale'] * $rng->between(0.9, 1.15);
@@ -432,7 +485,7 @@ class DemoOwnerHistorySeeder extends Seeder
             $total = 0.0;
             foreach ($o['lines'] as $i => $qty) {
                 $p = $r['menu'][$i];
-                $price = self::pricePaid((float) $p->price, $o['ts'], self::STORIES[$r['name']]['price_rise'] ?? null);
+                $price = self::pricePaid((float) $p->price, $o['ts'], self::story($r['name'])['price_rise'] ?? null);
                 $lines[$p->id] = [$qty, $price];
                 $total += $qty * $price;
             }
@@ -461,6 +514,7 @@ class DemoOwnerHistorySeeder extends Seeder
             $meta[] = $o;
         });
         $ids = OrderHistorySeeder::insert($orders);
+        $orderKeys = DB::table('orders')->whereIn('id', $ids)->pluck('demo_key', 'id');
 
         // reviews
         $rows = [];
@@ -472,7 +526,7 @@ class DemoOwnerHistorySeeder extends Seeder
             }
             $review = $this->review($r, $row, $meta[$n], $to, $writer, $used);
             if ($review) {
-                $rows[] = ['order_id' => $ids[$n]] + $review;
+                $rows[] = ['order_id' => $ids[$n], 'demo_key' => DemoKeys::review($orderKeys[$ids[$n]])] + $review;
             }
         }
         $rows = $this->flag($r, $k, $rows, $to, $writer);
@@ -491,7 +545,7 @@ class DemoOwnerHistorySeeder extends Seeder
         if (! $rng->chance($fresh ? 0.55 : self::REVIEW_CHANCE)) {
             return null;
         }
-        $story = self::STORIES[$r['name']] ?? [];
+        $story = self::story($r['name']);
         $dishes = array_keys($o['lines']);
         $food = array_values(array_filter($dishes, fn ($i) => ! in_array($r['menu'][$i]->course, OrderHistorySeeder::DRINK_COURSES, true)));
         $names = array_map(fn ($i) => $r['menu'][$i]->name, $food);
@@ -600,7 +654,8 @@ class DemoOwnerHistorySeeder extends Seeder
 
     private static function pricePaid(float $price, int $ts, ?array $rise): float
     {
-        $factor = self::PRICE_YEARS[(int) gmdate('Y', $ts)] ?? 1.0;
+        $yearsBefore = (int) substr(SeedTime::asOf(), 0, 4) - (int) gmdate('Y', $ts);
+        $factor = $yearsBefore <= 0 ? 1.0 : self::PRICE_YEARS[min($yearsBefore, max(array_keys(self::PRICE_YEARS)))];
         if ($rise && $ts < self::ts($rise[0])) {
             $factor /= $rise[1];
         }

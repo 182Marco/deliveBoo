@@ -2,6 +2,8 @@
 
 namespace Database\Seeders;
 
+use App\Demo\DemoKeys;
+use App\Demo\Timeline;
 use App\Order;
 use App\User;
 use Database\Seeders\Support\CatalogPlan;
@@ -44,8 +46,10 @@ class CustomerProfilesSeeder extends Seeder
     ];
     // never for a delivery at home on a weeknight
     private const SPECIAL_SEGMENTS = ['fine_dining', 'starred'];
-    // two weeks of holidays every summer: no orders
-    private const HOLIDAYS = [['2025-07-28', '2025-08-10'], ['2026-08-03', '2026-08-16']];
+    // two weeks of holidays every summer, no orders: from the first Monday on or after 28 July
+    // (2025: 28 July – 10 August, 2026: 3 – 16 August), a rule that holds every year (onHoliday)
+    private const HOLIDAY_START = [7, 28];
+    private const HOLIDAY_DAYS = 14;
 
     public function run(): void
     {
@@ -92,6 +96,7 @@ class CustomerProfilesSeeder extends Seeder
                 'name' => $person['name'],
                 'last_name' => $person['last_name'],
                 'email' => $f->customer_email,
+                'demo_key' => DemoKeys::user($f->customer_email),
                 'phone' => $person['phone'],
                 'password' => $password,
                 'role' => User::CUSTOMER,
@@ -148,8 +153,8 @@ class CustomerProfilesSeeder extends Seeder
         $favourites = [];
         $orders = [];
 
-        $day = Carbon::parse(OrderHistorySeeder::FROM);
-        $last = Carbon::parse(OrderHistorySeeder::TO);
+        $day = Carbon::parse(OrderHistorySeeder::from());
+        $last = Carbon::parse(OrderHistorySeeder::to());
         for (; $day->lessThanOrEqualTo($last); $day->addDay()) {
             if (self::onHoliday($day)) {
                 continue;
@@ -173,7 +178,7 @@ class CustomerProfilesSeeder extends Seeder
 
         OrderHistorySeeder::insert($orders);
         DB::table('orders')->whereNull('user_id')->where('customer_email', $mario->email)
-            ->where('created_at', '>=', OrderHistorySeeder::FROM)->update(['user_id' => $mario->id]);
+            ->where('created_at', '>=', OrderHistorySeeder::from())->update(['user_id' => $mario->id]);
 
         // the account comes before its first order; the phone completes the checkout prefill
         $first = DB::table('orders')->where('user_id', $mario->id)->min('created_at');
@@ -287,7 +292,7 @@ class CustomerProfilesSeeder extends Seeder
         $total = round(array_sum(array_map(fn ($l) => $l[0] * $l[1], $lines)), 2);
 
         // only the dinner of the last day is still on its way (earlier ones were delivered long ago)
-        $recent = $created->greaterThanOrEqualTo(Carbon::parse(OrderHistorySeeder::TO)->setTime(17, 0));
+        $recent = $created->greaterThanOrEqualTo(Carbon::parse(OrderHistorySeeder::to())->setTime(17, 0));
         $x = $rng->float();
         [$status, $fulfillment] = match (true) {
             $x < 0.03 => [Order::FAILED, null],
@@ -320,13 +325,15 @@ class CustomerProfilesSeeder extends Seeder
 
     private static function onHoliday(Carbon $day): bool
     {
-        foreach (self::HOLIDAYS as [$from, $to]) {
-            if ($day->betweenIncluded(Carbon::parse($from), Carbon::parse($to))) {
-                return true;
-            }
+        [$month, $date] = self::HOLIDAY_START;
+        $start = Timeline::firstWeekdayOfMonth($day->year, $month, 1);
+        // the first Monday on or after 28 July (firstWeekdayOfMonth gives the first one of the month)
+        while ($start->month === $month && $start->day < $date) {
+            $start = $start->addWeek();
         }
+        $offset = (int) $start->diffInDays(Carbon::parse($day->toDateString(), $start->timezone), false);
 
-        return false;
+        return $offset >= 0 && $offset < self::HOLIDAY_DAYS;
     }
 
     // great-circle distance in km

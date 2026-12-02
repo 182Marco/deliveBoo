@@ -76,7 +76,7 @@ Browser ─► guest/home.blade.php (#root)         Browser ─► /login ─►
 
 ## Database
 
-`users` 1─N `restaurants` · `users` 1─N `orders` (`orders.user_id` facoltativo: ordini dei clienti registrati) · `restaurants` 1─N `plates` / `reviews` / `orders` / `opening_hours` · `orders` 1─1 `reviews` (una recensione per ordine, autore `reviews.user_id`) · `restaurants` N─N `types` (pivot `restaurant_type`) · `orders` N─N `plates` (pivot `order_plate` con `quantity`, `unit_price` extra inclusi, `options` e `options_key`: una riga per piatto e personalizzazione) · `plates` 1─N `plate_extras` (extra con sovrapprezzo, ingrediente del registro) · `plates` N─N `ingredients` (pivot `plate_ingredient`) · `ingredients` N─N `allergens` (pivot `allergen_ingredient`, dato di riferimento) · `plates` N─N `allergens` (pivot `allergen_plate`: **dichiarazione del ristorante**, `contains` / `may_contain`) · `plates` N─N `dietary_tags` (pivot `dietary_tag_plate`, `status` yes / no / unknown e `source`) · `users` 1─1 `carts` (o carrello ospite con `guest_token`) · `carts` N─N `plates` (righe `cart_items` con `quantity`, `options` e `options_key`) · `users` N─N `restaurants` e `plates` come preferiti (pivot `saved_restaurants`, `saved_plates`). Schema: `db structure.webp` (storico); versione aggiornata e interattiva nella tab “Relazioni tabelle” di `dev/mappa.html`.
+`users` 1─N `restaurants` · `users` 1─N `orders` (`orders.user_id` facoltativo: ordini dei clienti registrati) · `restaurants` 1─N `plates` / `reviews` / `orders` / `opening_hours` · `orders` 1─1 `reviews` (una recensione per ordine, autore `reviews.user_id`) · `restaurants` N─N `types` (pivot `restaurant_type`) · `orders` N─N `plates` (pivot `order_plate` con `quantity`, `unit_price` extra inclusi, `options` e `options_key`: una riga per piatto e personalizzazione) · `plates` 1─N `plate_extras` (extra con sovrapprezzo, ingrediente del registro) · `plates` N─N `ingredients` (pivot `plate_ingredient`) · `ingredients` N─N `allergens` (pivot `allergen_ingredient`, dato di riferimento) · `plates` N─N `allergens` (pivot `allergen_plate`: **dichiarazione del ristorante**, `contains` / `may_contain`) · `plates` N─N `dietary_tags` (pivot `dietary_tag_plate`, `status` yes / no / unknown e `source`) · `users` 1─1 `carts` (o carrello ospite con `guest_token`) · `carts` N─N `plates` (righe `cart_items` con `quantity`, `options` e `options_key`) · `users` N─N `restaurants` e `plates` come preferiti (pivot `saved_restaurants`, `saved_plates`) · `demo_state` senza relazioni (stato dei dati demo, vedi «Dati demo sempre attuali»). Schema: `db structure.webp` (storico); versione aggiornata e interattiva nella tab “Relazioni tabelle” di `dev/mappa.html`.
 
 **Informazioni alimentari (pensate per un futuro assistente che interroga il DB)**:
 
@@ -121,6 +121,7 @@ php artisan migrate                                  # crea/aggiorna le tabelle
 php artisan db:seed                                  # tutti i seeder (DatabaseSeeder)
 php artisan db:seed --class=MenusSeeder              # un solo seeder
 SEED_PROFILE=test php artisan db:seed                # catalogo ridotto (quello dei test)
+SEED_AS_OF=2026-11-23 php artisan db:seed            # storico generato che finisce in quel giorno (default: oggi)
 ```
 
 Il dataset ha tre livelli, in quest'ordine (`DatabaseSeeder`):
@@ -133,11 +134,32 @@ Il catalogo generato nasce da file di dati scritti a mano in `database/seeders/d
 
 - dimensione dei menu per segmento: pochi piatti per street food e locali economici, 30-75 per trattorie e ristoranti tradizionali, 50-110 per i premium; **stellati e fine dining 5-10 piatti** (menu degustazione e poca carta) più una carta dei vini di 25-45 voci; **sushi 80-150 voci** (nigiri e sashimi per pesce, gunkan, maki, temaki, uramaki, fritti, antipasti, box);
 - `SEED_PROFILE=full` (default): 48 nuovi ristoratori (password `foodsy-demo`, email `@example.*`), circa 245 ristoranti (30 per l'account demo Romiti), circa 6.000 piatti (il numero esatto varia con le regole dei menu), circa 11.000 ordini 2025-2026, circa 3.700 recensioni (circa 1.500 con testo). Su MySQL `migrate:fresh --seed` impiega circa 20 secondi;
+- `SEED_PROFILE=public` (demo pubblica su un piano gratuito): stessa storia del `full` (tutti i 33 locali di Romiti, Mario) con volumi ridotti: con as-of 2026-11-23 circa 61.000 ordini, 10.600 clienti registrati, 48.000 recensioni (circa un terzo del `full`);
 - `SEED_PROFILE=test` (forzato da `phpunit.xml`): 2 ristoratori, menu di 6-12 piatti, stessa logica.
+
+**Date relative**: tutte le date generate dipendono dal giorno d'installazione (`SEED_AS_OF`, vuoto = oggi; su una demo installata quello salvato in `demo_state`): lo storico di Romiti copre i 35 mesi fino a quel giorno, gli altri ristoranti i 23 mesi precedenti. Con `SEED_AS_OF=2026-11-23` (fissato in `phpunit.xml`) il seed `full` riproduce esattamente il dataset storico (184.780 ordini). Ogni riga seminata ha una `demo_key` (vedi «Dati demo sempre attuali»).
 
 Un seeder lanciato da solo richiede che i precedenti siano già stati eseguiti; se manca un riferimento si ferma con un errore chiaro e non scrive nulla.
 
 **Rilanciare il seed è sicuro**: i seeder sono idempotenti. Trovano i record tramite chiavi naturali (email dell'utente, nome di tipo, ristorante e ingrediente, ristorante + nome del piatto, ristorante + email + data dell'ordine) e creano solo quello che manca; i seeder generati saltano i ristoranti che hanno già piatti o ordini, e gli ordini che hanno già una recensione. Non sovrascrivono i record esistenti e non cancellano nulla. `php artisan migrate:fresh --seed` invece **cancella tutte le tabelle** e ricrea il DB da zero: usalo solo se vuoi perdere i dati.
+
+### Dati demo sempre attuali (in costruzione)
+
+Obiettivo: una demo che resta credibile negli anni senza ricreare il DB (ordini di oggi, clienti abituali e inattivi, recensioni recenti). Piano e avanzamento in [`PROMOTIONS_IMPLEMENTATION_PLAN.md`](PROMOTIONS_IMPLEMENTATION_PLAN.md) (§9 e «Stato»). Oggi esistono le fondamenta: tabella `demo_state`, colonna `demo_key` su `users`, `restaurants`, `plates`, `orders`, `reviews` (null = riga scritta da una persona; i seeder la scrivono su ogni riga con le formule di `App\Demo\DemoKeys`), `users.last_login_at`, le classi di `app/Demo/` e i seeder con date relative; sono disponibili `foodsy:demo:install` e `foodsy:demo:adopt`, mentre `foodsy:demo:refresh`, `maintain`, `status` e `foodsy:cron` arriveranno nei prossimi step:
+
+```bash
+php artisan migrate && php artisan foodsy:demo:install --profile=test   # DB nuovo e vuoto (--as-of=AAAA-MM-GG per riprodurre un giorno)
+php artisan foodsy:demo:adopt --as-of=2026-11-23 --dry-run             # DB già seminato: quante righe verrebbero marcate
+php artisan foodsy:demo:adopt --as-of=2026-11-23                       # le marca (mai in production, non cancella nulla)
+```
+
+Variabili (`config/demo_data.php`):
+
+- `DEMO_DATA_REFRESH` (`true` in `.env.example`, `false` se manca): interruttore di ogni comando demo che scrive;
+- `DEMO_INSTANCE`: con `APP_ENV=production` i comandi demo partono solo se vale `true` (la demo pubblica del portfolio);
+- `DEMO_VISITOR_CLEANUP`: pulizia dei dati dei visitatori dopo 90 giorni, solo su un'istanza demo.
+
+Senza il marcatore `install` in `demo_state` (scritto dall'installazione o dall'adozione) nessun comando demo scrive, qualunque sia la configurazione.
 
 Foto: solo URL di `images.unsplash.com` (Unsplash License), ognuna verificata e assegnata a una categoria; fonte, licenza e limiti in testa a `database/seeders/data/images.php`.
 

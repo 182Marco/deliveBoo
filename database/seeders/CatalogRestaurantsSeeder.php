@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Demo\DemoKeys;
 use App\Restaurant;
 use App\Type;
 use App\User;
@@ -30,7 +31,7 @@ class CatalogRestaurantsSeeder extends Seeder
                     continue;
                 }
                 $rows[] = [
-                    'user_id' => $owner, 'created_at' => $now, 'updated_at' => $now,
+                    'user_id' => $owner, 'demo_key' => DemoKeys::restaurant($r['slug']), 'created_at' => $now, 'updated_at' => $now,
                     ...array_intersect_key($r, array_flip([
                         'name', 'slug', 'description', 'segment', 'price_range', 'phone', 'email', 'city', 'address', 'postal_code',
                         'province', 'latitude', 'longitude', 'delivery_fee', 'min_order', 'prep_minutes', 'accepting_orders', 'img',

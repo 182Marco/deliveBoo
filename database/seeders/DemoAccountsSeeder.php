@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Demo\DemoKeys;
 use App\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -30,6 +31,7 @@ class DemoAccountsSeeder extends Seeder
                 $user->email_verified_at = now();
                 // role is not fillable: set by hand, the only place (with foodsy:make-admin) that writes admin
                 $user->role = $account['role'];
+                $user->demo_key = DemoKeys::user($account['email']);
                 $user->save();
             }
         });

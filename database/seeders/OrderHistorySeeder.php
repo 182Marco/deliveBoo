@@ -2,24 +2,38 @@
 
 namespace Database\Seeders;
 
+use App\Demo\DemoKeys;
 use App\Order;
 use App\Plate;
 use Database\Seeders\Support\Catalog;
 use Database\Seeders\Support\CatalogPlan;
 use Database\Seeders\Support\Rng;
+use Database\Seeders\Support\SeedTime;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
-// Order history of the generated restaurants, January 2025 - November 2026: synthetic customers
+// Order history of the generated restaurants, the 23 months before the install day: synthetic customers
 // (some regulars, many occasional), lunch and dinner peaks, quantities and the unit price paid.
 // The restaurants of the demo owner are left to DemoOwnerHistorySeeder.
 // Idempotent: a restaurant that already has orders is skipped.
 class OrderHistorySeeder extends Seeder
 {
-    public const FROM = '2025-01-01';
-    public const TO = '2026-11-21';
+    // the history covers the months from FROM_MONTHS months before the install month to TO_DAYS days
+    // before the install day (installed on 2026-11-23: 2025-01-01 → 2026-11-21), SeedTime
+    public const FROM_MONTHS = 22;
+    public const TO_DAYS = 2;
+
+    public static function from(): string
+    {
+        return SeedTime::monthsBefore(self::FROM_MONTHS);
+    }
+
+    public static function to(): string
+    {
+        return SeedTime::daysBefore(self::TO_DAYS);
+    }
 
     // courses that are drinks: an order has dishes and, sometimes, a drink (also CustomerProfilesSeeder)
     public const DRINK_COURSES = Plate::DRINK_COURSES;
@@ -39,8 +53,8 @@ class OrderHistorySeeder extends Seeder
         $withOrders = DB::table('orders')->whereIn('restaurant_id', $ids)->distinct()->pluck('restaurant_id')->flip();
         $customers = self::customers($profile['customers']);
         $customerWeights = array_map(fn ($i) => 1 / (1 + $i / 8), array_keys($customers));
-        $from = Carbon::parse(self::FROM);
-        $days = $from->diffInDays(Carbon::parse(self::TO));
+        $from = Carbon::parse(self::from());
+        $days = (int) $from->diffInDays(Carbon::parse(self::to()));
 
         foreach (array_chunk($plan, 25) as $batch) {
             DB::transaction(function () use ($batch, $ids, $withOrders, $customers, $customerWeights, $profile, $from, $days) {
@@ -92,7 +106,7 @@ class OrderHistorySeeder extends Seeder
         $total = round(array_sum(array_map(fn ($l) => $l[0] * $l[1], $lines)), 2);
 
         // the last day: orders still on the way; a few historic orders failed or were cancelled
-        $recent = $created->greaterThan(Carbon::parse(self::TO)->subDay());
+        $recent = $created->greaterThan(Carbon::parse(self::to())->subDay());
         $x = $rng->float();
         [$status, $fulfillment] = match (true) {
             $x < 0.03 => [Order::FAILED, null],
@@ -126,10 +140,20 @@ class OrderHistorySeeder extends Seeder
     // share of the order lines of a customisable dish that were customised (dev/PIANO_PERSONALIZZAZIONE.md)
     public const CUSTOMISED_SHARE = 0.15;
 
-    /** @return int[] the ids of the inserted orders, in the same order as $orders */
+    /**
+     * Writes generated orders with their lines and their demo_key (App\Demo\DemoKeys::order).
+     *
+     * @return int[] the ids of the inserted orders, in the same order as $orders
+     */
     public static function insert(array $orders): array
     {
         $orders = self::customise($orders);
+        $names = DB::table('restaurants')->whereIn('id', array_unique(array_map(fn ($o) => $o['row']['restaurant_id'], $orders)))->pluck('name', 'id');
+        $keys = DemoKeys::orders(array_map(fn ($o) => [$names[$o['row']['restaurant_id']], $o['row']['customer_email'], $o['row']['created_at']], $orders));
+        foreach ($orders as $i => &$o) {
+            $o['row']['demo_key'] = $keys[$i];
+        }
+        unset($o);
         $all = [];
         foreach (array_chunk($orders, 500) as $chunk) {
             // seeding runs alone: the rows of one insert get consecutive ids, in order

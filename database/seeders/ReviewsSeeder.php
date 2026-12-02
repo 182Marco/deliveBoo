@@ -2,10 +2,12 @@
 
 namespace Database\Seeders;
 
+use App\Demo\DemoKeys;
 use App\Order;
 use App\Reviews\RestaurantRating;
 use Database\Seeders\Support\ReviewWriter;
 use Database\Seeders\Support\Rng;
+use Database\Seeders\Support\SeedTime;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -17,7 +19,8 @@ use Illuminate\Support\Facades\DB;
 // demonstrate the moderation of the platform admin, the seeder never hides anything.
 // The demo customer keeps his recent orders without a review (to try the "Review" button) except
 // one, reviewed and answered (to try the edit). Deterministic (Rng keyed by email, restaurant and
-// order time, never ids) and idempotent: orders that already have a review are skipped.
+// order time, never ids) and idempotent: orders that already have a review are skipped. Only orders
+// written by the seeders (demo_key) get a review: a real order of a person is never reviewed for them.
 class ReviewsSeeder extends Seeder
 {
     // latent quality of a restaurant by segment (the average its stars gather around)
@@ -48,7 +51,8 @@ class ReviewsSeeder extends Seeder
             return;
         }
         $plates = self::plates($orders->pluck('id')->all());
-        $now = Carbon::now();
+        // the dataset ends on the install day (today on a new install)
+        $now = Carbon::now()->min(Carbon::instance(SeedTime::endOfInstallDay()));
         $windowStart = $now->copy()->subDays((int) config('reviews.window_days'));
 
         // the demo customer: recent orders stay open for the "Review" button, except the second newest
@@ -98,6 +102,7 @@ class ReviewsSeeder extends Seeder
                     'restaurant_id' => $o->restaurant_id,
                     'user_id' => $o->user_id,
                     'order_id' => $o->id,
+                    'demo_key' => DemoKeys::review($o->demo_key),
                     'rating' => $rating,
                     'comment' => $comment,
                     'is_current' => true,
@@ -128,12 +133,13 @@ class ReviewsSeeder extends Seeder
             ->join('restaurants as r', 'r.id', '=', 'o.restaurant_id')
             ->leftJoin('users as w', 'w.id', '=', 'r.user_id')
             ->where('u.role', 'customer')
+            ->whereNotNull('o.demo_key')
             ->where('o.status', Order::PAID)->where('o.fulfillment_status', Order::DELIVERED)->whereNotNull('o.delivered_at')
             ->whereNotExists(fn ($q) => $q->from('reviews')->whereColumn('reviews.order_id', 'o.id'))
             // the history of the demo owner's group has its own reviews (DemoOwnerHistorySeeder)
             ->where(fn ($q) => $q->whereNull('o.transaction_id')->orWhere('o.transaction_id', 'not like', DemoOwnerHistorySeeder::TX_PREFIX . '%'))
             ->orderBy('o.created_at')->orderBy('u.email')->orderBy('r.name')
-            ->get(['o.id', 'o.user_id', 'o.restaurant_id', 'o.created_at', 'o.delivered_at', 'u.email', 'u.name',
+            ->get(['o.id', 'o.demo_key', 'o.user_id', 'o.restaurant_id', 'o.created_at', 'o.delivered_at', 'u.email', 'u.name',
                 'r.name as restaurant', 'r.segment', 'w.email as owner']);
     }
 

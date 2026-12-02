@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Demo\DemoKeys;
 use Illuminate\Database\Seeder;
 use App\Restaurant;
 use App\Type;
@@ -11,15 +12,11 @@ use Illuminate\Support\Str;
 
 class RestaurantsTableSeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     *
-     * @return void
-     */
-    public function run()
+    /** historic restaurants (owner = user email, types = type names); also used by foodsy:demo:adopt */
+    public static function data(): array
     {
         // data: owner = user email, types = type names
-        $restaurants =[
+        return [
             [
                 "owner" => "italo_maroni@hotmail.it",
                 "name" => "'O vesuvio",
@@ -165,6 +162,11 @@ class RestaurantsTableSeeder extends Seeder
                 "img" => "https://images.unsplash.com/photo-1630175860333-5131bda75071?auto=format&fit=crop&w=1600&q=75",
             ],
         ];
+    }
+
+    public function run(): void
+    {
+        $restaurants = self::data();
 
         // idempotent: restaurants are identified by their name (UNIQUE),
         // the owner by the user email and the types by their name: no autoincrement ids.
@@ -185,6 +187,7 @@ class RestaurantsTableSeeder extends Seeder
                     $new_restaurant->city = $restaurant['city'];
                     $new_restaurant->address = $restaurant['address'];
                     $new_restaurant->img = $restaurant['img'];
+                    $new_restaurant->demo_key = DemoKeys::restaurant($new_restaurant->slug);
                     // save
                     $new_restaurant->save();
                 }

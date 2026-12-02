@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Demo\DemoKeys;
 use App\Plate;
 use Database\Seeders\Support\Catalog;
 use Database\Seeders\Support\CatalogPlan;
@@ -53,6 +54,7 @@ class MenusSeeder extends Seeder
                             'restaurant_id' => $restaurantId,
                             'name' => $item['name'],
                             'slug' => $slug,
+                            'demo_key' => DemoKeys::plate($slug),
                             'ingredients' => implode(', ', $item['ingredients']),
                             'description' => $item['description'],
                             'course' => $item['course'],

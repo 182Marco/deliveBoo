@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Demo\DemoKeys;
 use Illuminate\Database\Seeder;
 use App\Order;
 use App\Plate;
@@ -810,6 +811,8 @@ class OrdersTableSeeder extends Seeder
                     $new_order->fulfillment_status = Order::DELIVERED;
                     $new_order->delivered_at = Carbon::parse($created_at)->addMinutes(45);
                     $new_order->created_at = $created_at;
+                    // the original 2021 orders: marked, never pruned (App\Demo\DemoRows::LEGACY_PREFIX)
+                    $new_order->demo_key = DemoKeys::order($order['restaurant'], $order['customer_email'], $created_at, legacy: true);
                     // save
                     $new_order->save();
                 }

@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Demo\DemoKeys;
 use App\User;
 use Database\Seeders\Support\CatalogPlan;
 use Illuminate\Database\Seeder;
@@ -30,7 +31,7 @@ class OwnersSeeder extends Seeder
             }
             $rows[] = [
                 ...array_intersect_key($o, array_flip(['email', 'name', 'last_name', 'company_name', 'phone', 'vat_number'])),
-                'role' => User::RESTAURATEUR, 'password' => $password, 'created_at' => $now, 'updated_at' => $now,
+                'demo_key' => DemoKeys::user($o['email']), 'role' => User::RESTAURATEUR, 'password' => $password, 'created_at' => $now, 'updated_at' => $now,
             ];
         }
         DB::transaction(fn () => collect($rows)->chunk(200)->each(fn ($c) => DB::table('users')->insert($c->values()->all())));

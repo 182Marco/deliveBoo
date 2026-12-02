@@ -26,6 +26,8 @@
         <env name="DB_CONNECTION" value="sqlite"/>
         <env name="DB_DATABASE" value=":memory:"/>
         <env name="SEED_PROFILE" value="test"/>
+        <!-- the seeded history ends on this day: the suite does not change from one day to the next -->
+        <env name="SEED_AS_OF" value="2026-11-23"/>
         <env name="FILESYSTEM_DISK" value="public"/>
         <env name="DB_URL" value=""/>
         <env name="MAIL_MAILER" value="array"/>
