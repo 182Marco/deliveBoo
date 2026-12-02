@@ -124,6 +124,12 @@
 
 ## Problemi aperti / note di lavoro
 
+- **2026-12-02 · statistiche lente a cache fredda su Northflank** (profilo `public`, 0,2 vCPU): `/admin/stats` del gruppo di
+  33 locali 16,5 s e `/platform/charts` 10,6 s al primo caricamento, poi 0,3 s per 600 s (`platform.cache_seconds`). Per la
+  demo dal vivo è troppo. Opzioni da decidere allo step 7 (aggregati) o 9 (cron): riscaldare le chiavi di cache principali
+  alla fine di `foodsy:cron`, TTL più lungo sull'istanza demo (i dati cambiano una volta al giorno), letture da
+  `stats_monthly` per i mesi chiusi. Più CPU costa (piano `nf-compute-50` ~12 $/mese).
+
 - **2026-12-02 · disco del Codespace al 100 %** (~275 MB liberi su `/workspaces`): bastano per test e build, **non** per
   build Docker o seed `full`. Liberare spazio (es. `docker builder prune`, ~5,7 GB di cache) è una decisione del proprietario.
 
@@ -1193,8 +1199,17 @@ prova si ferma e si passa a Fly.io (stesso elenco di azioni: account, carta, tok
 - **Tempi** (da Codespace): home 0,06–0,07 s a caldo (1,4 s la prima richiesta), `/api/restaurants` 0,08 s, `/api/me` 0,10 s,
   `/api/cart` 0,38 s, `/login` 0,21 s, login del ristoratore demo 1,67 s (bcrypt su 0,2 vCPU), `/admin` 0,37 s,
   `/admin/stats` 0,39 s.
-- **Da fare più avanti**: seed `public` (quando esisterà `foodsy:demo:install`, step 4) e misura di memoria/tempi con ~61.000
-  ordini; persistenza dopo `restart service` / nuovo deploy / `restart addon`; soglie `db_warn_mb`/`db_max_mb`.
+- **Profilo `public` installato** (2026-12-02, su approvazione del proprietario): push di `feat/demo-data`, servizio
+  spostato su quel branch (CI sempre spenta), build del commit `a9f1809`, DB di prova svuotato (`db:wipe`: conteneva solo il
+  seed `test` della prova), `migrate`, poi `foodsy:demo:install --profile=public` (as-of 2026-12-02, epoch 2024-02-01) in
+  **2.194 s (~37 min)** su 0,2 vCPU: 10.565 utenti, 208 ristoranti, 5.389 piatti, 59.770 ordini, 46.333 recensioni.
+  Picco di memoria del container **~201 MB** su 512 (a riposo ~55 MB); database **116,7 MB** (dati + indici) sui 6 GB.
+  Un processo lanciato con `nohup`/`setsid` dentro `northflank exec` muore alla chiusura della sessione: i comandi lunghi
+  vanno eseguiti tenendo aperta la sessione (`script -qfc 'northflank exec …'` in background dal Codespace o dal runner).
+- **Tempi con il profilo `public`**: home 0,09 s (1,4 s la prima richiesta), `/api/restaurants` 0,05–0,07 s, menu di un locale
+  0,2–0,47 s, login 1,4–1,6 s, `/admin` 0,41 s, `/admin/orders` 0,19 s; **`/admin/stats` del gruppo Romiti 16,5 s a cache
+  fredda** (0,31 s dopo), **`/platform/charts` 10,6 s a cache fredda**. Vedi «Problemi aperti».
+- **Da fare più avanti**: persistenza dopo `restart service` / nuovo deploy / `restart addon`; soglie `db_warn_mb`/`db_max_mb`.
 
 ## 10. Predisposizione per un futuro agente AI (nessuna infrastruttura oggi)
 

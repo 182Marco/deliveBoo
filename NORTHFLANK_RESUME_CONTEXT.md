@@ -5,8 +5,12 @@
 > Le risorse sono accese e consumano a listino (~11,5–11,9 $/mese, copertura dei 20 $ non confermata). Dettagli e misure:
 > `PROMOTIONS_IMPLEMENTATION_PLAN.md` §9.19 «Prova su Northflank».
 >
-> - `foodsy-mysql` (addon), `foodsy-env` (secret group), `foodsy-web` (servizio combinato da GitHub `main`, CI disattivata)
-> - URL: `https://http--foodsy-web--b6btfvmxvjhv.code.run` · DB con seed `test`
+> - `foodsy-mysql` (addon), `foodsy-env` (secret group), `foodsy-web` (servizio combinato da GitHub, branch seguito
+>   **`feat/demo-data`**, CI disattivata: le build partono solo a mano con lo sha)
+> - URL: `https://http--foodsy-web--b6btfvmxvjhv.code.run` · DB con il profilo **`public`** installato da `foodsy:demo:install`
+>   (as-of 2026-12-02; marcatore `install` = installed). `DEMO_DATA_REFRESH=false` nel secret group: i comandi demo che
+>   scrivono si lanciano con `env DEMO_DATA_REFRESH=true …` finché lo step 9 non configura il cron
+> - Comandi lunghi: tenere aperta la sessione `exec` (un `nohup` dentro il container muore quando la sessione si chiude)
 > - Nuova build: `northflank start service build --projectId default --serviceId foodsy-web --input '{"sha":"<commit>"}'`
 > - Comandi nel container: `script -qfc 'northflank exec service --projectId default --serviceId foodsy-web --cmd "php artisan …"' /dev/null`
 
