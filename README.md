@@ -145,12 +145,13 @@ Un seeder lanciato da solo richiede che i precedenti siano già stati eseguiti; 
 
 ### Dati demo sempre attuali (in costruzione)
 
-Obiettivo: una demo che resta credibile negli anni senza ricreare il DB (ordini di oggi, clienti abituali e inattivi, recensioni recenti). Piano e avanzamento in [`PROMOTIONS_IMPLEMENTATION_PLAN.md`](PROMOTIONS_IMPLEMENTATION_PLAN.md) (§9 e «Stato»). Oggi esistono le fondamenta: tabella `demo_state`, colonna `demo_key` su `users`, `restaurants`, `plates`, `orders`, `reviews` (null = riga scritta da una persona; i seeder la scrivono su ogni riga con le formule di `App\Demo\DemoKeys`), `users.last_login_at`, le classi di `app/Demo/` e i seeder con date relative; sono disponibili `foodsy:demo:install` e `foodsy:demo:adopt` e il generatore dei giorni successivi all'installazione (`App\Demo\Continuation`: ordini, clienti nuovi, recensioni e risposte fino ad adesso, senza mai riscrivere lo storico), mentre i comandi `foodsy:demo:refresh`, `maintain`, `status` e `foodsy:cron` che lo lanciano arriveranno nei prossimi step:
+Obiettivo: una demo che resta credibile negli anni senza ricreare il DB (ordini di oggi, clienti abituali e inattivi, recensioni recenti). Piano e avanzamento in [`PROMOTIONS_IMPLEMENTATION_PLAN.md`](PROMOTIONS_IMPLEMENTATION_PLAN.md) (§9 e «Stato»). Oggi esistono le fondamenta: tabella `demo_state`, colonna `demo_key` su `users`, `restaurants`, `plates`, `orders`, `reviews` (null = riga scritta da una persona; i seeder la scrivono su ogni riga con le formule di `App\Demo\DemoKeys`), `users.last_login_at`, le classi di `app/Demo/` e i seeder con date relative; sono disponibili `foodsy:demo:install`, `foodsy:demo:adopt`, `foodsy:demo:refresh` (giorni mancanti fino ad adesso: ordini, clienti nuovi, recensioni e risposte, senza mai riscrivere lo storico), `foodsy:demo:maintain` (oggi: controllo delle invarianti) e `foodsy:demo:status` (salute, exit 1 se qualcosa non va); `foodsy:cron` e il workflow giornaliero arriveranno allo step 9:
 
 ```bash
 php artisan migrate && php artisan foodsy:demo:install --profile=test   # DB nuovo e vuoto (--as-of=AAAA-MM-GG per riprodurre un giorno)
 php artisan foodsy:demo:adopt --as-of=2026-11-23 --dry-run             # DB già seminato: quante righe verrebbero marcate
 php artisan foodsy:demo:adopt --as-of=2026-11-23                       # le marca (mai in production, non cancella nulla)
+php artisan foodsy:demo:refresh && php artisan foodsy:demo:status    # dopo qualche giorno senza lavorare al progetto
 ```
 
 Variabili (`config/demo_data.php`):
