@@ -39,7 +39,7 @@ class OrderHistorySeeder extends Seeder
     public const DRINK_COURSES = Plate::DRINK_COURSES;
 
     // average orders per restaurant by segment (full profile)
-    private const VOLUME = [
+    public const VOLUME = [
         'fast_food' => 70, 'budget' => 55, 'street_food' => 45, 'ethnic' => 40, 'trattoria' => 35,
         'traditional' => 30, 'premium' => 18, 'fine_dining' => 10, 'starred' => 8,
     ];
@@ -151,7 +151,8 @@ class OrderHistorySeeder extends Seeder
         $names = DB::table('restaurants')->whereIn('id', array_unique(array_map(fn ($o) => $o['row']['restaurant_id'], $orders)))->pluck('name', 'id');
         $keys = DemoKeys::orders(array_map(fn ($o) => [$names[$o['row']['restaurant_id']], $o['row']['customer_email'], $o['row']['created_at']], $orders));
         foreach ($orders as $i => &$o) {
-            $o['row']['demo_key'] = $keys[$i];
+            // the generator of the live days (App\Demo\Continuation) brings its own keys
+            $o['row']['demo_key'] ??= $keys[$i];
         }
         unset($o);
         $all = [];

@@ -30,11 +30,11 @@ class ReviewsSeeder extends Seeder
     ];
     private const DEFAULT_QUALITY = 3.9;
 
-    private const REVIEW_CHANCE = 0.45;
+    public const REVIEW_CHANCE = 0.45;
     private const BAD_EVENING = 0.05;
-    private const COMMENT_CHANCE = 0.4;
+    public const COMMENT_CHANCE = 0.4;
     // the restaurateur answers the unhappy customers more often
-    private const REPLY_CHANCE = ['low' => 0.3, 'mid' => 0.3, 'high' => 0.1];
+    public const REPLY_CHANCE = ['low' => 0.3, 'mid' => 0.3, 'high' => 0.1];
     // share of the comments that are inappropriate (at least one per category when possible)
     private const FLAGGED_SHARE = 0.02;
     // a text can appear at most this many times in the whole dataset, never twice in a restaurant
@@ -161,7 +161,7 @@ class ReviewsSeeder extends Seeder
         return array_map(fn ($names) => array_values(array_unique($names)), $plates);
     }
 
-    private static function rating(object $o, Rng $rng): int
+    public static function rating(object $o, Rng $rng): int
     {
         $place = new Rng("quality:{$o->restaurant}");
         $quality = max(2.3, min(4.95, (self::QUALITY[$o->segment] ?? self::DEFAULT_QUALITY) + $place->between(-0.9, 0.8)));

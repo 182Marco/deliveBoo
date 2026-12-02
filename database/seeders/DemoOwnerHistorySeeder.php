@@ -51,27 +51,27 @@ class DemoOwnerHistorySeeder extends Seeder
     }
 
     // orders in a month at the beginning of the history, by segment (full profile, before the floor)
-    private const BASE = [
+    public const BASE = [
         'fast_food' => 135, 'budget' => 125, 'street_food' => 120, 'ethnic' => 115, 'trattoria' => 112,
         'traditional' => 110, 'premium' => 105, 'fine_dining' => 100, 'starred' => 100,
     ];
     // average stars by segment; every place moves around it (Rng "quality:<name>")
-    private const QUALITY = [
+    public const QUALITY = [
         'fast_food' => 3.9, 'budget' => 4.0, 'street_food' => 4.1, 'ethnic' => 4.1, 'trattoria' => 4.2,
         'traditional' => 4.2, 'premium' => 4.4, 'fine_dining' => 4.6, 'starred' => 4.75,
     ];
     // month => factor. Delivery is a winter habit; poke a summer one; Italian comfort food in the cold
-    private const SEASONS = [
+    public const SEASONS = [
         'default' => [1 => 1.08, 1.05, 1.0, 0.97, 0.95, 0.93, 0.9, 0.86, 0.98, 1.02, 1.06, 1.12],
         'summer' => [1 => 0.8, 0.84, 0.95, 1.05, 1.2, 1.4, 1.45, 1.3, 1.1, 0.95, 0.85, 0.85],
         'winter' => [1 => 1.18, 1.15, 1.05, 0.95, 0.9, 0.85, 0.82, 0.78, 0.95, 1.05, 1.15, 1.22],
         'festive' => [1 => 0.95, 1.15, 1.0, 0.97, 1.02, 0.95, 0.88, 0.82, 0.98, 1.02, 1.1, 1.55],
     ];
-    private const BRAND_SEASON = [
+    public const BRAND_SEASON = [
         'Aloha Poke' => 'summer', 'Da Gennarino' => 'winter', 'Trattoria da Nives' => 'winter', 'Atelier Sale e Brace' => 'festive',
     ];
     // weight of the day, Sunday = 0 as gmdate('w'); opening_hours.weekday is Monday = 0 (self::hoursDay)
-    private const WEEKDAYS = [1.15, 0.85, 0.85, 0.9, 1.0, 1.3, 1.35];
+    public const WEEKDAYS = [1.15, 0.85, 0.85, 0.9, 1.0, 1.3, 1.35];
     // prices of the menu are today's: the history paid less (raised every January).
     // Years before the install year => factor; older years keep the oldest factor.
     private const PRICE_YEARS = [1 => 0.965, 2 => 0.93];
@@ -125,7 +125,7 @@ class DemoOwnerHistorySeeder extends Seeder
         return self::$stories = $out;
     }
 
-    private static function story(string $name): array
+    public static function story(string $name): array
     {
         return self::stories()[$name] ?? [];
     }
@@ -134,9 +134,9 @@ class DemoOwnerHistorySeeder extends Seeder
     private const REGISTERED = 0.94;
     private const LOYAL = 0.2;
     // reviews
-    private const REVIEW_CHANCE = 0.9;
-    private const COMMENT_CHANCE = ['low' => 0.85, 'mid' => 0.65, 'high' => 0.5];
-    private const REPLY_CHANCE = ['low' => 0.95, 'mid' => 0.85, 'high' => 0.6];
+    public const REVIEW_CHANCE = 0.9;
+    public const COMMENT_CHANCE = ['low' => 0.85, 'mid' => 0.65, 'high' => 0.5];
+    public const REPLY_CHANCE = ['low' => 0.95, 'mid' => 0.85, 'high' => 0.6];
     // the last days: fewer reviews written yet, and the owner has not answered them all
     private const FRESH_DAYS = 10;
     private const RETRIES = 12;
@@ -240,7 +240,7 @@ class DemoOwnerHistorySeeder extends Seeder
     }
 
     // customers of every city: a pool sized on the restaurants of the group there
-    private static function zones(array $restaurants, array $profile): array
+    public static function zones(array $restaurants, array $profile): array
     {
         $zones = [];
         foreach ($restaurants as $r) {
@@ -249,6 +249,15 @@ class DemoOwnerHistorySeeder extends Seeder
         ksort($zones);
 
         return $zones;
+    }
+
+    /** a customer of the city pools ("<city>#<n>"), the same one the history uses (also App\Demo\Continuation) */
+    public static function poolCustomer(string $key): array
+    {
+        static $seeder = null;
+        $seeder ??= new self();
+
+        return $seeder->customer($key);
     }
 
     private function customer(string $key): array
@@ -640,7 +649,7 @@ class DemoOwnerHistorySeeder extends Seeder
 
     // ---------------------------------------------------------------- helpers
 
-    private static function quality(array $r, array $story, int $ts): float
+    public static function quality(array $r, array $story, int $ts): float
     {
         $value = null;
         foreach ($story['quality'] ?? [] as [$date, $q]) {
@@ -690,7 +699,7 @@ class DemoOwnerHistorySeeder extends Seeder
     }
 
     // a minute of the day inside the opening hours: lunch and dinner peaks, a quiet afternoon
-    private static function orderMinute(Rng $rng, array $windows): int
+    public static function orderMinute(Rng $rng, array $windows): int
     {
         $slots = [];
         $weights = [];
@@ -716,7 +725,7 @@ class DemoOwnerHistorySeeder extends Seeder
         return $lo + (int) round(($hi - $lo) * ($rng->float() + $rng->float()) / 2);
     }
 
-    private static function declineFactor(?array $decline, int $ts, int $to): float
+    public static function declineFactor(?array $decline, int $ts, int $to): float
     {
         if (! $decline || $ts < self::ts($decline[0])) {
             return 1.0;
@@ -731,7 +740,7 @@ class DemoOwnerHistorySeeder extends Seeder
         return $period !== null && $ts >= self::ts($period[0]) && $ts <= self::ts($period[1]);
     }
 
-    private static function inSeason(object $plate, int $month): bool
+    public static function inSeason(object $plate, int $month): bool
     {
         [$a, $b] = [$plate->from, $plate->to];
         if ($a === null || $b === null) {
@@ -741,7 +750,7 @@ class DemoOwnerHistorySeeder extends Seeder
         return $a <= $b ? $month >= $a && $month <= $b : $month >= $a || $month <= $b;
     }
 
-    private static function brand(string $name): string
+    public static function brand(string $name): string
     {
         foreach (array_keys(CatalogPlan::ROMITI_BRANDS) as $brand) {
             if (str_starts_with($name, $brand)) {
@@ -780,14 +789,14 @@ class DemoOwnerHistorySeeder extends Seeder
         return $lo;
     }
 
-    private static function minutes(string $time): int
+    public static function minutes(string $time): int
     {
         [$h, $m] = explode(':', $time);
 
         return (int) $h * 60 + (int) $m;
     }
 
-    private static function ts(string $date): int
+    public static function ts(string $date): int
     {
         return strtotime($date . (strlen($date) === 10 ? ' 00:00:00' : '') . ' UTC');
     }

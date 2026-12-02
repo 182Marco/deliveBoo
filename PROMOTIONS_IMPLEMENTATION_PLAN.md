@@ -16,7 +16,7 @@
 
 > Legenda: **[x] completato** (fatto e verificato) · **[~] verificato solo in prova** (misurato in un ambiente isolato, nulla
 > di implementato nel repository) · **[!] bloccato** (serve un intervento del proprietario) · **[ ] da fare**.
-> Step corrente: **5 — generatore di continuità `App\Demo\Continuation`** (fase A). Il 2026-12-02 il proprietario ha approvato la
+> Step corrente: **6 — `foodsy:demo:refresh`, `maintain`, `status`, invarianti** (fase A). Il 2026-12-02 il proprietario ha approvato la
 > prova su Northflank senza attendere la risposta del supporto: risorse create e prova superata (1b-northflank-prova). Le
 > risorse **restano accese e generano costi a listino** (~11,5–11,9 $/mese, copertura dei 20 $ non confermata). Riepilogo
 > cloud e comandi: `NORTHFLANK_RESUME_CONTEXT.md`.
@@ -87,7 +87,24 @@
   31.057 utenti, 261 ristoranti, 6.528 piatti, 184.780 ordini, 144.000 recensioni, **impronte delle chiavi identiche** a quelle
   scritte dai seeder in tutte e cinque le tabelle. Doc: mappa (comandi in FILES e CMDS, Adoption, test), AGENTS (comandi e regola
   install/adopt), README (sezione dati demo) aggiornati.
-- [ ] 5. Generatore di continuità `App\Demo\Continuation` (ordini, clienti, recensioni, persona Mario)
+- [x] 5. Generatore di continuità `App\Demo\Continuation` (ordini, clienti, recensioni, persona Mario)
+  — 2026-12-02. Unità (ristorante demo, giorno di Zurigo) con `Rng("live:<ristorante>:<data>")`; domanda dei seeder (livello
+  finale delle storie di Romiti con stagione e giorno della settimana, `VOLUME` degli altri), memoria scorrevole di 180 giorni
+  dei clienti per locale (ritorno 75 %, peso = ordini × 0,8^mesi dall'ultimo), nuovi dai bacini sintetici con account alla
+  prima apparizione, solo piatti e ristoranti demo; persona Mario con la routine di `CustomerProfilesSeeder` e un locale di
+  Romiti «adottato» ogni anno; stati, consegne, recensioni (40 min–48 h dopo la consegna, 90 % Romiti / 45 % altri) e risposte
+  (Romiti 1–3 giorni) come funzioni pure di riga e momento; chiusura degli ordini dei seeder rimasti «in corso»; voti
+  ricalcolati con `RestaurantRating::refresh`. Orizzonte `horizon:orders`, chiavi `live:…`. Scostamenti dal §9.5: popolarità dei
+  piatti fissa per piatto (non dagli ultimi 90 giorni, per restare indipendente da quando gira); recensioni inappropriate con
+  probabilità 1/90 nei locali 0, 5, 10… di Romiti invece di «ogni ~60 giorni»; niente unicità dei testi per locale.
+  Verifica: `DemoContinuationTest` (5: una corsa = corse giornaliere + orarie del giorno corrente; pause e recupero a blocchi di
+  4 giorni; niente nel futuro né due volte; ogni locale di Romiti vende e Mario ordina; righe dei visitatori mai usate) — livello
+  L2 del §11.2 (DST e 29/2 restano allo step 24); suite 450 PHP verdi. Misura sul profilo `public` (SQLite, as-of 2026-11-23,
+  install 90 s in locale): 9 giorni generati in **3,2 s** (527 ordini, 19 clienti nuovi, 372 recensioni, 29 ordini chiusi),
+  seconda corsa 0,2 s senza scritture; Romiti 58,8 ordini/giorno contro 66,6 nello storico di novembre, altri 4,1 contro 3,7;
+  86,5 % degli ordini consegnati di clienti registrati recensiti; 81 % di clienti di ritorno; Mario 1 ordine in 9 giorni (atteso
+  ~3, nella variabilità). Comandi `refresh`/`status` allo step 6. Doc: mappa (Continuation, test), AGENTS (regola sul
+  generatore), README aggiornati.
 - [ ] 6. `foodsy:demo:refresh`, `foodsy:demo:maintain`, `foodsy:demo:status`, invarianti
 - [ ] 7. Conservazione: aggregati (`stats_monthly`, `promotion_stats`), verifica e congelamento, potatura ordinata, spazio MySQL
 - [ ] 8. Pulizia dei dati dei visitatori (`foodsy:demo:visitors`, 90 giorni)

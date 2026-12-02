@@ -191,7 +191,7 @@ class CustomerProfilesSeeder extends Seeder
 
     // restaurants around the office (lunch) and home (dinner), nearest first, with their cuisines:
     // in the full dataset they are all in the city of Zürich
-    private static function places(): array
+    public static function places(): array
     {
         $restaurants = DB::table('restaurants')
             ->whereNotNull('latitude')
@@ -222,7 +222,7 @@ class CustomerProfilesSeeder extends Seeder
     }
 
     // dishes and drinks of each restaurant, with the dishes of his habit (declared or derived "yes")
-    private static function menus(array $restaurantIds): array
+    public static function menus(array $restaurantIds, bool $demoOnly = false): array
     {
         $habit = DB::table('dietary_tag_plate')
             ->join('dietary_tags', 'dietary_tags.id', '=', 'dietary_tag_plate.dietary_tag_id')
@@ -230,6 +230,7 @@ class CustomerProfilesSeeder extends Seeder
             ->pluck('plate_id')->flip();
         $menus = [];
         foreach (DB::table('plates')->whereIn('restaurant_id', $restaurantIds)->whereNull('deleted_at')
+            ->when($demoOnly, fn ($q) => $q->whereNotNull('demo_key')->where('availability', \App\Plate::AVAILABLE))
             ->orderBy('restaurant_id')->orderBy('name')->get(['id', 'restaurant_id', 'price', 'course']) as $plate) {
             $kind = in_array($plate->course, OrderHistorySeeder::DRINK_COURSES, true) ? 'drinks' : 'food';
             $menus[$plate->restaurant_id][$kind][] = ['id' => $plate->id, 'price' => (float) $plate->price, 'habit' => isset($habit[$plate->id])];
@@ -243,7 +244,7 @@ class CustomerProfilesSeeder extends Seeder
     }
 
     // the favourite cuisines nearest to a place, where he finds dishes of his habit; fewer conditions when none matches
-    private static function regulars(array $places, int $n): array
+    public static function regulars(array $places, int $n): array
     {
         $liked = fn ($p) => (bool) array_intersect($p['types'], self::FAVOURITE_TYPES);
         $candidates = array_filter($places, fn ($p) => $liked($p) && $p['habit'] >= 3)
@@ -255,7 +256,7 @@ class CustomerProfilesSeeder extends Seeder
 
     // nearer is better, favourite cuisines three times, the cuisines of the season twice,
     // a place without dishes of his habit rarely
-    private static function choose(array $places, Carbon $day, Rng $rng): int
+    public static function choose(array $places, Carbon $day, Rng $rng): int
     {
         $season = collect(self::SEASONAL_TYPES)->first(fn ($s) => in_array($day->month, $s[0], true))[1];
         $weights = array_map(function ($p) use ($season) {
@@ -270,7 +271,7 @@ class CustomerProfilesSeeder extends Seeder
         return (int) $rng->weighted($weights);
     }
 
-    private static function order(User $mario, string $meal, array $place, array $menu, array &$favourites, Carbon $day, Rng $rng): array
+    public static function order(User $mario, string $meal, array $place, array $menu, array &$favourites, Carbon $day, Rng $rng): array
     {
         $created = $day->copy()->setTime(...($meal === 'lunch' ? [$rng->int(11, 13), $rng->int(30, 59)] : [$rng->int(18, 21), $rng->int(0, 59)]));
         $known = $favourites[$place['id']] ?? [];
@@ -323,7 +324,7 @@ class CustomerProfilesSeeder extends Seeder
         ];
     }
 
-    private static function onHoliday(Carbon $day): bool
+    public static function onHoliday(Carbon $day): bool
     {
         [$month, $date] = self::HOLIDAY_START;
         $start = Timeline::firstWeekdayOfMonth($day->year, $month, 1);
