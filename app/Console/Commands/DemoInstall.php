@@ -18,7 +18,7 @@ class DemoInstall extends Command
 {
     protected $signature = 'foodsy:demo:install
         {--profile= : seeding profile (full, public, test); default SEED_PROFILE}
-        {--as-of= : install day YYYY-MM-DD (reproduces an install made that day); default today}';
+        {--as-of= : install day YYYY-MM-DD the history ends on (reproduces an install made the day after); default yesterday, the last complete day}';
 
     protected $description = 'Install the demo data on an empty database (explicit, idempotent, resumable)';
 

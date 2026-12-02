@@ -5,7 +5,7 @@
 return [
     'profile' => env('SEED_PROFILE', 'full'),
 
-    // install day the generated history ends on (YYYY-MM-DD, Zurich); empty = today. Every date of the
+    // day the generated history ends on (YYYY-MM-DD, Zurich); empty = yesterday, the last complete day. Every date of the
     // seeders is relative to it (Database\Seeders\Support\SeedTime); on an installed demo the day saved in
     // demo_state wins. phpunit.xml fixes it so the suite does not change from one day to the next.
     'as_of' => env('SEED_AS_OF'),

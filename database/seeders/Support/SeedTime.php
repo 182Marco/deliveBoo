@@ -7,7 +7,7 @@ use Carbon\CarbonImmutable;
 
 // Dates of the seeders, always relative to the install day (PROMOTIONS_IMPLEMENTATION_PLAN.md §9.2):
 // the timeline saved in demo_state on an installed demo, otherwise an install made on
-// config('seeding.as_of') (SEED_AS_OF, default today). phpunit.xml fixes SEED_AS_OF so the suite does
+// config('seeding.as_of') (SEED_AS_OF, default yesterday: the last complete day). phpunit.xml fixes SEED_AS_OF so the suite does
 // not change from one day to the next. No seeder writes an absolute date.
 final class SeedTime
 {

@@ -35,10 +35,10 @@ class TimelineTest extends TestCase
         $this->assertSame('2024-02-01', (new Timeline('2024-01-01', '2024-03-31'))->monthsBeforeInstall(1)->toDateString());
     }
 
-    public function testForInstallDefaultsToTodayInZurich()
+    public function testForInstallDefaultsToYesterdayInZurich()
     {
-        // 23:30 UTC on 31 December is already 1 January in Zurich
-        CarbonImmutable::setTestNow('2026-12-31 23:30:00');
+        // 23:30 UTC on 1 January is already 2 January in Zurich: the last complete day is 1 January
+        CarbonImmutable::setTestNow('2027-01-01 23:30:00');
         try {
             $timeline = Timeline::forInstall();
             $this->assertSame('2027-01-01', $timeline->asOf->toDateString());

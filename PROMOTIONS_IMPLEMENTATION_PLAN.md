@@ -16,7 +16,7 @@
 
 > Legenda: **[x] completato** (fatto e verificato) · **[~] verificato solo in prova** (misurato in un ambiente isolato, nulla
 > di implementato nel repository) · **[!] bloccato** (serve un intervento del proprietario) · **[ ] da fare**.
-> Step corrente: **6 — `foodsy:demo:refresh`, `maintain`, `status`, invarianti** (fase A). Il 2026-12-02 il proprietario ha approvato la
+> Step corrente: **7 — conservazione: aggregati, verifica e congelamento, potatura ordinata, spazio MySQL** (fase A). Il 2026-12-02 il proprietario ha approvato la
 > prova su Northflank senza attendere la risposta del supporto: risorse create e prova superata (1b-northflank-prova). Le
 > risorse **restano accese e generano costi a listino** (~11,5–11,9 $/mese, copertura dei 20 $ non confermata). Riepilogo
 > cloud e comandi: `NORTHFLANK_RESUME_CONTEXT.md`.
@@ -105,7 +105,22 @@
   86,5 % degli ordini consegnati di clienti registrati recensiti; 81 % di clienti di ritorno; Mario 1 ordine in 9 giorni (atteso
   ~3, nella variabilità). Comandi `refresh`/`status` allo step 6. Doc: mappa (Continuation, test), AGENTS (regola sul
   generatore), README aggiornati.
-- [ ] 6. `foodsy:demo:refresh`, `foodsy:demo:maintain`, `foodsy:demo:status`, invarianti
+- [x] 6. `foodsy:demo:refresh`, `foodsy:demo:maintain`, `foodsy:demo:status`, invarianti
+  — 2026-12-02. `DemoRefresh` (guardia + lock, lock occupato = exit 0, `--max-days`, tetto `max_run_seconds`, errore = giorno
+  annullato e run fallito), `DemoMaintain` (per ora solo invarianti, `--dry-run`), `DemoStatus` (`--json`, exit 1 se non è una
+  demo installata, generazione ferma da più di `stale_after_days`, ultimo run fallito o invariante rotta), `App\Demo\RunLog`
+  (`run:<compito>` + `run_history` di 200), `App\Demo\Invariants` (vendite del gruppo Romiti ieri e l'altro ieri, ogni locale
+  negli ultimi 14 giorni, clienti abituali e inattivi, Mario abituale/abbandonato/mai provato, recensione senza risposta in 7
+  giorni, inappropriata in 90, nessun ordine demo nel futuro, ordini negli ultimi 30 giorni). Soglie scelte per non dare falsi
+  allarmi nei giorni tranquilli (il §9.5 chiedeva ordini negli ultimi 3 giorni per ogni locale: con il profilo `public` un
+  locale su 33 resterebbe spesso a zero per caso). Segmenti e campagne si aggiungono con i loro step. Verifica:
+  `DemoCommandsTest` (6), `DemoOwnershipTest` (parte refresh: due anni di refresh + manutenzione mensili; tutto ciò che
+  hanno scritto le persone resta identico, tranne `reviews.is_current` che è derivato da `RestaurantRating`), suite 458 PHP
+  verdi. **Su Northflank** (commit `f333862`): `status`, `refresh`, `maintain` funzionano; l'invariante `no_future` ha trovato
+  52 ordini dopo l'istante dell'installazione: i seeder riempivano l'intero giorno d'installazione. Corretto alla radice:
+  `Timeline::forInstall()` e `SEED_AS_OF` vuoto ora valgono **ieri** (ultimo giorno completo) e oggi lo scrive `refresh`
+  (test `testWithoutADayTheHistoryEndsYesterdayAndNothingIsInTheFuture`); sull'istanza di Northflank i 52 ordini diventano
+  passati entro le 00:59 di Zurigo del 3/12. Doc: mappa (comandi, Invariants, RunLog, test, CMDS), AGENTS, README aggiornati.
 - [ ] 7. Conservazione: aggregati (`stats_monthly`, `promotion_stats`), verifica e congelamento, potatura ordinata, spazio MySQL
 - [ ] 8. Pulizia dei dati dei visitatori (`foodsy:demo:visitors`, 90 giorni)
 - [ ] 9. GitHub Actions (`demo-cron.yml` giornaliero, `deploy.yml`, `demo-install.yml`), deploy Docker sul provider,

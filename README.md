@@ -121,7 +121,7 @@ php artisan migrate                                  # crea/aggiorna le tabelle
 php artisan db:seed                                  # tutti i seeder (DatabaseSeeder)
 php artisan db:seed --class=MenusSeeder              # un solo seeder
 SEED_PROFILE=test php artisan db:seed                # catalogo ridotto (quello dei test)
-SEED_AS_OF=2026-11-23 php artisan db:seed            # storico generato che finisce in quel giorno (default: oggi)
+SEED_AS_OF=2026-11-23 php artisan db:seed            # storico generato che finisce in quel giorno (default: ieri)
 ```
 
 Il dataset ha tre livelli, in quest'ordine (`DatabaseSeeder`):
@@ -137,7 +137,7 @@ Il catalogo generato nasce da file di dati scritti a mano in `database/seeders/d
 - `SEED_PROFILE=public` (demo pubblica su un piano gratuito): stessa storia del `full` (tutti i 33 locali di Romiti, Mario) con volumi ridotti: con as-of 2026-11-23 circa 61.000 ordini, 10.600 clienti registrati, 48.000 recensioni (circa un terzo del `full`);
 - `SEED_PROFILE=test` (forzato da `phpunit.xml`): 2 ristoratori, menu di 6-12 piatti, stessa logica.
 
-**Date relative**: tutte le date generate dipendono dal giorno d'installazione (`SEED_AS_OF`, vuoto = oggi; su una demo installata quello salvato in `demo_state`): lo storico di Romiti copre i 35 mesi fino a quel giorno, gli altri ristoranti i 23 mesi precedenti. Con `SEED_AS_OF=2026-11-23` (fissato in `phpunit.xml`) il seed `full` riproduce esattamente il dataset storico (184.780 ordini). Ogni riga seminata ha una `demo_key` (vedi «Dati demo sempre attuali»).
+**Date relative**: tutte le date generate dipendono dal giorno d'installazione (`SEED_AS_OF`, vuoto = ieri, l'ultimo giorno completo: oggi lo scrive `foodsy:demo:refresh` fino ad adesso; su una demo installata quello salvato in `demo_state`): lo storico di Romiti copre i 35 mesi fino a quel giorno, gli altri ristoranti i 23 mesi precedenti. Con `SEED_AS_OF=2026-11-23` (fissato in `phpunit.xml`) il seed `full` riproduce esattamente il dataset storico (184.780 ordini). Ogni riga seminata ha una `demo_key` (vedi «Dati demo sempre attuali»).
 
 Un seeder lanciato da solo richiede che i precedenti siano già stati eseguiti; se manca un riferimento si ferma con un errore chiaro e non scrive nulla.
 

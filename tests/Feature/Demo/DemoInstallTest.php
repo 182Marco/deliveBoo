@@ -39,6 +39,20 @@ class DemoInstallTest extends TestCase
         $this->assertNull(DemoLock::holder(), 'the lock is released');
     }
 
+    public function testWithoutADayTheHistoryEndsYesterdayAndNothingIsInTheFuture()
+    {
+        $seeded = $this->snapshot();
+        $this->emptyDatabase();
+        // installed in the morning of 24 November: the history ends on the 23rd, the last complete day
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-11-24 09:30:00', 'UTC'));
+
+        $this->artisan('foodsy:demo:install', ['--profile' => 'test'])->assertSuccessful();
+
+        $this->assertSame('2026-11-23', DemoState::install()['as_of']);
+        $this->assertSame($seeded, $this->snapshot());
+        $this->assertSame(0, DB::table('orders')->where('created_at', '>', now()->toDateTimeString())->count());
+    }
+
     public function testRunningAgainChangesNothing()
     {
         $this->emptyDatabase();

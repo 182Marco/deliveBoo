@@ -29,10 +29,14 @@ final class Timeline
         }
     }
 
-    /** the timeline of an install made on $asOf (default: today in Zurich) */
+    /**
+     * The timeline of an install whose history ends on $asOf. Default: YESTERDAY in Zurich, the last complete
+     * day: the seeders fill the whole as-of day, so today would put orders after the install moment ("in the
+     * future"); the generator of the live days (Continuation) writes today up to now instead.
+     */
     public static function forInstall(CarbonInterface|string|null $asOf = null, ?int $historyMonths = null): self
     {
-        $asOf = self::date($asOf ?? CarbonImmutable::now());
+        $asOf = self::date($asOf ?? CarbonImmutable::now()->setTimezone(self::TIMEZONE)->subDay());
         $months = $historyMonths ?? (int) config('demo_data.history_months');
 
         // the history covers $months whole months, the install month included
