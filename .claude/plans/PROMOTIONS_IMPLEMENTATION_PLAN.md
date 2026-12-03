@@ -16,7 +16,7 @@
 
 > Legenda: **[x] completato** (fatto e verificato) · **[~] verificato solo in prova** (misurato in un ambiente isolato, nulla
 > di implementato nel repository) · **[!] bloccato** (serve un intervento del proprietario) · **[ ] da fare**.
-> Step corrente: **17 — area partner: form rapido + endpoint `reach`** (fase C). Lo step 9 è
+> Step corrente: **18 — verifica UX §6.4** (fase C; leggere prima la nota «2026-12-03 · da sapere per lo step 18»). Lo step 9 è
 > chiuso: il cron giornaliero gira su GitHub Actions contro Northflank. Il 2026-12-02 il proprietario ha approvato la prova su Northflank: le
 > risorse **restano accese e generano costi a listino** (~11,5–11,9 $/mese, copertura dei 20 $ non confermata). Riepilogo
 > cloud e comandi: `.claude/plans/NORTHFLANK_RESUME_CONTEXT.md`.
@@ -380,7 +380,44 @@
   **Scostamenti**: il bottone «Nuova promozione», lo stato vuoto con i preset e «Modifica» arrivano con lo step 17 (le rotte
   `create`/`edit` non esistono ancora): oggi lo stato vuoto è solo un messaggio. Doc: mappa (controller, policy, summary, viste,
   test), AGENTS (riga Promozioni), README (funzioni del ristoratore) aggiornati.
-- [ ] 17. Area partner: form rapido + endpoint `reach`
+- [x] 17. Area partner: form rapido + endpoint `reach`
+  — 2026-12-03, branch `feat/demo-data`. **Rotte** (gruppo `admin`): `GET promotions/create/{slug}[?preset=]`,
+  `POST promotions/store/{slug}`, `GET promotions/edit/{id}`, `PUT promotions/{id}` (`throttle:30,1,promotions`),
+  `GET promotions/reach/{slug}` (`throttle:60,1,promotion-reach`); le rotte `create/edit/reach` stanno **prima** di
+  `promotions/{slug}`. **`App\Promotions\PromotionForm`**: campi del form (`kind`, `value`, `target` ∈ menu/courses/plates/order,
+  `courses[]`, `plates[]`, `exclude[]`, `audience`, `audience_params[]`, `starts_on`/`ends_on` = giorni di Zurigo con «fino al»
+  compreso → `ends_at` = mezzanotte di Zurigo del giorno dopo, `weekdays[]` 0 = lunedì → maschera, `time_from`/`time_to`, condizioni,
+  limiti, `name`), `DEFAULTS` (= default lato server), `PRESETS` (7 idee: `menu20`, `happyHour` 18–20, `welcome` −€5 min €20 nuovi
+  1/cliente, `winback` −15% inattivi 1/cliente, `frequent` −10%, `special` prezzo speciale senza valore, `lunch` lun–ven 11–15
+  −15%), `FROZEN`, `fromPromotion()`, `attributes()`, `targets()` (esclusioni solo se il target non è «piatti» e mai su una
+  categoria inclusa), `toModel()` (riepilogo server di un form non salvato). **`StorePromotionRequest`**: autorizza con la policy
+  (fallita = vista `admin/notYours/promotion`, non 403), `prepareForValidation` riempie i campi mancanti coi default (target e
+  valore di default seguono il tipo; con `_form=1` le liste assenti sono vuote e `stackable` falso), su una promo usata
+  sostituisce i campi `FROZEN` con quelli salvati e non li rivalida; regole: % 1–`max_percent`, € 0,5–1000 **solo** con target
+  `order` e `min_subtotal` > valore (chiude in parte il problema del totale zero, vedi note), prezzo speciale 0,5–9999 **solo** con
+  `plates` e sotto il prezzo di ogni piatto scelto, categorie tra quelle del menu, piatti del locale non eliminati, parametri del
+  solo segmento scelto (`prohibited` gli altri, `share` 1–99), `ends_on ≥ starts_on`, `ends_on` passato vietato con «Attiva»,
+  almeno un giorno, ore entrambe e diverse, `intent` draft/activate/save. **Controller**: `store`/`update` in transazione;
+  «Attiva» passa da `activateIfRoom` (lock sul ristorante + `Promotion::liveCount`, spostato sul modello e usato anche da
+  pausa/riattiva); oltre il limite la promo resta bozza con flash `created` + `promotionError`; nome vuoto = titolo del riepilogo
+  (80 caratteri); una promo usata aggiorna solo nome, `ends_at`, `max_redemptions`, `max_per_customer`, `budget`; `update` di una
+  bozza con `activate` la attiva, di una attiva/in pausa mantiene lo stato. `reach`: `Audience::members(…, 0)` → `{segments:
+  {seg: {count, cutoff (€ o null)}}}`; con `?audience=&params[...]` ricalcola i parametri di un segmento; i conteggi di default
+  in cache `promotions:reach:r{id}:<ora UTC>` per `platform.cache_seconds`; non proprietario = 403 JSON. **Vista**
+  `admin/promotions/form`: idee (solo in creazione; senza JS sono link `?preset=`), tipo e valore, «Su cosa» con chip categorie
+  e piatti con ricerca e prezzo scontato accanto; `<details>` Per chi (card dei segmenti con conteggio e soglia, parametri del
+  solo segmento scelto, gli altri `disabled`), Quando (date, chip giorni + Tutti/Feriali/Weekend, Tutto il giorno/Pranzo/Cena/
+  Sera tardi + ore), Condizioni (minimi, chip esclusioni + «Escludi bevande», cumulabile), Limiti; ogni titolo mostra il valore
+  corrente; sezioni aperte se non di default o con errori; promo usata = fieldset `disabled` + avviso con «Duplica». Riepilogo:
+  colonna 20rem sticky da 900 px, sotto barra sticky in basso con sola frase + bottoni (dettagli, anteprima e avvisi nascosti,
+  classe `adm-promo-aside-extra`). Bottoni: bozza/nuova = «Salva bozza» + «Attiva» (primario), attiva/in pausa = «Salva».
+  **JS**: `jsBack/promotionForm.js` (in `vite.config.js`) + `jsBack/promotionSummary.js` puro (stessa frase del PHP, valori delle
+  sezioni, anteprima con sconto in centesimi half-up, avvisi: altre promo attive/programmate, segmento a 0 clienti, sconto ≥ 50 %).
+  Elenco: bottone «Nuova promozione», stato vuoto con le 7 idee, «Modifica» su ogni card. Stringhe: `partner.promotions.form.*`
+  e `flash.created`/`saved`. Verifica: `PromotionFormTest` (7), `tests/js/promotionSummary.spec.js` (2, stesse frasi del PHP in
+  EN e IT), `RoutesTest` (+5); suite PHP 571 passati (1 saltato), JS 460, `route:list`, build; prova con Chromium su SQLite
+  temporaneo (seed `test`): idea → «Attiva» funziona a 1280 e 390 px, nessun overflow, nessun errore in console. Doc: mappa
+  (controller, request, form, JS, test), AGENTS (riga Promozioni), README aggiornati.
 - [ ] 18. Verifica UX §6.4 (numeri annotati)
 - [ ] 19. Sito: home «Offerte», card ristorante, pagina ristorante, card piatto
 - [ ] 20. Sito: borsa, checkout, ricevuta, «I miei ordini»
@@ -400,13 +437,32 @@
 
 ## Problemi aperti / note di lavoro
 
+- **2026-12-03 · da sapere per lo step 18 (verifica UX)**: (1) **S1 conta 2 cambi pagina**, non 1: hub → «Promotions»
+  (elenco) → idea (pagina del form già compilata) → «Attiva». Le idee nell'elenco sono link a `create?preset=`; nel form sono
+  pulsanti JS senza ricarica. Se l'obiettivo «1 cambio pagina» va rispettato: idee nell'elenco come form `POST store` con
+  `preset` (servirebbe accettare `preset` nella request) o link diretto dall'hub al form. (2) Il form si prova con Chromium
+  già installato (`~/.cache/ms-playwright/chromium-1255`) e `playwright-core` installato nello scratchpad (`npm i
+  playwright-core@1.55` in una cartella dello scratchpad, `executablePath` verso quel chrome); app servita con `DB_CONNECTION=sqlite
+  DB_DATABASE=<scratchpad>/v.sqlite php artisan serve --port=8011` dopo `SEED_PROFILE=test php artisan migrate --seed` sullo stesso
+  file (6 s); login `restaurant_owner@foodsy.test` / `foodsy-owner`, locale `mc-donalds`. Il DB MySQL di sviluppo **non** ha
+  ancora le tabelle delle promozioni (step 26). (3) Sul seed `test` molti segmenti hanno 0 clienti (avviso «nessun cliente»):
+  misurare i conteggi sul profilo `full`/`public`. (4) Sui telefoni gli avvisi del riepilogo non si vedono (barra minima):
+  valutare allo step 18 se mostrarli. (5) Chip = radio/checkbox visibili dentro un `label.ui-chip` (stato anche senza JS), non
+  `button aria-pressed` come diceva §6.4: da tastiera funzionano come radio/checkbox; le idee hanno `role="button"` +
+  `aria-pressed`. (6) S3 dipende dai `<details>`: «Riconquista inattivi» apre Per chi e Limiti da solo.
+
+- **2026-12-03 · totale zero, stato dopo lo step 17**: il form vieta € di sconto senza un ordine minimo maggiore e un prezzo
+  speciale ≥ prezzo del piatto, quindi un'unica promo non porta più l'ordine a €0. Resta il caso **cumulabile**: righe scontate +
+  € sull'ordine sullo stesso subtotale idoneo (es. −50 % sui piatti + −€15 con minimo €20 su €30) può arrivare a €0, e Braintree
+  rifiuta €0. Da chiudere allo step 23 (coerenza prezzi): minimo addebitabile nel motore o nel controller.
+
 - **2026-12-03 · azioni sulle promo demo (step 16)**: l'account demo Federico può mettere in pausa, duplicare o eliminare
   anche le promozioni con `demo_key` (le campagne dello step 22): sull'istanza pubblica un visitatore può quindi spegnere una
   campagna demo. Da decidere allo step 22 (ripristino dalle campagne a ogni `foodsy:cron`, o azioni negate sulle righe demo).
 
 - **2026-12-03 · totale zero (step 13)**: una promo `amount_off` è limitata al subtotale idoneo e un `special_price` può
-  valere 0, quindi un ordine può arrivare a €0,00; il gateway fake lo accetta, Braintree no. Da chiudere allo step 17
-  (validazione del form: prezzo speciale > 0, sconto in euro sotto una soglia) o con un minimo addebitabile nel controller.
+  valere 0, quindi un ordine può arrivare a €0,00; il gateway fake lo accetta, Braintree no. In parte chiuso allo step 17 (vedi «totale zero, stato dopo
+  lo step 17»).
 
 - **2026-12-03 · segmenti (step 12), da riprendere**: (1) sul profilo `public` Mario non è `regular` in nessun locale di
   Romiti (lo è nel `full`), mentre §4.4 lo prevede: l'invariante `mario` usa ancora la definizione approssimata «ultimo ordine
