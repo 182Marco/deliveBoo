@@ -16,7 +16,7 @@
 
 > Legenda: **[x] completato** (fatto e verificato) · **[~] verificato solo in prova** (misurato in un ambiente isolato, nulla
 > di implementato nel repository) · **[!] bloccato** (serve un intervento del proprietario) · **[ ] da fare**.
-> Step corrente: **9 — `foodsy:cron`, workflow GitHub Actions, deploy sul provider** (fase A). Il 2026-12-02 il proprietario ha approvato la
+> Step corrente: **9 — `foodsy:cron`, workflow GitHub Actions, deploy sul provider** (fase A): codice fatto, in attesa dell'approvazione per la prova cloud. Il 2026-12-02 il proprietario ha approvato la
 > prova su Northflank senza attendere la risposta del supporto: risorse create e prova superata (1b-northflank-prova). Le
 > risorse **restano accese e generano costi a listino** (~11,5–11,9 $/mese, copertura dei 20 $ non confermata). Riepilogo
 > cloud e comandi: `.claude/plans/NORTHFLANK_RESUME_CONTEXT.md`.
@@ -160,8 +160,31 @@
   account demo e admin intatti, voto ricalcolato; nessuna riga con `demo_key` toccata; `--dry-run`; limite = stop senza
   cancellare e `status` rosso; `demo_key` mancanti = stop; spenta senza `DEMO_INSTANCE`/`DEMO_VISITOR_CLEANUP`, dentro `maintain`
   solo sull'istanza demo); suite 473 PHP verdi, `route:list` ok (nessuna modifica JS). Doc: mappa (FILES, CMDS), AGENTS, README.
-- [ ] 9. GitHub Actions (`demo-cron.yml` giornaliero, `deploy.yml`, `demo-install.yml`), deploy Docker sul provider,
+- [!] 9. GitHub Actions (`demo-cron.yml` giornaliero, `deploy.yml`, `demo-install.yml`), deploy Docker sul provider,
   `/api/ping` + snippet della landing **solo se il provider sospende l'app**, test temporali di base
+  — 2026-12-03, branch `feat/demo-data`. **Parte nel repository fatta e verificata** (495 test PHP, 458 JS, build, route:list):
+  `foodsy:cron` (`DemoCron`: compiti dovuti da `RunLog` in giorni di Zurigo, `refresh` ogni `generate_every_days`, `prune` =
+  verifica/congelamento/potatura/ANALYZE/spazio ogni `maintenance_every_days`, il resto della manutenzione e la potatura dei
+  carrelli a ogni run, `--all`; 3 tentativi di connessione da `cron_retry_seconds`; demo non installata, migration pendenti o
+  lock occupato = exit 0; compito fallito = exit 1), `DemoRefresh::generate` e `DemoMaintain::perform($weekly)` estratti per
+  essere chiamati sotto il lock del cron; `foodsy:demo:lock acquire|release|status`; `Schedule::command('foodsy:cron')` alle
+  04:23 di Zurigo in `routes/console.php`; `status` segnala un cron senza successo da più di 36 h e mostra `cron`/`prune`;
+  card «Dati demo» (`App\Demo\Freshness` + `<x-platform.demo-data>`, nel layout `platform` su Mappe e Grafici, rossa oltre
+  `stale_after_days`); workflow `demo-cron.yml`, `deploy.yml`, `demo-install.yml` + `.github/scripts/nf-artisan.sh`
+  (Artisan dentro il servizio con exit code) e `nf-wait-rollout.sh`; `Dockerfile` con `$PORT` e solo Apache all'avvio;
+  `render.yaml` rimosso. Test: `DemoCronTest`, `CronDueTasksTest`, `DemoLockTest`, `WorkflowConfigTest`,
+  `DemoDataCardTest`, `DemoCalendarTest` (L1 di §11.2: 2.922 giorni, ore dei cambi d'ora, finestra dei 36 mesi).
+  **Scostamenti**: (a) `PingTest`/`/api/ping`/CORS/landing **non fatti**: Northflank non sospende il servizio (§9.17 li
+  prevede solo in quel caso); il controllo del deploy usa `php artisan about` dentro il container invece di `/api/ping?ready=1`;
+  (b) il MySQL di Northflank è privato: i workflow non usano PHP sul runner ma la CLI di Northflank (`northflank exec`), con
+  secret `NORTHFLANK_TOKEN` e variabili `NF_PROJECT`, `NF_SERVICE`, `NF_ADDON` nell'environment `production`; (c) servizio
+  combinato: il codice nuovo parte qualche secondo **prima** della migration (lacuna documentata in `deploy.yml`; si chiude
+  con un job di migration separato sulla stessa build, che è una risorsa Northflank nuova); (d) il primo deploy con
+  `deploy.yml` trova sul servizio il commit `a9f1809` senza `foodsy:demo:lock`: quel deploy va fatto a mano (build + migrate).
+  **Bloccato su approvazione del proprietario**: creare l'environment `production` con il token di Northflank, provare i
+  workflow sul database della prova 1b (deploy del branch, `migrate --force` per `stats_monthly`, un run di
+  `demo-cron.yml`), valutare il job di migration. Il campo `sha` letto da `nf-wait-rollout.sh` nel JSON di
+  `get service` e l'exit code di `northflank exec` vanno verificati in quella prova.
 
 **Fase B — Promozioni** (nessuno step iniziato)
 - [ ] 10. Migration e modelli delle promozioni, `config/promotions.php`
