@@ -58,11 +58,12 @@ describe("promotion summary", () => {
         expect(preview({ ...base, kind: "amount_off", target: "order" }, ctx())).toBeNull();
 
         const reach = { lapsed: { count: 0, cutoff: null } };
-        expect(warnings({ ...base, value: "60", audience: "lapsed" }, { ...ctx(), others: 2 }, reach)).toEqual([
+        expect(warnings({ ...base, value: "60", audience: "lapsed" }, { ...ctx(), others: 2 }, reach).map(w => w.text)).toEqual([
             "2 other promotions are live or scheduled: each dish gets the best one.",
             "No customer is in this segment right now.",
             "Discount of 50% or more."
         ]);
+        expect(warnings({ ...base, value: "60", audience: "lapsed" }, { ...ctx(), others: 2 }, reach).map(w => w.key)).toEqual(["overlap", "noCustomers", "deep"]);
         expect(warnings(base, ctx(), null)).toEqual([]);
     });
 });

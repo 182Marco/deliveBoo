@@ -274,7 +274,8 @@
                     <strong class="ui-price" data-preview-now></strong>
                 </p>
             </div>
-            <ul class="adm-promo-warnings adm-promo-aside-extra" data-warnings></ul>
+            {{-- the warnings stay in the phone bar too: they matter before «Activate» --}}
+            <ul class="adm-promo-warnings" data-warnings hidden></ul>
             <div class="adm-promo-buttons">
                 @if (! $promotion || $promotion->status === \App\Promotion::DRAFT)
                     <button type="submit" name="intent" value="draft" class="ui-btn ui-btn--outline">{{ $f('saveDraft') }}</button>

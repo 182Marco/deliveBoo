@@ -133,16 +133,17 @@ const preview = (fields, ctx) => {
 };
 
 /** warnings of the summary: other live promotions, empty segment, deep discount */
+// { key, text }: «overlap» is only informative (the form hides it in the phone bar), the others matter before «Activate»
 const warnings = (fields, ctx, reach) => {
     const f = ctx.strings.form;
     const out = [];
-    if (ctx.others > 0) out.push(choice(f.overlap, ctx.others));
-    if (fields.audience !== "all" && reach?.[fields.audience]?.count === 0) out.push(f.noCustomers);
+    if (ctx.others > 0) out.push({ key: "overlap", text: choice(f.overlap, ctx.others) });
+    if (fields.audience !== "all" && reach?.[fields.audience]?.count === 0) out.push({ key: "noCustomers", text: f.noCustomers });
     const value = Number(fields.value) || 0;
     const deepSpecial =
         fields.kind === "special_price" &&
         ctx.plates.some(p => fields.plates.includes(p.id) && value > 0 && value <= p.price / 2);
-    if ((fields.kind === "percent" && value >= 50) || deepSpecial) out.push(f.deep);
+    if ((fields.kind === "percent" && value >= 50) || deepSpecial) out.push({ key: "deep", text: f.deep });
     return out;
 };
 

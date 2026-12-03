@@ -112,10 +112,14 @@ const setup = form => {
             $("[data-preview-now]").textContent = dish.now;
         }
         const list = $("[data-warnings]");
+        const notes = warnings(fields, ctx, reach);
+        // phones: the bar keeps only the warnings that matter before «Activate»
+        list.classList.toggle("adm-promo-aside-extra", notes.every(note => note.key === "overlap"));
+        list.hidden = notes.length === 0;
         list.replaceChildren(
-            ...warnings(fields, ctx, reach).map(text => {
+            ...notes.map(({ key, text }) => {
                 const item = document.createElement("li");
-                item.className = "adm-promo-warning";
+                item.className = key === "overlap" ? "adm-promo-warning adm-promo-aside-extra" : "adm-promo-warning";
                 item.textContent = text;
                 return item;
             })

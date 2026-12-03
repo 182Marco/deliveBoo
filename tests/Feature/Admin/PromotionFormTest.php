@@ -70,6 +70,30 @@ class PromotionFormTest extends TestCase
         $this->assertNotNull($promotion->activated_at);
     }
 
+    // §6.4 S1: hub → Promotions → «Activate» on an idea, one page change
+    public function testAnIdeaOfTheListActivatesInOneClick()
+    {
+        $restaurant = $this->ownedRestaurant();
+        $this->actingAs($this->owner())->get(route('admin.promotions.index', $restaurant->slug))
+            ->assertOk()->assertViewHas('ideas', fn ($ideas) => array_keys($ideas) === array_keys(PromotionForm::PRESETS) && $ideas['special'] === null)
+            ->assertSee('name="preset" value="welcome"', false)->assertDontSee('name="preset" value="special"', false)
+            ->assertSee('New customers · min. order €20.00 · 1 per customer');
+
+        $this->store(['preset' => 'welcome', 'intent' => 'activate'])->assertSessionHas('promotionDone', 'Welcome new customers −€5 (min €20) is active.');
+        $promotion = $this->latest();
+        $this->assertSame([Promotion::AMOUNT_OFF, Promotion::ORDER, 5.0, 'new', 20.0, 1, Promotion::ACTIVE],
+            [$promotion->kind, $promotion->scope, $promotion->value, $promotion->audience, $promotion->min_subtotal, $promotion->max_per_customer, $promotion->status]);
+
+        // the lunch idea keeps its days and hours; sent fields still win over the idea
+        $this->store(['preset' => 'lunch', 'value' => 12, 'name' => 'Office lunch']);
+        $promotion = $this->latest();
+        $this->assertSame('Office lunch', $promotion->name);
+        $this->assertSame([12.0, 0b0011111, '11:00', Promotion::DRAFT], [$promotion->value, $promotion->weekdays, substr($promotion->time_from, 0, 5), $promotion->status]);
+        // an unknown idea is the plain default
+        $this->store(['preset' => 'nope']);
+        $this->assertSame([15.0, Promotion::EVERY_DAY, '−15% on the whole menu'], [$this->latest()->value, $this->latest()->weekdays, $this->latest()->name]);
+    }
+
     public function testEveryFieldOfTheFullForm()
     {
         $restaurant = $this->ownedRestaurant();

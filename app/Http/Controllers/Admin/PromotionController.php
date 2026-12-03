@@ -78,6 +78,7 @@ class PromotionController extends Controller
             'kpis' => $this->kpis($promotions->getCollection()),
             'counts' => $counts,
             'filter' => $filter,
+            'ideas' => $this->ideas($restaurant),
         ]);
     }
 
@@ -275,6 +276,17 @@ class PromotionController extends Controller
             'summary' => PromotionSummary::parts($promotion ?? PromotionForm::toModel($restaurant, $fields)),
             'presets' => PromotionForm::presets(),
         ]);
+    }
+
+    /**
+     * the ideas of the list with their sentence, from the same summary as a saved promotion: «Activate» on a card posts
+     * the idea as it is (§6.4, S1). The special price has no dishes yet, so it only opens the form.
+     */
+    private function ideas(Restaurant $restaurant): array
+    {
+        return collect(PromotionForm::presets())
+            ->map(fn (array $fields, string $key) => $key === 'special' ? null : PromotionSummary::parts(PromotionForm::toModel($restaurant, $fields)))
+            ->all();
     }
 
     /** activates $promotion if the restaurant has room for one more live promotion (caller holds the transaction) */

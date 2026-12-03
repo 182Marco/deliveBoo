@@ -41,15 +41,13 @@
             <img class="ui-empty-mark" src="{{ asset('images/foodsy-mark.svg') }}" alt="">
             <p class="ui-subtitle">{{ $p('emptyTitle') }}</p>
             <p class="ui-muted">{{ $p('emptyText') }}</p>
-            {{-- the first contact is already the quick path: one click on an idea opens the form filled in --}}
-            <p class="adm-legend">{{ $p('form.presets') }}</p>
-            <div class="adm-promo-chips adm-promo-chips--center">
-                @foreach (array_keys(\App\Promotions\PromotionForm::PRESETS) as $key)
-                    <a class="ui-chip" href="{{ route('admin.promotions.create', [$restaurant->slug, 'preset' => $key]) }}">{{ $p('form.preset.'.$key) }}</a>
-                @endforeach
-            </div>
         </div>
-    @else
+    @endif
+
+    {{-- the quick path: one click on «Activate» creates the idea as it is, «Customise» opens the form filled in --}}
+    @include('admin.promotions.partials.ideas', ['open' => $counts['all'] === 0])
+
+    @if ($counts['all'] > 0)
         <nav class="adm-promo-filters" aria-label="{{ $p('filterLabel') }}">
             @foreach ($counts as $key => $count)
                 @if ($count > 0 || $key === $filter)

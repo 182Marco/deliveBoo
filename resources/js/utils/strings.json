@@ -1088,6 +1088,12 @@
                 "resume": { "en": "Resume", "it": "Riattiva", "de": "Fortsetzen", "fr": "Reprendre", "es": "Reanudar" },
                 "duplicate": { "en": "Duplicate", "it": "Duplica", "de": "Duplizieren", "fr": "Dupliquer", "es": "Duplicar" }
             },
+            "ideas": {
+                "hint": { "en": "activate in one click or customise first", "it": "attiva in un clic o personalizza prima", "de": "mit einem Klick aktivieren oder vorher anpassen", "fr": "activez en un clic ou personnalisez d'abord", "es": "activa en un clic o personaliza antes" },
+                "customize": { "en": "Customise", "it": "Personalizza", "de": "Anpassen", "fr": "Personnaliser", "es": "Personalizar" },
+                "chooseDishes": { "en": "Choose dishes", "it": "Scegli i piatti", "de": "Gerichte wählen", "fr": "Choisir les plats", "es": "Elegir platos" },
+                "special": { "en": "Pick one or more dishes and set their price.", "it": "Scegli uno o più piatti e il loro prezzo.", "de": "Wähle ein oder mehrere Gerichte und ihren Preis.", "fr": "Choisissez un ou plusieurs plats et leur prix.", "es": "Elige uno o varios platos y su precio." }
+            },
             "flash": {
                 "activated": { "en": ":name is active.", "it": ":name è attiva.", "de": ":name ist aktiv.", "fr": ":name est active.", "es": ":name está activa." },
                 "paused": { "en": ":name is paused: customers no longer see it.", "it": ":name è in pausa: i clienti non la vedono più.", "de": ":name ist pausiert: Kunden sehen sie nicht mehr.", "fr": ":name est en pause : les clients ne la voient plus.", "es": ":name está en pausa: los clientes ya no la ven." },

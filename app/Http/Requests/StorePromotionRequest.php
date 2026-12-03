@@ -16,7 +16,8 @@ use Illuminate\Validation\Validator;
 /**
  * Create and edit form of a promotion (.claude/plans/PROMOTIONS_IMPLEMENTATION_PLAN.md §6.3). Every field the request
  * does not send takes the default of PromotionForm::DEFAULTS on the server (a POST with only kind and value is
- * valid); the HTML form sends `_form=1`, so its unchecked lists (days, categories) stay empty instead. On a promotion
+ * valid); `preset` (create only, the ideas of the list) takes the defaults and the name of that idea instead. The HTML form sends
+ * `_form=1`, so its unchecked lists (days, categories) stay empty instead. On a promotion
  * already used the frozen fields keep their saved values whatever the request says (§2.4). Not the owner →
  * admin/notYours/promotion, like every other page of the partner hub.
  */
@@ -65,7 +66,13 @@ class StorePromotionRequest extends FormRequest
     {
         $sent = $this->all();
         $kind = in_array($sent['kind'] ?? null, Promotion::KINDS, true) ? $sent['kind'] : PromotionForm::DEFAULTS['kind'];
-        $defaults = [
+        // an idea of the list (create only) gives the defaults of every field: one click activates it (§6.4, S1)
+        $preset = $this->promotion() === null && is_string($sent['preset'] ?? null) ? (PromotionForm::presets()[$sent['preset']] ?? null) : null;
+        if ($preset !== null) {
+            // named after the idea («Happy hour 18–20»): two ideas on the same menu stay apart in the list
+            $preset['name'] = __('partner.promotions.form.preset.'.$sent['preset']);
+        }
+        $defaults = $preset ?? [
             // the default target and value follow the kind
             'target' => match ($kind) { Promotion::AMOUNT_OFF => 'order', Promotion::SPECIAL_PRICE => 'plates', default => 'menu' },
             'value' => $kind === Promotion::PERCENT ? PromotionForm::DEFAULTS['value'] : null,
