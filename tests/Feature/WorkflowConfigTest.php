@@ -24,7 +24,7 @@ class WorkflowConfigTest extends TestCase
         $this->assertStringContainsString('workflow_dispatch:', $yml);
         $this->assertStringContainsString("group: foodsy-demo-cron\n  cancel-in-progress: false", $yml);
         $this->assertStringContainsString('timeout-minutes: 20', $yml);
-        $this->assertStringContainsString('environment: production', $yml);
+        $this->assertStringContainsString('environment: demo-cron', $yml, 'not production: its approval would hold every daily run');
         $this->assertStringContainsString('nf-artisan.sh foodsy:cron', $yml);
         foreach (['npm run build', 'npm ci', 'docker build', 'migrate', 'demo:install'] as $never) {
             $this->assertStringNotContainsString($never, $yml, $never);

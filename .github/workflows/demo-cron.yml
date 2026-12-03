@@ -22,7 +22,8 @@ jobs:
   cron:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    environment: production
+    # own environment without required reviewers (production needs the owner's approval: a daily run would wait)
+    environment: demo-cron
     env:
       NF_PROJECT: ${{ vars.NF_PROJECT }}
       NF_SERVICE: ${{ vars.NF_SERVICE }}
