@@ -85,6 +85,10 @@
             @if (session('status'))
                 <div class="ui-notice ui-notice--success" role="status">{{ session('status') }}</div>
             @endif
+            {{-- freshness of the demo data on the overview tabs (only on an installed demo) --}}
+            @if (request()->routeIs('platform.maps', 'platform.charts') && ($demoData = \App\Demo\Freshness::summary()))
+                <x-platform.demo-data :data="$demoData" />
+            @endif
             @yield('content')
         </div>
     </main>

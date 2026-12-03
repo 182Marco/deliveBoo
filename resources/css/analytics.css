@@ -312,3 +312,12 @@
         grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
     }
 }
+
+/* ---------- card «Demo data» of the backoffice (x-platform.demo-data) ---------- */
+.plat-demo-data {
+    margin-bottom: var(--space-5);
+}
+
+.plat-demo-data-title {
+    font-weight: var(--weight-bold);
+}
