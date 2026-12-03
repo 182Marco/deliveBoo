@@ -7,12 +7,14 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable(['price', 'customer_name', 'customer_lastName', 'customer_email', 'customer_phone', 'customer_address', 'restaurant_id'])]
 // status, payment_driver, transaction_id, payment_error, user_id and scheduled_for are not fillable on purpose:
 // only the payment flow (Api\OrderController) writes them (user_id from the session, never from the client;
-// scheduled_for checked against the opening hours, App\Restaurants\OpeningSchedule)
+// scheduled_for checked against the opening hours, App\Restaurants\OpeningSchedule; subtotal and discount from the
+// promotion engine, price = amount charged)
 class Order extends Model
 {
     public const PENDING = 'pending';
@@ -31,6 +33,9 @@ class Order extends Model
         return [
             // DECIMAL on MySQL is read as a string
             'price' => 'float',
+            // null = order written before the promotions (subtotal = price)
+            'subtotal' => 'float',
+            'discount' => 'float',
             'delivered_at' => 'datetime',
             // null = leaves as soon as it is paid (.claude/plans/PIANO_PARTENZA_ORDINI.md)
             'scheduled_for' => 'datetime',
@@ -74,6 +79,13 @@ class Order extends Model
     {
         // quantity and unit price paid: the history does not follow later price changes.
         // withTrashed: a plate deleted by the restaurateur stays in its past orders
-        return $this->belongsToMany(Plate::class)->withPivot('quantity', 'unit_price', 'options', 'options_key')->withTrashed();
+        // discount and promotion_id: discount of the line and the promotion that gave it (unit_price = list price)
+        return $this->belongsToMany(Plate::class)->withPivot('quantity', 'unit_price', 'options', 'options_key', 'discount', 'promotion_id')->withTrashed();
+    }
+
+    // promotions applied to this order (pending until the charge)
+    public function redemptions(): HasMany
+    {
+        return $this->hasMany(PromotionRedemption::class);
     }
 }

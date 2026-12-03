@@ -72,6 +72,12 @@ class Restaurant extends Model
         return $this->hasMany(OpeningHour::class)->orderBy('weekday')->orderBy('opens_at');
     }
 
+    // promotions of this place (soft-deleted ones stay in the history of the orders)
+    public function promotions(): HasMany
+    {
+        return $this->hasMany(Promotion::class);
+    }
+
     public function plates(): HasMany
     {
         return $this->hasMany(Plate::class);
