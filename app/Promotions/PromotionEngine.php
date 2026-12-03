@@ -123,7 +123,7 @@ final class PromotionEngine
         if ($promotion->max_per_customer !== null && ($customer->used[$promotion->id] ?? 0) >= $promotion->max_per_customer) {
             return null;
         }
-        if (! $customer->belongsTo($promotion->audience ?? Promotion::ALL)) {
+        if (! $customer->belongsTo($promotion->audience ?? Promotion::ALL, $promotion->audience_params)) {
             if ($customer->isGuest()) {
                 $hints[] = ['id' => $promotion->id, 'code' => 'login', 'params' => []];
             }
