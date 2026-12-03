@@ -67,6 +67,37 @@ class OpeningSchedule
     }
 
     /**
+     * When an order leaves (.claude/plans/PIANO_PARTENZA_ORDINI.md), the one rule of the order flow and of the
+     * promotions (served_at, .claude/plans/PROMOTIONS_IMPLEMENTATION_PLAN.md §2.2): null = at once (open now), the next
+     * opening when closed, or the time chosen by the customer rounded down to the minute: in the future, within 7 days
+     * and while open (false = refused). A chosen time already gone (e.g. while paying) = the default.
+     */
+    public function departure(?string $chosen, CarbonInterface $now): CarbonImmutable|false|null
+    {
+        $now = CarbonImmutable::instance($now)->utc();
+        if ($chosen !== null) {
+            $at = CarbonImmutable::parse($chosen)->utc()->startOfMinute();
+            if ($at > $now) {
+                return $at <= $now->addDays(self::DAYS_AHEAD) && $this->isOpenAt($at) ? $at : false;
+            }
+        }
+        $next = $this->nextOpening($now);
+
+        return $next === null || $next->equalTo($now) ? null : $next;
+    }
+
+    /**
+     * The moment the promotions are evaluated on: the departure, or now when the order leaves at once.
+     * false = the chosen time is refused (the bag then uses servedAt(null): never an error there).
+     */
+    public static function servedAt(Restaurant $restaurant, ?string $chosen, CarbonInterface $now): CarbonImmutable|false
+    {
+        $departure = self::of($restaurant)->departure($chosen, $now);
+
+        return $departure === null ? CarbonImmutable::instance($now)->utc() : $departure;
+    }
+
+    /**
      * Departure times bookable from $from to $from + 7 days: every quarter of an hour (local clock) after $from
      * while the restaurant is open, grouped by local date: [['date' => 'Y-m-d', 'slots' => [['at' => ISO, 'time' => 'H:i']]]].
      * Every local day from today to today + 7 is listed, a closed one with no slots.

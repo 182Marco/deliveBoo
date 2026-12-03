@@ -90,7 +90,8 @@ class OrderController extends Controller
         } catch (InvalidPlateOptions $e) {
             return response()->json(['errors' => ['plates' => [$e->getMessage()]]]);
         }
-        $scheduledFor = $this->departure(Restaurant::with('openingHours')->findOrFail($r->restaurant_id), $r->input('scheduled_for'));
+        $scheduledFor = OpeningSchedule::of(Restaurant::with('openingHours')->findOrFail($r->restaurant_id))
+            ->departure($r->input('scheduled_for'), CarbonImmutable::now());
         if ($scheduledFor === false) {
             return response()->json(['errors' => ['scheduled_for' => [__('api.order.badDeparture')]]]);
         }
@@ -180,25 +181,5 @@ class OrderController extends Controller
 
         return collect(array_count_values(array_map('intval', $r->plates)))
             ->map(fn ($qty, $id) => ['plate_id' => $id, 'quantity' => $qty, 'options' => null])->values()->all();
-    }
-
-    /**
-     * When the order leaves (.claude/plans/PIANO_PARTENZA_ORDINI.md): null = at once (the restaurant is open),
-     * the next opening when it is closed, or the time chosen by the customer: within 7 days and while
-     * the restaurant is open (false = refused). A chosen time already gone while paying = the default.
-     */
-    private function departure(Restaurant $restaurant, ?string $chosen): CarbonImmutable|false|null
-    {
-        $now = CarbonImmutable::now();
-        $hours = OpeningSchedule::of($restaurant);
-        if ($chosen !== null) {
-            $at = CarbonImmutable::parse($chosen)->utc()->startOfMinute();
-            if ($at > $now) {
-                return $at <= $now->addDays(OpeningSchedule::DAYS_AHEAD) && $hours->isOpenAt($at) ? $at : false;
-            }
-        }
-        $next = $hours->nextOpening($now);
-
-        return $next === null || $next->equalTo($now) ? null : $next;
     }
 }
