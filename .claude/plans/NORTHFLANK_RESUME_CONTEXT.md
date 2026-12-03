@@ -29,6 +29,9 @@
   `exec` con stdin chiuso: nessun prompt può più bloccare un workflow. Da fare: variabili `NF_*` nella scheda Variables degli
   environment `demo-cron` e `production`, poi `nf-login.sh` e questa correzione su `main`, poi un run manuale di
   `demo-cron.yml` (dirà anche se il token RBAC ha Command exec).
+- 2026-12-03: `nf-login.sh` e `nf-artisan.sh` non interattivo sono su `main` (stesso commit di `feat/demo-data`). Prossimo
+  passo del proprietario: variabili `NF_PROJECT=default`, `NF_SERVICE=foodsy-web`, `NF_ADDON=foodsy-mysql` nella scheda
+  Variables di `demo-cron` e `production`, poi run manuale di `demo-cron.yml`.
 
 ## 1. Contesto essenziale
 - **Foodsy** (repository `deliveBoo`): Laravel 13 (PHP 8.4) + sito Vue 3 + area partner Blade, database **MySQL**. Progetto

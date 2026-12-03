@@ -228,6 +228,14 @@
   nel PATH (valori vuoti o assenti → exit 1 e CLI mai chiamata; valori presenti → stdin chiuso anche se il chiamante scrive,
   exit code di Artisan restituito, nessun secret nell'output). Suite PHP: 497 passati, 1 saltato. Nessuna operazione su
   Northflank, cron reale non eseguito. Restano al proprietario i punti 1 (variabili nella scheda Variables) e 2 (`main`).
+  **Portati su `main` (2026-12-03)**: `1a9da0d` (login verificato), `61e69d2` (solo documenti: diagnosi del prompt, base di
+  testo del successivo) e `ceae8a6` (`nf-artisan.sh` non interattivo), più questo aggiornamento; push in **fast-forward**,
+  nessun cherry-pick, nessun duplicato. Nota: quei tre commit erano stati creati per errore sul `main` locale (il branch
+  corrente era passato a `main` dopo il fast-forward da `feat/demo-data`) e i push di `feat/demo-data` non li includevano:
+  fino a questo push non esistevano su GitHub. `feat/demo-data` riallineato allo stesso commit. Controlli sull'albero
+  pushato: PHP 497 passati (1 saltato), JS 458, build, `route:list`, `bash -n` sugli script, diff senza token o stringhe simili
+  a credenziali. Nessuna operazione su Northflank, cron reale non eseguito. Resta al proprietario: variabili `NF_*` nella scheda
+  **Variables** degli environment, poi un run manuale di `demo-cron.yml`.
 
 **Fase B — Promozioni** (nessuno step iniziato)
 - [ ] 10. Migration e modelli delle promozioni, `config/promotions.php`
