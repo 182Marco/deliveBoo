@@ -8,6 +8,9 @@ use App\Order;
 use App\Plate;
 use App\Plates\InvalidPlateOptions;
 use App\Plates\PlateOptions;
+use App\Promotion;
+use App\Promotions\PromotionEngine;
+use App\Promotions\Pricing;
 use App\Restaurant;
 use App\User;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -344,7 +347,7 @@ class CartService
      * What the site shows: lines with the current prices and availability of the plates. A line whose
      * options the plate no longer offers is priced with what is left and marked not orderable.
      */
-    public function snapshot(?Cart $cart, bool $forUser): array
+    public function snapshot(?Cart $cart, ?User $user, mixed $at = null): array
     {
         $items = $cart?->items()->with(['plate.restaurant:id,slug,name', ...array_map(fn ($r) => 'plate.' . $r, PlateOptions::MENU_RELATIONS)])->get() ?? collect();
         // the lines of the same dish together: every dish where it first entered the cart,
@@ -352,9 +355,11 @@ class CartService
         $items = $items->groupBy('plate_id')
             ->flatMap(fn ($lines) => $lines->sortBy(fn (CartItem $i) => [$i->options_key === '' ? 0 : 1, $i->id]))
             ->values();
-        $lines = $items->map(function (CartItem $item) {
+        $engineLines = [];
+        $lines = $items->map(function (CartItem $item) use (&$engineLines) {
             [$options, $changed] = PlateOptions::sanitize($item->plate, $item->options);
             $unit = $options->unitPrice();
+            $engineLines[] = PromotionEngine::line($item->plate_id . ':' . $item->options_key, $item->plate, $item->quantity, $unit);
 
             return [
                 'line' => $item->plate_id . ':' . $item->options_key,
@@ -380,13 +385,46 @@ class CartService
         $restaurant = $lines->isEmpty() ? null : $items->first()->plate->restaurant;
 
         return [
-            'owner' => $forUser ? 'user' : 'guest',
+            'owner' => $user !== null ? 'user' : 'guest',
             'version' => $cart?->version ?? 0,
             'restaurant' => $restaurant ? $restaurant->only(['id', 'slug', 'name']) : null,
             'items' => $lines->all(),
             'count' => (int) $lines->sum('quantity'),
             'total' => round($lines->sum('line_total'), 2),
+            // the price with the promotions at the departure "at" (.claude/plans/PROMOTIONS_IMPLEMENTATION_PLAN.md
+            // §2.2, §7.2): what POST /api/orders will charge; total above stays the list price of the lines
+            'pricing' => $restaurant ? Pricing::quote($restaurant, $engineLines, $user, $at)->toArray() : null,
         ];
+    }
+
+    /**
+     * "promoEnded" once for every promotion applied the last time the bag was priced that has ended, been paused or
+     * deleted, or run out since (one that only stops applying because the bag or the departure changed has a hint
+     * instead, or no message); then remembers the promotions applied now
+     *
+     * @return list<array{code: string, params: array}>
+     */
+    public function endedPromotions(?Cart $cart, ?array $pricing): array
+    {
+        if ($cart === null) {
+            return [];
+        }
+        $now = array_map(fn ($a) => (int) $a['id'], $pricing['applied'] ?? []);
+        $before = array_map('intval', $cart->promotions ?? []);
+        $notices = [];
+        $gone = array_diff($before, $now);
+        if ($gone !== []) {
+            foreach (Promotion::withTrashed()->whereIn('id', $gone)->orderBy('id')->get() as $promotion) {
+                if ($promotion->trashed() || $promotion->status !== Promotion::ACTIVE || $promotion->state(now()) !== Promotion::LIVE) {
+                    $notices[] = ['code' => 'promoEnded', 'params' => ['promotion' => $promotion->name]];
+                }
+            }
+        }
+        if ($before !== $now) {
+            $cart->forceFill(['promotions' => $now ?: null])->saveQuietly();
+        }
+
+        return $notices;
     }
 
     /**

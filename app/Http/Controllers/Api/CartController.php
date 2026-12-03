@@ -9,7 +9,11 @@ use App\Http\Middleware\EnsureCartToken;
 use App\Order;
 use App\Plate;
 use App\PlateExtra;
+use App\Plates\InvalidPlateOptions;
 use App\Plates\PlateOptions;
+use App\Promotions\PromotionEngine;
+use App\Promotions\Pricing;
+use App\Restaurant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -127,6 +131,37 @@ class CartController extends Controller
         return $this->answer($request, $cart, notices: $notices);
     }
 
+    // POST /api/cart/quote { lines: [{ plate_id, quantity, options }], at }: the price with the promotions of a bag
+    // kept in the browser (CART_SERVER=false), the same "pricing" the server cart carries. Reads nothing of a cart.
+    public function quote(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'lines' => ['required', 'array', 'min:1', 'max:100'],
+            'lines.*.plate_id' => ['required', 'integer'],
+            'lines.*.quantity' => ['required', 'integer', 'min:1', 'max:' . config('cart.max_quantity')],
+            'at' => ['sometimes', 'nullable', 'string', 'max:40'],
+            ...collect($this->optionRules())->mapWithKeys(fn ($rule, $key) => ['lines.*.' . $key => $rule])->all(),
+        ]);
+        $plates = Plate::whereIn('id', array_column($data['lines'], 'plate_id'))
+            ->with(PlateOptions::MENU_RELATIONS)->get()->keyBy('id');
+        $restaurants = $plates->pluck('restaurant_id')->unique();
+        if ($plates->count() !== count(array_unique(array_column($data['lines'], 'plate_id'))) || $restaurants->count() !== 1) {
+            return response()->json(['code' => 'not_on_menu', 'message' => __('api.order.notOnMenu')], 422);
+        }
+        $lines = [];
+        try {
+            foreach ($data['lines'] as $line) {
+                $plate = $plates[(int) $line['plate_id']];
+                $options = PlateOptions::for($plate, $line['options'] ?? null);
+                $lines[] = PromotionEngine::line($plate->id . ':' . $options->key(), $plate, (int) $line['quantity'], $options->unitPrice());
+            }
+        } catch (InvalidPlateOptions $e) {
+            return response()->json(['code' => 'invalid_options', 'message' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['pricing' => Pricing::quote(Restaurant::findOrFail($restaurants->first()), $lines, $request->user(), $data['at'] ?? null)->toArray()]);
+    }
+
     private function remove(Request $request, Plate $plate, string $key = ''): JsonResponse
     {
         $cart = $this->carts->find($request->user(), $this->token($request));
@@ -153,7 +188,9 @@ class CartController extends Controller
 
     private function answer(Request $request, $cart, ?CartException $error = null, array $notices = []): JsonResponse
     {
-        $body = ['cart' => $this->carts->snapshot($cart, $request->user() !== null), 'notices' => $notices];
+        // "at" = the departure chosen in the bag (query or body), checked by the server, ignored when refused
+        $snapshot = $this->carts->snapshot($cart, $request->user(), $request->input('at'));
+        $body = ['cart' => $snapshot, 'notices' => [...$notices, ...$this->carts->endedPromotions($cart, $snapshot['pricing'])]];
         if ($error !== null) {
             $body = ['code' => $error->errorCode, 'message' => $error->getMessage(), ...$body];
         }

@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 // The cart of an account (user_id) or of a guest (guest_token = SHA-256 of the cookie token).
-// Nothing is fillable: owner, restaurant, version and notice are written only by
+// Nothing is fillable: owner, restaurant, version, notice and promotions are written only by
 // App\Carts\CartService (.claude/plans/PIANO_CARRELLO.md), the single place that changes a cart.
 class Cart extends Model
 {
@@ -35,6 +35,8 @@ class Cart extends Model
         return [
             'version' => 'integer',
             'notice' => 'array',
+            // ids of the promotions applied the last time the bag was priced (promoEnded)
+            'promotions' => 'array',
         ];
     }
 

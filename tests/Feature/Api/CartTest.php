@@ -77,7 +77,7 @@ class CartTest extends TestCase
         $response = $this->site(null)->getJson('/api/cart')->assertOk();
 
         $response->assertExactJson([
-            'cart' => ['owner' => 'guest', 'version' => 0, 'restaurant' => null, 'items' => [], 'count' => 0, 'total' => 0],
+            'cart' => ['owner' => 'guest', 'version' => 0, 'restaurant' => null, 'items' => [], 'count' => 0, 'total' => 0, 'pricing' => null],
             'notices' => [],
         ]);
         $cookie = $response->getCookie(self::COOKIE);
