@@ -90,7 +90,7 @@ final class PromotionEngine
             }
             $total = array_sum($assigned['totals']) + $amount;
             if ($total > $bestTotal) {
-                $best = ['lines' => $assigned, 'order' => ['promotion' => $order['promotion'], 'amount' => $amount]];
+                $best = ['lines' => $assigned, 'order' => ['promotion' => $order['promotion'], 'amount' => $amount, 'base' => $base]];
                 $bestTotal = $total;
             }
         }
@@ -269,14 +269,22 @@ final class PromotionEngine
                 'promotion_id' => $best['lines']['promotion'][$i],
             ];
         }
+        // eligible = what the promotion acted on: the list value of its lines, or the order base after line discounts
+        $eligible = [];
+        foreach ($rows as $i => $row) {
+            if (($owner = $best['lines']['promotion'][$i]) !== null) {
+                $eligible[$owner] = ($eligible[$owner] ?? 0) + $row['unit'] * $row['quantity'];
+            }
+        }
         $applied = [];
         foreach ($best['lines']['totals'] as $id => $amount) {
-            $applied[$id] = ['id' => $id, 'label' => (string) ($names[$id] ?? ''), 'amount' => $amount];
+            $applied[$id] = ['id' => $id, 'label' => (string) ($names[$id] ?? ''), 'amount' => $amount, 'eligible' => $eligible[$id] ?? 0];
         }
         $order = $best['order'];
         if ($order !== null) {
-            $applied[$order['promotion']->id] = ['id' => $order['promotion']->id, 'label' => $order['promotion']->name,
-                'amount' => ($applied[$order['promotion']->id]['amount'] ?? 0) + $order['amount']];
+            $id = $order['promotion']->id;
+            $applied[$id] = ['id' => $id, 'label' => $order['promotion']->name,
+                'amount' => ($applied[$id]['amount'] ?? 0) + $order['amount'], 'eligible' => ($applied[$id]['eligible'] ?? 0) + $order['base']];
         }
         ksort($applied);
         $used = array_keys($applied);

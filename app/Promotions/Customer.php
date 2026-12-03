@@ -20,6 +20,12 @@ final class Customer
         private readonly ?\Closure $withParams = null,
     ) {}
 
+    /** the same customer with the uses read again (at payment, under the lock of the promotions) */
+    public function withUsed(array $used): self
+    {
+        return new self($this->segments, $used, $this->withParams);
+    }
+
     public static function guest(): self
     {
         return new self;

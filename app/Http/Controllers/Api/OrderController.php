@@ -11,6 +11,9 @@ use App\Plate;
 use App\PlateExtra;
 use App\Plates\InvalidPlateOptions;
 use App\Plates\PlateOptions;
+use App\Promotions\Audience;
+use App\Promotions\PromotionEngine;
+use App\Promotions\Redemptions;
 use App\Restaurant;
 use App\Restaurants\OpeningSchedule;
 use App\User;
@@ -50,6 +53,8 @@ class OrderController extends Controller
             'payment_nonce' => 'required|string|max:255',
             // departure chosen in the bag (ISO 8601); none = as soon as possible
             'scheduled_for' => 'nullable|date',
+            // the total the customer saw (promotions included): a different total stops the payment
+            'expected_total' => 'nullable|numeric|min:0',
         ]);
 
         if ($validator->fails()) {
@@ -90,38 +95,66 @@ class OrderController extends Controller
         } catch (InvalidPlateOptions $e) {
             return response()->json(['errors' => ['plates' => [$e->getMessage()]]]);
         }
-        $scheduledFor = OpeningSchedule::of(Restaurant::with('openingHours')->findOrFail($r->restaurant_id))
-            ->departure($r->input('scheduled_for'), CarbonImmutable::now());
+        $restaurant = Restaurant::with('openingHours')->findOrFail($r->restaurant_id);
+        $now = CarbonImmutable::now();
+        $scheduledFor = OpeningSchedule::of($restaurant)->departure($r->input('scheduled_for'), $now);
         if ($scheduledFor === false) {
             return response()->json(['errors' => ['scheduled_for' => [__('api.order.badDeparture')]]]);
         }
-        $amount = round(collect($lines)->sum(fn ($line) => $line['quantity'] * $line['options']->unitPrice()), 2);
+        // promotions (.claude/plans/PROMOTIONS_IMPLEMENTATION_PLAN.md §2.2–§2.4): calendar on the departure, segments
+        // from the session, discounts only from the engine; never an amount or a promotion id from the client
+        $servedAt = $scheduledFor ?? $now;
+        $customer = Audience::customer($r->user(), $restaurant, $now, $r->customer_email);
+        $engineLines = [];
+        foreach ($lines as $key => $line) {
+            $engineLines[] = PromotionEngine::line((string) $key, $line['plate'], $line['quantity'], $line['options']->unitPrice());
+        }
 
-        // the order exists before the charge: a failed or interrupted payment leaves a trace
-        $order = DB::transaction(function () use ($r, $amount, $lines, $gateway, $scheduledFor) {
+        // the order exists before the charge: a failed or interrupted payment leaves a trace. The promotions are
+        // locked while the order is written, so limits and budgets are checked against the other payments running
+        $written = DB::transaction(function () use ($r, $lines, $gateway, $scheduledFor, $restaurant, $now, $servedAt, $customer, $engineLines) {
+            $promotions = Redemptions::locked($restaurant->id, $now);
+            $customer = $customer->withUsed(Redemptions::usedBy($restaurant->id, $r->user()?->hasRole(User::CUSTOMER) ? $r->user()->id : null, $r->customer_email, $now));
+            $quote = PromotionEngine::quote($restaurant, $engineLines, $servedAt, $customer, $now, $promotions);
+            if ($r->filled('expected_total') && (int) round((float) $r->input('expected_total') * 100) !== $quote->total()) {
+                return ['quote' => $quote];
+            }
+
             $order = new Order($r->only([
                 'customer_name', 'customer_lastName', 'customer_email', 'customer_phone', 'customer_address', 'restaurant_id',
             ]));
             // a logged-in customer owns the order (step 7.1); guests, partners and admins order as guests
             $order->user_id = $r->user()?->hasRole(User::CUSTOMER) ? $r->user()->id : null;
-            $order->price = $amount;
+            $order->price = round($quote->total() / 100, 2);
+            $order->subtotal = round($quote->subtotal / 100, 2);
+            $order->discount = round($quote->discount() / 100, 2);
             $order->scheduled_for = $scheduledFor;
             $order->status = Order::PENDING;
             $order->payment_driver = $gateway->driver();
             $order->save();
             // one line per plate and options, with the unit price paid (extras included) and the names and
             // surcharges of the options: the history survives later changes of the menu
-            foreach ($lines as $line) {
+            foreach ($lines as $key => $line) {
+                $priced = $quote->line((string) $key);
                 $order->plates()->attach($line['plate']->id, [
                     'quantity' => $line['quantity'],
                     'unit_price' => $line['options']->unitPrice(),
                     'options' => ($details = $line['options']->describe()) ? json_encode($details) : null,
                     'options_key' => $line['options']->key(),
+                    'discount' => round($priced['discount'] / 100, 2),
+                    'promotion_id' => $priced['promotion_id'],
                 ]);
             }
+            Redemptions::reserve($order, $quote);
 
-            return $order;
+            return ['order' => $order, 'quote' => $quote];
         });
+        if (! isset($written['order'])) {
+            // nothing written, nothing charged: the checkout reloads the bag with the new prices
+            return response()->json(['errors' => ['total' => [__('api.order.totalChanged')]], 'quote' => $written['quote']->toArray()]);
+        }
+        $order = $written['order'];
+        $amount = $order->price;
 
         try {
             $result = $gateway->charge($amount, $r->payment_nonce, 'DB-' . $order->id);
@@ -134,11 +167,19 @@ class OrderController extends Controller
 
         if (! $result->successful) {
             $order->forceFill(['status' => Order::FAILED, 'payment_error' => $result->message])->save();
+            Redemptions::release($order);
 
             return response()->json(['errors' => ['payment' => [__('api.payment.declined', ['reason' => $result->message])]]]);
         }
 
         $order->forceFill(['status' => Order::PAID, 'transaction_id' => $result->transactionId, 'fulfillment_status' => Order::RECEIVED])->save();
+        // the counters of the promotions: a failure here must not turn a paid order into an error (the redemptions
+        // stay pending and are visible to a reconciliation)
+        try {
+            Redemptions::confirm($order);
+        } catch (\Throwable $e) {
+            Log::error('Promotion redemptions not confirmed', ['order' => $order->id, 'exception' => $e]);
+        }
 
         // the server cart (.claude/plans/PIANO_CARRELLO.md) is emptied only once the payment went through;
         // like the mail, a failure here must not turn a paid order into an error
@@ -151,7 +192,7 @@ class OrderController extends Controller
             }
         }
 
-        $data = [...$order->only(['id', 'restaurant_id', 'price', 'customer_name', 'customer_lastName', 'customer_email', 'customer_phone', 'customer_address', 'status', 'transaction_id']), 'scheduled_for' => $order->scheduled_for?->toIso8601ZuluString(), 'plates' => collect($lines)->flatMap(fn ($line) => array_fill(0, $line['quantity'], $line['plate']->id))->values()->all()];
+        $data = [...$order->only(['id', 'restaurant_id', 'price', 'subtotal', 'discount', 'customer_name', 'customer_lastName', 'customer_email', 'customer_phone', 'customer_address', 'status', 'transaction_id']), 'scheduled_for' => $order->scheduled_for?->toIso8601ZuluString(), 'plates' => collect($lines)->flatMap(fn ($line) => array_fill(0, $line['quantity'], $line['plate']->id))->values()->all()];
 
         // the payment is done: a mail failure must not turn it into an error for the customer
         try {

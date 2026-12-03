@@ -13,7 +13,7 @@ final class Quote
 {
     /**
      * @param  list<array{line: string, quantity: int, unit_price: int, unit_discount: int, discount: int, promotion_id: ?int}>  $lines
-     * @param  list<array{id: int, label: string, amount: int}>  $applied
+     * @param  list<array{id: int, label: string, amount: int, eligible: int}>  $applied  eligible = the value it acted on
      * @param  list<array{id: int, code: string, params: array}>  $hints
      */
     public function __construct(

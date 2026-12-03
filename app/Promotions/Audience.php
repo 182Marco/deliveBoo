@@ -40,14 +40,17 @@ final class Audience
         return $params;
     }
 
-    /** the segments a logged-in customer belongs to at this restaurant, with the paid redemptions of its promotions */
-    public static function customer(?User $user, Restaurant|int $restaurant, ?CarbonInterface $now = null): Customer
+    /**
+     * the segments a logged-in customer belongs to at this restaurant and the uses of its promotions
+     * (Redemptions::usedBy); $email = the email of the order, which also counts the uses of a guest (at payment)
+     */
+    public static function customer(?User $user, Restaurant|int $restaurant, ?CarbonInterface $now = null, ?string $email = null): Customer
     {
-        if ($user === null || $user->role !== User::CUSTOMER || $user->isBanned()) {
-            return Customer::guest();
-        }
         $restaurantId = $restaurant instanceof Restaurant ? $restaurant->id : $restaurant;
         $now = CarbonImmutable::instance($now ?? now());
+        if ($user === null || $user->role !== User::CUSTOMER || $user->isBanned()) {
+            return new Customer(null, $email ? Redemptions::usedBy($restaurantId, null, $email, $now) : []);
+        }
         $defaults = array_map(fn ($segment) => self::params($segment), array_combine(self::SEGMENTS, self::SEGMENTS));
         // the profile of the customer, read once with the windows of the defaults and again only for an override
         // that needs another window
@@ -70,10 +73,7 @@ final class Audience
             in_array($segment, self::SPENDING, true) ? self::spendCutoff($restaurantId, $segment, $params, $now) : null);
 
         $segments = array_values(array_filter(self::SEGMENTS, fn ($segment) => $belongs($segment, $defaults[$segment])));
-        $used = DB::table('promotion_redemptions')
-            ->where('user_id', $user->id)->where('restaurant_id', $restaurantId)->where('status', \App\PromotionRedemption::PAID)
-            ->groupBy('promotion_id')->selectRaw('promotion_id, COUNT(*) AS used')
-            ->pluck('used', 'promotion_id')->map(fn ($n) => (int) $n)->all();
+        $used = Redemptions::usedBy($restaurantId, $user->id, $email, $now);
 
         return new Customer($segments, $used,
             fn (string $segment, array $overrides) => $belongs($segment, self::params($segment, $overrides)));

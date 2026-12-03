@@ -27,6 +27,10 @@ return [
     // highest percentage of a "percent" promotion
     'max_percent' => 90,
 
+    // minutes a pending redemption (order created, payment running) holds its use and its budget; after that an
+    // interrupted payment no longer blocks the limits (App\Promotions\Redemptions)
+    'pending_hold_minutes' => 15,
+
     // offers in the home section «Deals» (GET /api/deals)
     'deals_limit' => 10,
 ];
