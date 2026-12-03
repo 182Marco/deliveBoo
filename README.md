@@ -54,13 +54,14 @@ Browser ─► guest/home.blade.php (#root)         Browser ─► /login ─►
 | Metodo | URL | Cosa fa |
 |---|---|---|
 | GET | `/api/types` | Tutti i tipi di cucina |
-| GET | `/api/restaurantsTopRated` | I 12 ristoranti con lo score bayesiano più alto (`average` = media reale, `count` = recensioni) |
+| GET | `/api/restaurantsTopRated` | I 12 ristoranti con lo score bayesiano più alto (`average` = media reale, `count` = recensioni); ogni card ha `deal` (migliore offerta usabile oggi o null), come quelle di `restaurantsSearch` e `restaurants/{ids}` |
 | GET | `/api/restaurantsSearch?q=` | Ricerca per nome (lente nell'header): fino a 8 ristoranti, prima quelli il cui nome inizia con il testo; meno di 2 caratteri = lista vuota |
 | GET | `/api/restaurants/{ids}` | Ristoranti per tipi (`ids` = `1,3,5`), 4 per pagina |
 | GET | `/api/restaurants/{slug}/departures` | Orari di partenza della borsa: `{ open, next_opening, timezone, days: [{ date, slots: [{ at, time }] }] }`, quarti d'ora a locale aperto da adesso a 7 giorni (giorni di Zurigo, quelli chiusi senza slot) |
 | GET | `/api/restaurants/{slug}/reviews` | Riepilogo (media, numero, distribuzione) e recensioni con testo, 4 per pagina |
 | PUT | `/api/me/orders/{order}/review` | Scrive o modifica la recensione di un ordine consegnato del cliente loggato |
-| GET | `/api/restaurantsMenu/{slug}` | Dettagli, tipi, `rating` (media e numero di recensioni) e menu paginato per portata (ogni piatto ha anche `orderable`, `availability`, `course`, `ingredient_list`); `opening` = `{ open, next_opening, timezone }` per l'etichetta «Closed» |
+| GET | `/api/restaurantsMenu/{slug}` | Dettagli, tipi, `rating` (media e numero di recensioni) e menu paginato per portata (ogni piatto ha anche `orderable`, `availability`, `course`, `ingredient_list`); `opening` = `{ open, next_opening, timezone }` per l'etichetta «Closed»; `promotions` del locale (`locked`, `for_you`, `applies`) e `promo` di ogni piatto (prezzo con la promozione, `conditional` se servono condizioni sulla borsa) alla partenza `?at=` (facoltativo; `served_at` nella risposta) |
+| GET | `/api/deals` | Sezione «Offerte» della home: la migliore offerta usabile oggi di ogni ristorante (al massimo 10), prima quelle riservate ai segmenti del cliente loggato |
 | GET | `/api/payments/config` | Driver di pagamento, `testMode` e client token Braintree per il checkout |
 | POST | `/api/orders` | Crea un ordine (una riga per piatto con quantità e prezzo pagato; rifiuta i piatti esauriti o fuori stagione) e invia l'email; con un cliente loggato l'ordine è collegato all'account; `scheduled_for` facoltativo = partenza scelta (senza: subito, o alla prossima apertura se il locale è chiuso); applica le promozioni del locale valide alla partenza (totale, `subtotal` e `discount` nella risposta); `expected_total` facoltativo = totale visto dal cliente, se diverso risponde `{errors: {total}, quote}` senza addebitare |
 | GET | `/api/me` | L'account loggato per il sito (`{ user: null }` per gli ospiti), con l'indirizzo dell'ultimo ordine per il checkout |

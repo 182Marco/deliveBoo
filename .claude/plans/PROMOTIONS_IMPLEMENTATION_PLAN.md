@@ -16,7 +16,7 @@
 
 > Legenda: **[x] completato** (fatto e verificato) · **[~] verificato solo in prova** (misurato in un ambiente isolato, nulla
 > di implementato nel repository) · **[!] bloccato** (serve un intervento del proprietario) · **[ ] da fare**.
-> Step corrente: **15 — menu, catalogo e `GET /api/deals`** (fase B). Lo step 9 è
+> Step corrente: **16 — area partner: elenco e azioni** (fase C). Lo step 9 è
 > chiuso: il cron giornaliero gira su GitHub Actions contro Northflank. Il 2026-12-02 il proprietario ha approvato la prova su Northflank: le
 > risorse **restano accese e generano costi a listino** (~11,5–11,9 $/mese, copertura dei 20 $ non confermata). Riepilogo
 > cloud e comandi: `.claude/plans/NORTHFLANK_RESUME_CONTEXT.md`.
@@ -335,7 +335,24 @@
   `route:list` (rotta nuova), build, migration `migrate`/`rollback` su SQLite. **Scostamenti**: il ricalcolo al cambio di
   partenza e i getter `cartPricing`/`cartDiscount`/`cartHints` sono lato sito (step 20). **DB di sviluppo e Northflank**: una
   migration additiva in più (allo step 26 e al prossimo deploy).
-- [ ] 15. Menu, catalogo e `GET /api/deals` + test
+- [x] 15. Menu, catalogo e `GET /api/deals` + test
+  — 2026-12-03, branch `feat/demo-data`. `App\Promotions\Deals` = unica regola dell'«offerta usabile» fuori dalla borsa:
+  `liveAt(adesso)` (date, limiti, budget) + `PromotionSchedule::matches` sulla partenza predefinita del locale **se è oggi**
+  (Zurigo) + destinatari (`all` o segmento del cliente, via `Audience` solo se una promo ha segmento o limite per cliente) +
+  utilizzi per cliente non finiti. `forRestaurants()` (migliore per locale: «per te», percentuale equivalente, id),
+  `home()` (una card per locale, ristoratori bannati esclusi, ordine «per te» → valida adesso → percentuale → `rating_score`
+  → id, `promotions.deals_limit`), `ofRestaurant()` (tutte le promo in corso con `locked`, `for_you`, `applies` alla partenza
+  chiesta; quelle già usate al massimo dal cliente sono nascoste). Dati strutturati (`kind`, `scope`, `value`, `percent`
+  equivalente, condizioni, target, calendario, `ends_today`, `now`): l'etichetta la scrive il sito (step 19). Percentuale
+  equivalente: `amount_off` sul minimo d'ordine o su `promotions.deals_reference_subtotal` (30 €, config nuova);
+  `special_price` = risparmio migliore tra i suoi piatti. `PromotionEngine::platePrices()` = prezzo promo di una porzione
+  semplice per piatto con le stesse regole di `quote()` senza le condizioni sulla borsa (`conditional` lo dice); le promo
+  d'ordine non cambiano mai il prezzo di un piatto. `restaurantsMenu/{slug}?at=`: `promotions`, `served_at`, `promo` per piatto
+  (null senza promo; calcolato solo se il locale ne ha). `deal` sulle card di `restaurantsTopRated`, `restaurantsSearch`,
+  `restaurants/{ids}`. `GET /api/deals` (`Api\DealController`, `throttle:60,1,deals`). Verifica: `PromotionMenuTest` (6),
+  `DealsTest` (5); suite PHP 555 passati (1 saltato), JS 458, `route:list`, build. **Rinviato**: `subtotal`/`discount` in
+  `GET /api/me/orders` passano allo step 20 con «I miei ordini». **Da misurare allo step 19**: tempo di `/api/deals` e degli
+  elenchi con molte promo demo (step 22); se serve, cache breve per gli ospiti.
 
 **Fase C — Interfacce** (nessuno step iniziato)
 - [ ] 16. Area partner: elenco e azioni + test
