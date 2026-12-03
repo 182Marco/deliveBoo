@@ -16,8 +16,8 @@
 
 > Legenda: **[x] completato** (fatto e verificato) · **[~] verificato solo in prova** (misurato in un ambiente isolato, nulla
 > di implementato nel repository) · **[!] bloccato** (serve un intervento del proprietario) · **[ ] da fare**.
-> Step corrente: **10 — migration e modelli delle promozioni** (fase B). Lo step 9 è chiuso: il cron giornaliero gira su GitHub
-> Actions contro Northflank. Il 2026-12-02 il proprietario ha approvato la prova su Northflank: le
+> Step corrente: **11 — motore `PromotionEngine`, `PromotionSchedule`, `OpeningSchedule::servedAt`** (fase B). Lo step 9 è
+> chiuso: il cron giornaliero gira su GitHub Actions contro Northflank. Il 2026-12-02 il proprietario ha approvato la prova su Northflank: le
 > risorse **restano accese e generano costi a listino** (~11,5–11,9 $/mese, copertura dei 20 $ non confermata). Riepilogo
 > cloud e comandi: `.claude/plans/NORTHFLANK_RESUME_CONTEXT.md`.
 
@@ -245,8 +245,23 @@
   (job rosso + email di GitHub) invece di un verde senza lavoro (`DemoCronTest::testSwitchedOffIsAnErrorOnlyOnThePublicDemo`).
   Da osservare (L5 di §11.2): i run pianificati delle 03:23 UTC dei prossimi giorni e il controllo a 7 giorni (step 27).
 
-**Fase B — Promozioni** (nessuno step iniziato)
-- [ ] 10. Migration e modelli delle promozioni, `config/promotions.php`
+**Fase B — Promozioni** (in corso)
+- [x] 10. Migration e modelli delle promozioni, `config/promotions.php`
+  — 2026-12-03, branch `feat/demo-data`. Migration `2026_12_04_000000_create_promotions_tables` (`promotions`,
+  `promotion_targets`, `promotion_redemptions`, colonne e indici di §3, `demo_key` UNIQUE sulle due tabelle principali) e
+  `2026_12_04_010000_add_discount_to_orders_and_order_plate`; provate anche su MySQL 8.0 usa e getta (su, `rollback --step=2`, su).
+  Modelli `App\Promotion` (costanti di tipo, ambito, destinatari, stato; `status`, contatori, `activated_at`, `demo_key` non
+  fillable; soft delete; `isLocked()`), `App\PromotionTarget`, `App\PromotionRedemption` (nulla fillable); relazioni
+  `Restaurant::promotions()`, `Order::redemptions()`, pivot `order_plate` con `discount`/`promotion_id`; cast di
+  `orders.subtotal`/`discount`. `config/promotions.php` con le soglie di §4.2. **Sistema dati demo**: `DemoRows::PROMOTION_TABLES`
+  (promozioni e utilizzi demo passano dalla stessa porta; separate da `TABLES` perché i seeder non le riempiono: le campagne
+  demo arrivano allo step 22); `Pruning` cancella gli utilizzi demo prima degli ordini; `VisitorCleanup` completa i passi 1–2 di
+  §9.14 rinviati dallo step 8 (utilizzi → target e promozioni → resto; una promozione con utilizzi demo o di ordini che restano
+  non si cancella; attività di un visitatore e dei locali orfani include le promozioni modificate; contatori ricalcolati per le
+  promozioni che restano). Verifica: `PromotionModelTest` (5), `VisitorCleanupTest` (+1), `DemoPruneTest` (utilizzo demo potato);
+  suite PHP 504 passati (1 saltato), JS 458, build, `route:list`. **Scostamenti**: `Promotion::state()` e lo scope `liveAt`
+  passano allo step 11 con `PromotionSchedule` (sono la stessa regola di calendario). **Northflank**: il prossimo deploy porta due
+  migration additive (nessun effetto sui dati esistenti).
 - [ ] 11. Motore `PromotionEngine` + `PromotionSchedule` + `OpeningSchedule::servedAt` + test
 - [ ] 12. Segmenti `Audience` + comando `foodsy:segment-examples` + test sui dati
 - [ ] 13. Ordine: `Api\OrderController`, utilizzi, `expected_total` + test
