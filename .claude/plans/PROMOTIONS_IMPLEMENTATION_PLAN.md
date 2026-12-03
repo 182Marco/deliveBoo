@@ -16,7 +16,8 @@
 
 > Legenda: **[x] completato** (fatto e verificato) · **[~] verificato solo in prova** (misurato in un ambiente isolato, nulla
 > di implementato nel repository) · **[!] bloccato** (serve un intervento del proprietario) · **[ ] da fare**.
-> Step corrente: **18 — verifica UX §6.4** (fase C; leggere prima la nota «2026-12-03 · da sapere per lo step 18»). Lo step 9 è
+> Step corrente: **19 — sito: home «Offerte», card ristorante, pagina ristorante, card piatto** (fase C; esiti dello step 18 nella
+> nota «2026-12-03 · verifica UX, step 18»). Lo step 9 è
 > chiuso: il cron giornaliero gira su GitHub Actions contro Northflank. Il 2026-12-02 il proprietario ha approvato la prova su Northflank: le
 > risorse **restano accese e generano costi a listino** (~11,5–11,9 $/mese, copertura dei 20 $ non confermata). Riepilogo
 > cloud e comandi: `.claude/plans/NORTHFLANK_RESUME_CONTEXT.md`.
@@ -418,7 +419,19 @@
   EN e IT), `RoutesTest` (+5); suite PHP 571 passati (1 saltato), JS 460, `route:list`, build; prova con Chromium su SQLite
   temporaneo (seed `test`): idea → «Attiva» funziona a 1280 e 390 px, nessun overflow, nessun errore in console. Doc: mappa
   (controller, request, form, JS, test), AGENTS (riga Promozioni), README aggiornati.
-- [ ] 18. Verifica UX §6.4 (numeri annotati)
+- [x] 18. Verifica UX §6.4 (numeri annotati)
+  — 2026-12-03, branch `feat/demo-data`. Misura con Playwright (Chromium) a 1280 e 390 px su SQLite temporaneo (seed `test`),
+  locale `the-garage` (ha la portata pizza), partendo dall'hub del locale; numeri e decisioni nella nota «verifica UX, step 18».
+  **Modifiche**: (1) S1 non rispettava «1 cambio pagina» → le 7 idee sono anche nell'elenco (`admin/promotions/partials/ideas`,
+  `<details>` aperto se il locale non ha promozioni) come card con la frase di `PromotionSummary` (`PromotionController::ideas()`),
+  «Attiva» = `POST store` con `preset` + `intent=activate`, «Personalizza» = form compilato; il prezzo speciale (senza piatti)
+  ha solo «Scegli i piatti». `StorePromotionRequest` accetta `preset` in creazione: default = quell'idea (i campi inviati
+  vincono), nome di default = etichetta dell'idea (due idee sullo stesso menu restano distinguibili). (2) Sui telefoni la barra
+  del riepilogo mostra anche gli avvisi importanti (0 clienti nel segmento, sconto ≥ 50 %); «altre promozioni attive» resta solo
+  da 900 px (`warnings()` di `promotionSummary.js` ora restituisce `{ key, text }`). Stringhe `partner.promotions.ideas.*`.
+  Verifica: `PromotionFormTest` (+1, idea in un clic), `promotionSummary.spec.js` aggiornato; suite PHP 572 passati (1 saltato),
+  JS 460, `route:list`, `npm run build`; percorsi della mappa tutti esistenti. Doc: mappa (vista, partial, form), AGENTS (riga
+  Promozioni: `preset`), README (idee nell'elenco) aggiornati.
 - [ ] 19. Sito: home «Offerte», card ristorante, pagina ristorante, card piatto
 - [ ] 20. Sito: borsa, checkout, ricevuta, «I miei ordini»
 - [ ] 21. Risultati delle campagne (`PromotionMetrics`, anche oltre 36 mesi tramite aggregati), ordine partner, email
@@ -437,19 +450,26 @@
 
 ## Problemi aperti / note di lavoro
 
-- **2026-12-03 · da sapere per lo step 18 (verifica UX)**: (1) **S1 conta 2 cambi pagina**, non 1: hub → «Promotions»
-  (elenco) → idea (pagina del form già compilata) → «Attiva». Le idee nell'elenco sono link a `create?preset=`; nel form sono
-  pulsanti JS senza ricarica. Se l'obiettivo «1 cambio pagina» va rispettato: idee nell'elenco come form `POST store` con
-  `preset` (servirebbe accettare `preset` nella request) o link diretto dall'hub al form. (2) Il form si prova con Chromium
-  già installato (`~/.cache/ms-playwright/chromium-1255`) e `playwright-core` installato nello scratchpad (`npm i
-  playwright-core@1.55` in una cartella dello scratchpad, `executablePath` verso quel chrome); app servita con `DB_CONNECTION=sqlite
-  DB_DATABASE=<scratchpad>/v.sqlite php artisan serve --port=8011` dopo `SEED_PROFILE=test php artisan migrate --seed` sullo stesso
-  file (6 s); login `restaurant_owner@foodsy.test` / `foodsy-owner`, locale `mc-donalds`. Il DB MySQL di sviluppo **non** ha
-  ancora le tabelle delle promozioni (step 26). (3) Sul seed `test` molti segmenti hanno 0 clienti (avviso «nessun cliente»):
-  misurare i conteggi sul profilo `full`/`public`. (4) Sui telefoni gli avvisi del riepilogo non si vedono (barra minima):
-  valutare allo step 18 se mostrarli. (5) Chip = radio/checkbox visibili dentro un `label.ui-chip` (stato anche senza JS), non
-  `button aria-pressed` come diceva §6.4: da tastiera funzionano come radio/checkbox; le idee hanno `role="button"` +
-  `aria-pressed`. (6) S3 dipende dai `<details>`: «Riconquista inattivi» apre Per chi e Limiti da solo.
+- **2026-12-03 · verifica UX, step 18** (Playwright/Chromium, 1280 × 900 e 390 × 844, seed `test`, `the-garage`; interazioni =
+  clic, tocco o campo compilato contati dall'hub del locale, incluso il clic su «Promotions»; il tempo è quello dell'automazione,
+  non di una persona):
+
+  | Scenario | Obiettivo | Misurato (1280 e 390 px uguali) | Esito |
+  |---|---|---|---|
+  | S1 idea «−20% su tutto il menu» | ≤ 3, 1 cambio pagina | elenco vuoto **2** (Promotions → Attiva), elenco con promo **3** (+ apri «Parti da un'idea»), 1 cambio pagina, ~1,2 s | ok (prima dello step: 2 cambi pagina) |
+  | S2 «−10% sulle pizze» | ≤ 5 | **6** dall'hub = **5** dall'elenco (Nuova → 10 → Categorie → Pizza → Attiva), 2 cambi pagina, nessun campo avanzato | ok: il percorso atteso di §6.4 conta dall'elenco |
+  | S3 articolata | ≤ 14, 0 cambi pagina nel form, nessuna modale | **13** (Promotions → apri idee → Personalizza «Riconquista» → Categorie → Pizza → Quando → Feriali → Cena → a 20:00 → fino al 31/12 → Condizioni → min 30 → Attiva); «1 per cliente» già dall'idea, che apre da sola Per chi e Limiti | ok |
+  | S4 dall'elenco | 1–2 ciascuna | Modifica, Duplica, Pausa, Riattiva = **1** clic ciascuna | ok |
+
+  Altri criteri: nessun overflow orizzontale; nessun errore in console; ogni sezione chiusa mostra il valore («Lapsed customers»,
+  «Mon–Fri · 18:00–20:00 · until 31 Dec 2026», «min. order €30.00», «1 per customer»); il riepilogo cambia a ogni interazione;
+  idee e chip raggiungibili con Tab (radio/checkbox dentro `label.ui-chip`, non `button aria-pressed`: scelta mantenuta, funziona
+  anche senza JS). Screenshot (non versionati) in `/tmp/claude-1000/s/985454983100/scratchpad/pw/shots/` (elenco vuoto/pieno,
+  form nuovo, S2, S3, barra a 390 px); script ripetibile `pw/ux.mjs <larghezza>` nello stesso scratchpad. Da rivedere più avanti:
+  (1) nella card dell'elenco una promo con nome generato ripete la frase (titolo = riepilogo); dalle idee ora il nome è
+  l'etichetta dell'idea, dal form vuoto resta la frase; (2) «Personalizza» non precompila il nome (il form usa la frase se vuoto);
+  (3) i conteggi dei segmenti sul seed `test` sono quasi tutti 0 (`lapsed` 0, avviso visibile): misurarli sul `public`
+  allo step 26.
 
 - **2026-12-03 · totale zero, stato dopo lo step 17**: il form vieta € di sconto senza un ordine minimo maggiore e un prezzo
   speciale ≥ prezzo del piatto, quindi un'unica promo non porta più l'ordine a €0. Resta il caso **cumulabile**: righe scontate +
