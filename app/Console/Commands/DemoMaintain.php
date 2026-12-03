@@ -23,8 +23,10 @@ use Illuminate\Console\Command;
 //   3. verified months frozen (final, read by the analytics instead of the detail)
 //   4. demo detail of the frozen months pruned (App\Demo\Pruning), within demo_data.max_run_seconds
 //   5. ANALYZE, size of the database (demo_state size_history), invariants
-// Demo campaigns (step 22) join later. --dry-run writes nothing (not even the run
-// record) and reports what would happen. Exit 1 when the verification or an invariant fails.
+// Steps 2–5 but the invariants are the weekly part ("prune" in the run log): this command always runs them,
+// foodsy:cron only when demo_data.maintenance_every_days have passed. Demo campaigns (step 22) join later.
+// --dry-run writes nothing (not even the run record) and reports what would happen. Exit 1 when the
+// verification or an invariant fails.
 class DemoMaintain extends Command
 {
     protected $signature = 'foodsy:demo:maintain {--dry-run : only report, write nothing}';
@@ -46,25 +48,38 @@ class DemoMaintain extends Command
             return self::SUCCESS;
         }
 
+        try {
+            return self::perform($this, $dryRun, true, microtime(true) + (int) config('demo_data.max_run_seconds')) ? self::SUCCESS : self::FAILURE;
+        } finally {
+            if (! $dryRun) {
+                DemoLock::release($owner);
+            }
+        }
+    }
+
+    /**
+     * the upkeep itself, printed and recorded; the caller holds the lock (also used by foodsy:cron).
+     * $weekly = also freeze, prune, ANALYZE and measure the size (steps 2–5).
+     */
+    public static function perform(Command $command, bool $dryRun, bool $weekly, float $deadline): bool
+    {
         $started = microtime(true);
-        $deadline = $started + (int) config('demo_data.max_run_seconds');
         $errors = [];
+        $weeklyErrors = [];
         $counts = [];
         try {
             // 0. visitors (a stop on a limit fails the run but the upkeep goes on)
             if (DemoGuard::allows(DemoGuard::VISITORS)) {
-                if (! DemoVisitors::cleanup($this, $dryRun)) {
+                if (! DemoVisitors::cleanup($command, $dryRun)) {
                     $errors[] = 'visitor cleanup stopped';
                 }
             } else {
-                $this->line('  visitors    skipped: '.DemoGuard::denial(DemoGuard::VISITORS));
+                $command->line('  visitors    skipped: '.DemoGuard::denial(DemoGuard::VISITORS));
             }
 
             $now = now();
             $frozen = MonthlyStats::frozenMonths();
             $open = array_values(array_diff(MonthlyStats::closedMonths($now), $frozen));
-            $limit = MonthlyStats::key(Timeline::retentionStart($now));
-            $leaving = array_values(array_filter($open, fn ($m) => $m < $limit));
 
             // 1. aggregates of the closed open months
             $fresh = MonthlyStats::compute($open);
@@ -72,53 +87,18 @@ class DemoMaintain extends Command
             if (! $dryRun) {
                 $counts['rows_written'] = MonthlyStats::write($fresh, $open);
             }
-            $this->line(sprintf('  aggregates  %d closed months (%d already frozen), %d rows', count($open), count($frozen), count($fresh)));
+            $command->line(sprintf('  aggregates  %d closed months (%d already frozen), %d rows', count($open), count($frozen), count($fresh)));
 
-            // 2–3. verify and freeze the months leaving the window, in order: a failing month stops the freezing
-            $toFreeze = [];
-            if ($leaving && ! $dryRun) {
-                $bad = MonthlyStats::mismatches($leaving);
-                if ($bad) {
-                    MonthlyStats::write(MonthlyStats::compute($bad), $bad);
-                    $bad = MonthlyStats::mismatches($bad);
-                }
-                $toFreeze = $bad ? array_values(array_filter($leaving, fn ($m) => $m < $bad[0])) : $leaving;
-                if ($bad) {
-                    $errors[] = 'aggregates differ from the detail after a rewrite: '.implode(', ', $bad);
-                }
-                MonthlyStats::freeze($toFreeze);
-                Archive::forget();
+            if ($weekly) {
+                $weeklyErrors = self::weekly($command, $dryRun, $open, $deadline, $counts);
+                $errors = [...$errors, ...$weeklyErrors];
             } else {
-                $toFreeze = $leaving;
-            }
-            $counts['months_frozen'] = count($toFreeze);
-            $this->line(sprintf('  freeze      %d months before %s%s', count($toFreeze), $limit, $toFreeze ? ' ('.$toFreeze[0].' … '.end($toFreeze).')' : ''));
-
-            // 4. pruning of the frozen months (a dry run counts what the already frozen months still hold)
-            $pruned = Pruning::run($deadline, $dryRun);
-            $counts += ['pruned_orders' => $pruned['orders'], 'pruned_lines' => $pruned['lines'], 'pruned_reviews' => $pruned['reviews']];
-            $this->line(sprintf('  pruning     %d months, %d orders, %d lines, %d reviews%s', $pruned['months'], $pruned['orders'],
-                $pruned['lines'], $pruned['reviews'], $pruned['finished'] ? '' : ' (time limit: continues next run)'));
-
-            // 5. statistics of the planner, size, invariants
-            if (! $dryRun) {
-                if ($pruned['orders'] > 0) {
-                    DatabaseSize::analyze();
-                }
-                $size = DatabaseSize::measure();
-                DatabaseSize::record($size);
-                [$sizeErrors, $sizeWarnings] = DatabaseSize::problems($size);
-                $errors = [...$errors, ...$sizeErrors];
-                $counts['db_mb'] = $size['total_mb'];
-                $this->line("  size        {$size['total_mb']} MB");
-                foreach ($sizeWarnings as $warning) {
-                    $this->warn("  {$warning}");
-                }
+                $command->line('  pruning     not due (every '.config('demo_data.maintenance_every_days').' days)');
             }
 
             $results = Invariants::check();
             foreach ($results as $name => $r) {
-                $this->line(sprintf('  %s %-18s %s', $r['ok'] ? 'ok  ' : 'FAIL', $name, $r['detail']));
+                $command->line(sprintf('  %s %-18s %s', $r['ok'] ? 'ok  ' : 'FAIL', $name, $r['detail']));
             }
             $failing = Invariants::failing($results);
             $counts['invariants_failing'] = count($failing);
@@ -126,20 +106,71 @@ class DemoMaintain extends Command
                 $errors[] = 'invariants: '.implode(', ', $failing);
             }
             if (! $dryRun) {
-                RunLog::record('maintain', $errors === [], microtime(true) - $started, $counts, $errors ? implode('; ', $errors) : null);
+                $seconds = microtime(true) - $started;
+                if ($weekly) {
+                    RunLog::record('prune', $weeklyErrors === [], $seconds, array_intersect_key($counts,
+                        array_flip(['months_frozen', 'pruned_orders', 'pruned_lines', 'pruned_reviews', 'db_mb'])), $weeklyErrors ? implode('; ', $weeklyErrors) : null);
+                }
+                RunLog::record('maintain', $errors === [], $seconds, $counts, $errors ? implode('; ', $errors) : null);
             }
-            $errors ? $this->error(implode('; ', $errors).'.') : $this->info('Demo maintained'.($dryRun ? ' (dry run, nothing written)' : '').'.');
+            $errors ? $command->error(implode('; ', $errors).'.') : $command->info('Demo maintained'.($dryRun ? ' (dry run, nothing written)' : '').'.');
 
-            return $errors ? self::FAILURE : self::SUCCESS;
+            return $errors === [];
         } catch (\Throwable $e) {
             if (! $dryRun) {
                 RunLog::record('maintain', false, microtime(true) - $started, $counts, $e->getMessage());
             }
             throw $e;
-        } finally {
-            if (! $dryRun) {
-                DemoLock::release($owner);
+        }
+    }
+
+    /** steps 2–5 without the invariants: verify, freeze, prune, ANALYZE, size. Returns the errors. */
+    private static function weekly(Command $command, bool $dryRun, array $open, float $deadline, array &$counts): array
+    {
+        $errors = [];
+        $limit = MonthlyStats::key(Timeline::retentionStart(now()));
+        $leaving = array_values(array_filter($open, fn ($m) => $m < $limit));
+
+        // 2–3. verify and freeze the months leaving the window, in order: a failing month stops the freezing
+        $toFreeze = $leaving;
+        if ($leaving && ! $dryRun) {
+            $bad = MonthlyStats::mismatches($leaving);
+            if ($bad) {
+                MonthlyStats::write(MonthlyStats::compute($bad), $bad);
+                $bad = MonthlyStats::mismatches($bad);
+            }
+            if ($bad) {
+                $toFreeze = array_values(array_filter($leaving, fn ($m) => $m < $bad[0]));
+                $errors[] = 'aggregates differ from the detail after a rewrite: '.implode(', ', $bad);
+            }
+            MonthlyStats::freeze($toFreeze);
+            Archive::forget();
+        }
+        $counts['months_frozen'] = count($toFreeze);
+        $command->line(sprintf('  freeze      %d months before %s%s', count($toFreeze), $limit, $toFreeze ? ' ('.$toFreeze[0].' … '.end($toFreeze).')' : ''));
+
+        // 4. pruning of the frozen months (a dry run counts what the already frozen months still hold)
+        $pruned = Pruning::run($deadline, $dryRun);
+        $counts += ['pruned_orders' => $pruned['orders'], 'pruned_lines' => $pruned['lines'], 'pruned_reviews' => $pruned['reviews']];
+        $command->line(sprintf('  pruning     %d months, %d orders, %d lines, %d reviews%s', $pruned['months'], $pruned['orders'],
+            $pruned['lines'], $pruned['reviews'], $pruned['finished'] ? '' : ' (time limit: continues next run)'));
+
+        // 5. statistics of the planner and size
+        if (! $dryRun) {
+            if ($pruned['orders'] > 0) {
+                DatabaseSize::analyze();
+            }
+            $size = DatabaseSize::measure();
+            DatabaseSize::record($size);
+            [$sizeErrors, $sizeWarnings] = DatabaseSize::problems($size);
+            $errors = [...$errors, ...$sizeErrors];
+            $counts['db_mb'] = $size['total_mb'];
+            $command->line("  size        {$size['total_mb']} MB");
+            foreach ($sizeWarnings as $warning) {
+                $command->warn("  {$warning}");
             }
         }
+
+        return $errors;
     }
 }

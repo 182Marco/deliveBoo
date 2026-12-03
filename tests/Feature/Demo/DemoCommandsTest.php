@@ -96,7 +96,7 @@ class DemoCommandsTest extends TestCase
         $report = json_decode(Artisan::output(), true);
         $this->assertSame([], $report['problems']);
         $this->assertSame(0, $report['days_behind']);
-        $this->assertSame(['refresh', 'maintain', 'visitors'], array_keys($report['last_runs']));
+        $this->assertSame(['cron', 'refresh', 'maintain', 'prune', 'visitors'], array_keys($report['last_runs']));
         $this->assertArrayHasKey('recent_orders', $report['invariants']);
 
         // GitHub stopped the workflow: five days later the status says so

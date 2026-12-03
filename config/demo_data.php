@@ -31,12 +31,14 @@ return [
     // days generated at most in one run (the next run continues) and soft time limit of a run
     'max_catchup_days' => 120,
     'max_run_seconds' => 900,
-    // foodsy:demo:status turns red when the last generation is older than this
+    // foodsy:demo:status and the card «Demo data» of /platform turn red when the last generation is older than this
     'stale_after_days' => 4,
 
     // shared lock of cron, deploy and install (App\Demo\DemoLock): a dead job's lock expires after this
     'lock_minutes' => 30,
 
+    // foodsy:cron: waits between the attempts to reach the database (then exit 1, the next day catches up)
+    'cron_retry_seconds' => [5, 15, 45],
     // database size thresholds in MB (§9.13), set after the hosting test; null = not checked
     'db_warn_mb' => env('DEMO_DB_WARN_MB'),
     'db_max_mb' => env('DEMO_DB_MAX_MB'),

@@ -43,7 +43,7 @@ class DemoStatus extends Command
                 'horizon' => $horizon,
                 // the horizon is the last complete day: yesterday means up to date
                 'days_behind' => max(0, (int) Timeline::date($horizon)->diffInDays(Timeline::date(now()), true) - 1),
-                'last_runs' => collect(['refresh', 'maintain', 'visitors'])->mapWithKeys(fn ($t) => [$t => RunLog::last($t)])->all(),
+                'last_runs' => collect(['cron', 'refresh', 'maintain', 'prune', 'visitors'])->mapWithKeys(fn ($t) => [$t => RunLog::last($t)])->all(),
                 'lock' => DemoLock::holder(),
                 'invariants' => Invariants::check(),
                 'aggregates' => [
@@ -58,6 +58,11 @@ class DemoStatus extends Command
             $problems = [...$problems, ...$sizeErrors];
             if ($age === null || $age > (int) config('demo_data.stale_after_days')) {
                 $problems[] = $age === null ? 'the generation never ran' : sprintf('last generation %.1f days ago', $age);
+            }
+            // the daily job, once it exists, must have succeeded in the last 36 hours (§11.2, L5)
+            $cron = $report['last_runs']['cron']['last_ok'] ?? null;
+            if ($report['last_runs']['cron'] && ($cron === null || now()->diffInHours(\Carbon\Carbon::parse($cron), true) > 36)) {
+                $problems[] = $cron === null ? 'the daily job never succeeded' : sprintf('last successful daily job %.0f hours ago', now()->diffInHours(\Carbon\Carbon::parse($cron), true));
             }
             foreach ($report['last_runs'] as $task => $run) {
                 if ($run && ! $run['ok']) {
