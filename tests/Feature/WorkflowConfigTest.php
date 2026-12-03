@@ -87,4 +87,15 @@ class WorkflowConfigTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/echo[^\n]*\$NF_TOKEN|echo[^\n]*\$\{NF_TOKEN/', $script, 'never prints the token');
         $this->assertTrue(is_executable(base_path('.github/scripts/nf-login.sh')));
     }
+
+    // an empty project or service opens a prompt of the CLI (run 47115230878): the exec script stops before and never waits
+    public function testTheExecScriptIsNeverInteractive()
+    {
+        $script = file_get_contents(base_path('.github/scripts/nf-artisan.sh'));
+        $this->assertStringContainsString(': "${NF_PROJECT:?NF_PROJECT is empty}" "${NF_SERVICE:?NF_SERVICE is empty}"', $script);
+        $this->assertMatchesRegularExpression('/^\s+--shell-cmd .*< \/dev\/null 2>&1\)"$/m', $script, 'stdin closed on the exec');
+        $this->assertLessThan(strpos($script, 'northflank exec'), strpos($script, '${NF_PROJECT:?'), 'checked before the exec');
+        $this->assertStringNotContainsString('set -x', $script);
+        $this->assertStringNotContainsString('NF_TOKEN', $script, 'the exec script never sees the token');
+    }
 }

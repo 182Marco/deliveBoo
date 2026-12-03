@@ -222,6 +222,12 @@
   Correzione minima proposta: (1) variabili `NF_PROJECT`, `NF_SERVICE`, `NF_ADDON` nella scheda **Variables**
   dell'environment; (2) portare `1a9da0d` (`nf-login.sh`) su `main`; (3) in `nf-artisan.sh` stesso controllo dei valori vuoti e
   `< /dev/null` sull'`exec`, così un prompt fallisce subito invece di aspettare.
+  **Correzione 3 applicata** (2026-12-03, su approvazione, solo `feat/demo-data`): `nf-artisan.sh` si ferma con
+  `${NF_PROJECT:?}`/`${NF_SERVICE:?}` **prima** di chiamare la CLI e chiude lo stdin dell'`exec` (`< /dev/null`); il token non
+  arriva mai a questo script. Test `WorkflowConfigTest::testTheExecScriptIsNeverInteractive`; prova locale con una CLI finta
+  nel PATH (valori vuoti o assenti → exit 1 e CLI mai chiamata; valori presenti → stdin chiuso anche se il chiamante scrive,
+  exit code di Artisan restituito, nessun secret nell'output). Suite PHP: 497 passati, 1 saltato. Nessuna operazione su
+  Northflank, cron reale non eseguito. Restano al proprietario i punti 1 (variabili nella scheda Variables) e 2 (`main`).
 
 **Fase B — Promozioni** (nessuno step iniziato)
 - [ ] 10. Migration e modelli delle promozioni, `config/promotions.php`

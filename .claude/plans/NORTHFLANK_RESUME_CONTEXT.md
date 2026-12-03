@@ -25,6 +25,10 @@
   --service foodsy-web --cmd …` è non interattivo quando entrambi i valori sono presenti. Token GitHub = token RBAC di team
   «Harness project automation» (non Owner): permessi necessari = lettura servizi + Command exec (+ build e backup addon per il
   deploy). Diagnosi e correzione proposta: step 9 del piano.
+- `nf-artisan.sh` (su `feat/demo-data`) ora rifiuta `NF_PROJECT`/`NF_SERVICE` vuoti prima di chiamare la CLI ed esegue
+  `exec` con stdin chiuso: nessun prompt può più bloccare un workflow. Da fare: variabili `NF_*` nella scheda Variables degli
+  environment `demo-cron` e `production`, poi `nf-login.sh` e questa correzione su `main`, poi un run manuale di
+  `demo-cron.yml` (dirà anche se il token RBAC ha Command exec).
 
 ## 1. Contesto essenziale
 - **Foodsy** (repository `deliveBoo`): Laravel 13 (PHP 8.4) + sito Vue 3 + area partner Blade, database **MySQL**. Progetto
