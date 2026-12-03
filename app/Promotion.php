@@ -2,7 +2,9 @@
 
 namespace App;
 
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -77,6 +79,50 @@ class Promotion extends Model
     public function redemptions(): HasMany
     {
         return $this->hasMany(PromotionRedemption::class);
+    }
+
+    // derived time states (never stored): the saved status plus dates, counters and budget
+    public const SCHEDULED = 'scheduled';
+    public const LIVE = 'live';
+    public const EXPIRED = 'expired';
+    public const EXHAUSTED = 'exhausted';
+
+    /** draft, paused, or for an active promotion: scheduled, live, expired or exhausted at $now */
+    public function state(CarbonInterface $now): string
+    {
+        if ($this->status !== self::ACTIVE) {
+            return $this->status;
+        }
+        if ($this->ends_at !== null && $this->ends_at <= $now) {
+            return self::EXPIRED;
+        }
+        if ($this->isExhausted()) {
+            return self::EXHAUSTED;
+        }
+
+        return $this->starts_at !== null && $this->starts_at > $now ? self::SCHEDULED : self::LIVE;
+    }
+
+    /** total redemptions reached, or no budget left */
+    public function isExhausted(): bool
+    {
+        return ($this->max_redemptions !== null && $this->redemptions_count >= $this->max_redemptions)
+            || ($this->budget !== null && $this->discount_total >= $this->budget);
+    }
+
+    /**
+     * active promotions whose dates contain $moment and with redemptions and budget left; the days and hours of the
+     * week are checked in PHP by PromotionSchedule (the same rule everywhere)
+     */
+    public function scopeLiveAt(Builder $query, CarbonInterface $moment): Builder
+    {
+        $at = $moment->copy()->utc()->toDateTimeString();
+
+        return $query->where('status', self::ACTIVE)
+            ->where(fn (Builder $q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', $at))
+            ->where(fn (Builder $q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', $at))
+            ->where(fn (Builder $q) => $q->whereNull('max_redemptions')->orWhereColumn('redemptions_count', '<', 'max_redemptions'))
+            ->where(fn (Builder $q) => $q->whereNull('budget')->orWhereColumn('discount_total', '<', 'budget'));
     }
 
     // rules frozen after the first redemption (§2.4): only name, end, limits and status may change
