@@ -45,9 +45,10 @@ jobs:
       - name: Northflank CLI
         run: npm install --global @northflank/cli@0.16.0
       - name: Log in
-        run: northflank login --token-login --name foodsy --token "$NF_TOKEN" > /dev/null
+        run: .github/scripts/nf-login.sh
         env:
           NF_TOKEN: ${{ secrets.NORTHFLANK_TOKEN }}
+          NF_ENVIRONMENT: production
       - name: foodsy:demo:install
         run: .github/scripts/nf-artisan.sh foodsy:demo:install --profile="$PROFILE"
         env:

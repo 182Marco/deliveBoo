@@ -199,6 +199,17 @@
      backup degli addon) e variabili `NF_PROJECT=default`, `NF_SERVICE=foodsy-web`, `NF_ADDON=foodsy-mysql`;
   3. portare `.github/` su `main`: GitHub esegue `schedule` e `workflow_dispatch` solo per i workflow del branch di default.
   Fatto questo: un run manuale di `demo-cron.yml` dalla scheda Actions e lo step passa a `[x]`.
+  **Primo run su GitHub fallito (2026-12-03, run 47108494809, `main` @ `b589e6d`)**: «No CLI context present». Causa
+  verificata: nel job `NF_TOKEN`, `NF_PROJECT` e `NF_SERVICE` erano **vuoti** (nel log un secret presente compare come `***`):
+  l'environment `demo-cron` esiste ma non ha secret e variabili (o sono stati messi altrove, per esempio nell'environment
+  `foodsy-web` creato dalla build di Northflank). La sintassi del login è corretta (provata con un token valido in una HOME
+  isolata: contesto salvato in `$HOME/.northflank/config.json`, che gli step dello stesso job condividono: niente HOME o
+  shell unica da impostare). Difetto nostro: la CLI 0.16.0 esce con **0** anche quando il login fallisce, quindi l'errore
+  compariva solo allo step dopo. Correzione: `.github/scripts/nf-login.sh` (valori vuoti → errore che nomina l'environment;
+  login; controllo del contesto salvato; lettura del servizio), usato dai tre workflow; il token arriva solo a quello step.
+  Provato in locale nei 4 casi (vuoti, token finto, token valido, servizio inesistente); `WorkflowConfigTest` lo verifica.
+  **Da sistemare su GitHub**: secret `NORTHFLANK_TOKEN` e variabili `NF_*` dentro gli environment `demo-cron` e `production`;
+  `production` oggi **non ha revisori** (0 regole): `deploy.yml` partirebbe senza approvazione.
 
 **Fase B — Promozioni** (nessuno step iniziato)
 - [ ] 10. Migration e modelli delle promozioni, `config/promotions.php`

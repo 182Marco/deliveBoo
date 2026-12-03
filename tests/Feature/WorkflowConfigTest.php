@@ -66,4 +66,25 @@ class WorkflowConfigTest extends TestCase
         }
         $this->assertFileDoesNotExist(base_path('render.yaml'));
     }
+
+    // CLI 0.16.0 exits 0 when the login fails: every workflow logs in through the script that checks the result
+    public function testEveryWorkflowLogsInThroughTheCheckedScript()
+    {
+        foreach (['demo-cron.yml' => 'demo-cron', 'deploy.yml' => 'production', 'demo-install.yml' => 'production'] as $file => $env) {
+            $yml = $this->workflow($file);
+            $this->assertStringContainsString("environment: {$env}", $yml, $file);
+            $this->assertMatchesRegularExpression('/run: \.github\/scripts\/nf-login\.sh\s+env:\s+NF_TOKEN: \$\{\{ secrets\.NORTHFLANK_TOKEN \}\}\s+NF_ENVIRONMENT: '.$env.'\n/', $yml, $file);
+            $this->assertDoesNotMatchRegularExpression('/run: northflank login/', $yml, $file);
+            // the token reaches only the login step
+            $this->assertSame(1, substr_count($yml, 'secrets.NORTHFLANK_TOKEN'), $file);
+        }
+
+        $script = file_get_contents(base_path('.github/scripts/nf-login.sh'));
+        $this->assertStringContainsString('set -euo pipefail', $script);
+        $this->assertStringContainsString('for name in NF_TOKEN NF_PROJECT NF_SERVICE', $script);
+        $this->assertStringContainsString(".current == \"foodsy\"", $script, 'checks the saved context');
+        $this->assertStringNotContainsString('set -x', $script);
+        $this->assertDoesNotMatchRegularExpression('/echo[^\n]*\$NF_TOKEN|echo[^\n]*\$\{NF_TOKEN/', $script, 'never prints the token');
+        $this->assertTrue(is_executable(base_path('.github/scripts/nf-login.sh')));
+    }
 }
