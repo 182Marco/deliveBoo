@@ -21,6 +21,9 @@ return [
 
     // visitors (and rows written with the shared demo accounts) inactive for longer are removed (§9.14)
     'visitor_retention_days' => 90,
+    // a cleanup that would delete more than this in one run stops without deleting anything (missing marker?)
+    'visitor_max_users' => 200,
+    'visitor_max_orders' => 5000,
 
     // foodsy:cron (§9.8): generation every N days, maintenance (pruning, ANALYZE, size) every N days
     'generate_every_days' => 1,

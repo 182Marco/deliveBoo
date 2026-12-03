@@ -13,15 +13,17 @@ use App\Demo\RunLog;
 use App\Demo\Timeline;
 use Illuminate\Console\Command;
 
-// Upkeep of the demo (.claude/plans/PROMOTIONS_IMPLEMENTATION_PLAN.md §9.8, §9.12, §9.13), in a fixed order, each step
+// Upkeep of the demo (.claude/plans/PROMOTIONS_IMPLEMENTATION_PLAN.md §9.8, §9.12–§9.14), in a fixed order, each step
 // idempotent:
+//   0. visitor cleanup (only with DEMO_INSTANCE=true and DEMO_VISITOR_CLEANUP=true, §9.14): first, so that the
+//      aggregates of the open months are recomputed without the deleted rows
 //   1. monthly aggregates of the closed months not frozen yet, recomputed from the detail (upsert, never added up)
 //   2. the months leaving the retention window (demo_data.retention_months) verified against the detail again;
 //      a month that still differs after one rewrite stops the freezing there (run failed)
 //   3. verified months frozen (final, read by the analytics instead of the detail)
 //   4. demo detail of the frozen months pruned (App\Demo\Pruning), within demo_data.max_run_seconds
 //   5. ANALYZE, size of the database (demo_state size_history), invariants
-// Visitor cleanup (step 8) and demo campaigns (step 22) join later. --dry-run writes nothing (not even the run
+// Demo campaigns (step 22) join later. --dry-run writes nothing (not even the run
 // record) and reports what would happen. Exit 1 when the verification or an invariant fails.
 class DemoMaintain extends Command
 {
@@ -49,6 +51,15 @@ class DemoMaintain extends Command
         $errors = [];
         $counts = [];
         try {
+            // 0. visitors (a stop on a limit fails the run but the upkeep goes on)
+            if (DemoGuard::allows(DemoGuard::VISITORS)) {
+                if (! DemoVisitors::cleanup($this, $dryRun)) {
+                    $errors[] = 'visitor cleanup stopped';
+                }
+            } else {
+                $this->line('  visitors    skipped: '.DemoGuard::denial(DemoGuard::VISITORS));
+            }
+
             $now = now();
             $frozen = MonthlyStats::frozenMonths();
             $open = array_values(array_diff(MonthlyStats::closedMonths($now), $frozen));

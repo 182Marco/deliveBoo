@@ -16,7 +16,7 @@
 
 > Legenda: **[x] completato** (fatto e verificato) · **[~] verificato solo in prova** (misurato in un ambiente isolato, nulla
 > di implementato nel repository) · **[!] bloccato** (serve un intervento del proprietario) · **[ ] da fare**.
-> Step corrente: **8 — pulizia dei dati dei visitatori (`foodsy:demo:visitors`, 90 giorni)** (fase A). Il 2026-12-02 il proprietario ha approvato la
+> Step corrente: **9 — `foodsy:cron`, workflow GitHub Actions, deploy sul provider** (fase A). Il 2026-12-02 il proprietario ha approvato la
 > prova su Northflank senza attendere la risposta del supporto: risorse create e prova superata (1b-northflank-prova). Le
 > risorse **restano accese e generano costi a listino** (~11,5–11,9 $/mese, copertura dei 20 $ non confermata). Riepilogo
 > cloud e comandi: `.claude/plans/NORTHFLANK_RESUME_CONTEXT.md`.
@@ -144,7 +144,22 @@
   MySQL di sviluppo (seed `full`, **sola lettura**, container usa-e-getta): DB **268 MB** (orders 106 MB con indici,
   order_plate 80, reviews 49, users 12); aggregati di **71 mesi → 6.433 righe in 12,7 s**. Doc: mappa (FILES, DB_TABLES/
   DB_ALONE, CMDS), AGENTS (trappola «Dati demo», riga Statistiche, comando), README, `.env.example` (`DEMO_DB_WARN_MB`/`DEMO_DB_MAX_MB`).
-- [ ] 8. Pulizia dei dati dei visitatori (`foodsy:demo:visitors`, 90 giorni)
+- [x] 8. Pulizia dei dati dei visitatori (`foodsy:demo:visitors`, 90 giorni)
+  — 2026-12-03, branch `feat/demo-data`. `App\Demo\VisitorCleanup` + comando `foodsy:demo:visitors [--dry-run]` + passo 0 di
+  `maintain` (prima degli aggregati, saltato con motivo se `DemoGuard::VISITORS` lo nega), `visitors` tra i run di `status`,
+  `visitor_max_users` (200) e `visitor_max_orders` (5.000) in `config/demo_data.php`. Ordine di §9.14 in una transazione
+  (recensioni → `order_plate` → ordini → preferiti, carrelli → pivot dei piatti e piatti, cancellati davvero → orari, cucine,
+  `stats_monthly` dei locali, ristoranti → utenti e `password_resets`), poi voti dei locali toccati; gli aggregati dei mesi aperti
+  li ricalcola il passo 1 di `maintain`. **Scostamenti**: (a) i passi 1–2 di §9.14 (promozioni e utilizzi) si aggiungono allo
+  step 10 con le tabelle; (b) controllo preliminare = tutti gli account demo con `demo_key` e più utenti marcati che visitatori
+  da eliminare (il piano chiedeva «almeno quelli attesi dal profilo», che non sono registrati da nessuna parte); (c) un piatto
+  ancora su un ordine che resta non si elimina (`order_plate` lo perderebbe per cascade); (d) un ristorante dove la simulazione
+  ha ordini o piatti demo non si elimina mai, e un visitatore che lo possiede non è considerato visitatore. Verifica:
+  `VisitorCleanupTest` (6: inattivo 96 giorni eliminato con tutto, `PRAGMA foreign_key_check` vuoto; attivo 88 giorni e login
+  recente conservati; ordini, recensioni, piatti e preferiti vecchi degli account demo e ordini vecchi degli ospiti eliminati,
+  account demo e admin intatti, voto ricalcolato; nessuna riga con `demo_key` toccata; `--dry-run`; limite = stop senza
+  cancellare e `status` rosso; `demo_key` mancanti = stop; spenta senza `DEMO_INSTANCE`/`DEMO_VISITOR_CLEANUP`, dentro `maintain`
+  solo sull'istanza demo); suite 473 PHP verdi, `route:list` ok (nessuna modifica JS). Doc: mappa (FILES, CMDS), AGENTS, README.
 - [ ] 9. GitHub Actions (`demo-cron.yml` giornaliero, `deploy.yml`, `demo-install.yml`), deploy Docker sul provider,
   `/api/ping` + snippet della landing **solo se il provider sospende l'app**, test temporali di base
 

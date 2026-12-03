@@ -43,7 +43,7 @@ class DemoStatus extends Command
                 'horizon' => $horizon,
                 // the horizon is the last complete day: yesterday means up to date
                 'days_behind' => max(0, (int) Timeline::date($horizon)->diffInDays(Timeline::date(now()), true) - 1),
-                'last_runs' => collect(['refresh', 'maintain'])->mapWithKeys(fn ($t) => [$t => RunLog::last($t)])->all(),
+                'last_runs' => collect(['refresh', 'maintain', 'visitors'])->mapWithKeys(fn ($t) => [$t => RunLog::last($t)])->all(),
                 'lock' => DemoLock::holder(),
                 'invariants' => Invariants::check(),
                 'aggregates' => [
