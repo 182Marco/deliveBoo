@@ -14,6 +14,13 @@
 > - Nuova build: `northflank start service build --projectId default --serviceId foodsy-web --input '{"sha":"<commit>"}'`
 > - Comandi nel container: `script -qfc 'northflank exec service --projectId default --serviceId foodsy-web --cmd "php artisan …"' /dev/null`
 
+## 0. Aggiornamento 2026-12-03 (step 9)
+- Servizio `foodsy-web` sul commit `b1bdcbb` di `feat/demo-data` (build a mano dallo sha; CI sempre spenta), migration
+  `stats_monthly` applicata, backup dell'addon `before-step-9`. `foodsy:cron` provato due volte (54 s e 44 s, exit 0).
+- Ancora da fare dal proprietario: interruttori `DEMO_DATA_REFRESH`/`DEMO_VISITOR_CLEANUP` a `true` nel secret group,
+  environment e secret GitHub, `.github/` su `main` (dettaglio nello step 9 del piano). Finché l'interruttore è spento i
+  comandi demo che scrivono si lanciano con `env DEMO_DATA_REFRESH=true php artisan …`.
+
 ## 1. Contesto essenziale
 - **Foodsy** (repository `deliveBoo`): Laravel 13 (PHP 8.4) + sito Vue 3 + area partner Blade, database **MySQL**. Progetto
   portfolio: deve restare pubblico e credibile per anni con costi minimi, idealmente **zero**.

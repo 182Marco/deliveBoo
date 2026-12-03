@@ -181,10 +181,24 @@
   combinato: il codice nuovo parte qualche secondo **prima** della migration (lacuna documentata in `deploy.yml`; si chiude
   con un job di migration separato sulla stessa build, che è una risorsa Northflank nuova); (d) il primo deploy con
   `deploy.yml` trova sul servizio il commit `a9f1809` senza `foodsy:demo:lock`: quel deploy va fatto a mano (build + migrate).
-  **Bloccato su approvazione del proprietario**: creare l'environment `production` con il token di Northflank, provare i
-  workflow sul database della prova 1b (deploy del branch, `migrate --force` per `stats_monthly`, un run di
-  `demo-cron.yml`), valutare il job di migration. Il campo `sha` letto da `nf-wait-rollout.sh` nel JSON di
-  `get service` e l'exit code di `northflank exec` vanno verificati in quella prova.
+  **Prova su Northflank (2026-12-03, approvata dal proprietario)**, eseguita da Codespace con gli stessi script dei workflow:
+  `nf-artisan.sh` restituisce l'exit code di Artisan (0 e 1 verificati); backup dell'addon `before-step-9` (completato in
+  ~1 min; la CLI vuole `--input '{"name": …}'`); build del commit `b1bdcbb` (un servizio combinato costruisce solo da uno
+  **sha**, non da un branch: corretto in `deploy.yml`); `nf-wait-rollout.sh` (legge `deployedSHA` e
+  `status.deployment.status` con `jq`) → `foodsy:demo:lock acquire` → `migrate --force` (`stats_monthly` in 1 s) → `release`.
+  Primo `foodsy:cron` (con `env DEMO_DATA_REFRESH=true`, perché nel secret group l'interruttore è ancora spento): 53,6 s, 1 giorno
+  generato, 31 ordini chiusi, 71 mesi aggregati (3.667 righe), 35 mesi congelati (2021-01 … 2023-11, solo `legacy`), nulla da
+  potare, DB 119 MB, invarianti tutte ok; secondo run: solo manutenzione quotidiana, 43,7 s; `status` exit 0. Sito: home 1,5 s
+  (prima richiesta dopo il rilascio), `/api/restaurants` 0,09 s. Job di migration separato **valutato e non creato**: la
+  finestra del servizio combinato è di pochi secondi e le migration sono solo additive; si riconsidera se una migration
+  dovesse rompere il codice vecchio.
+  **Resta al proprietario** (operazioni negate a Claude dal sistema di permessi):
+  1. nel secret group `foodsy-env`: `DEMO_DATA_REFRESH=true` e `DEMO_VISITOR_CLEANUP=true` (oggi `false`);
+  2. su GitHub, environment `demo-cron` (senza revisori) e `production` (revisore = proprietario), ognuno con secret
+     `NORTHFLANK_TOKEN` (meglio un token di **team** con un ruolo API limitato al progetto `default`: servizi exec/build/read,
+     backup degli addon) e variabili `NF_PROJECT=default`, `NF_SERVICE=foodsy-web`, `NF_ADDON=foodsy-mysql`;
+  3. portare `.github/` su `main`: GitHub esegue `schedule` e `workflow_dispatch` solo per i workflow del branch di default.
+  Fatto questo: un run manuale di `demo-cron.yml` dalla scheda Actions e lo step passa a `[x]`.
 
 **Fase B — Promozioni** (nessuno step iniziato)
 - [ ] 10. Migration e modelli delle promozioni, `config/promotions.php`
