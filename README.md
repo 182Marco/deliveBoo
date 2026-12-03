@@ -62,7 +62,7 @@ Browser ─► guest/home.blade.php (#root)         Browser ─► /login ─►
 | PUT | `/api/me/orders/{order}/review` | Scrive o modifica la recensione di un ordine consegnato del cliente loggato |
 | GET | `/api/restaurantsMenu/{slug}` | Dettagli, tipi, `rating` (media e numero di recensioni) e menu paginato per portata (ogni piatto ha anche `orderable`, `availability`, `course`, `ingredient_list`); `opening` = `{ open, next_opening, timezone }` per l'etichetta «Closed» |
 | GET | `/api/payments/config` | Driver di pagamento, `testMode` e client token Braintree per il checkout |
-| POST | `/api/orders` | Crea un ordine (una riga per piatto con quantità e prezzo pagato; rifiuta i piatti esauriti o fuori stagione) e invia l'email; con un cliente loggato l'ordine è collegato all'account; `scheduled_for` facoltativo = partenza scelta (senza: subito, o alla prossima apertura se il locale è chiuso) |
+| POST | `/api/orders` | Crea un ordine (una riga per piatto con quantità e prezzo pagato; rifiuta i piatti esauriti o fuori stagione) e invia l'email; con un cliente loggato l'ordine è collegato all'account; `scheduled_for` facoltativo = partenza scelta (senza: subito, o alla prossima apertura se il locale è chiuso); applica le promozioni del locale valide alla partenza (totale, `subtotal` e `discount` nella risposta); `expected_total` facoltativo = totale visto dal cliente, se diverso risponde `{errors: {total}, quote}` senza addebitare |
 | GET | `/api/me` | L'account loggato per il sito (`{ user: null }` per gli ospiti), con l'indirizzo dell'ultimo ordine per il checkout |
 | GET | `/api/me/orders` | «I miei ordini»: gli ordini dell'account, dal più recente, 5 per pagina (401 per gli ospiti) |
 | GET | `/api/me/saved` | Preferiti del cliente: `{ restaurants, plates }`, dal più recente (401 ospiti, 403 ristoratori e admin) |
@@ -181,7 +181,7 @@ Foto: solo URL di `images.unsplash.com` (Unsplash License), ognuna verificata e 
 
 ## Pagamenti
 
-Il pagamento è confermato **lato server**: il browser produce solo un *nonce* monouso (il numero di carta non passa mai dal nostro server), `POST /api/orders` ricalcola l'importo dai prezzi nel database (il prezzo inviato dal client è ignorato), salva l'ordine `pending`, addebita tramite `App\Payments\PaymentGateway` e lo segna `paid` con il `transaction_id` oppure `failed` con il motivo. La mail parte solo a pagamento riuscito; l'admin e le statistiche contano solo gli ordini `paid`. Se il provider non risponde l'ordine resta `pending` (da riconciliare). Rotte limitate con `throttle`.
+Il pagamento è confermato **lato server**: il browser produce solo un *nonce* monouso (il numero di carta non passa mai dal nostro server), `POST /api/orders` ricalcola l'importo dai prezzi nel database e dalle promozioni attive (`App\Promotions\PromotionEngine`; il prezzo inviato dal client è ignorato), salva l'ordine `pending`, addebita tramite `App\Payments\PaymentGateway` e lo segna `paid` con il `transaction_id` oppure `failed` con il motivo. La mail parte solo a pagamento riuscito; l'admin e le statistiche contano solo gli ordini `paid`. Se il provider non risponde l'ordine resta `pending` (da riconciliare). Rotte limitate con `throttle`.
 
 Il driver si sceglie con `PAYMENT_DRIVER` nel `.env`:
 

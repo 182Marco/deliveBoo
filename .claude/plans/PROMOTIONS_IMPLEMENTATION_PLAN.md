@@ -16,7 +16,7 @@
 
 > Legenda: **[x] completato** (fatto e verificato) · **[~] verificato solo in prova** (misurato in un ambiente isolato, nulla
 > di implementato nel repository) · **[!] bloccato** (serve un intervento del proprietario) · **[ ] da fare**.
-> Step corrente: **13 — ordine: `Api\OrderController`, utilizzi, `expected_total`** (fase B). Lo step 9 è
+> Step corrente: **14 — carrello: `pricing`, parametro `at`, preventivo** (fase B). Lo step 9 è
 > chiuso: il cron giornaliero gira su GitHub Actions contro Northflank. Il 2026-12-02 il proprietario ha approvato la prova su Northflank: le
 > risorse **restano accese e generano costi a listino** (~11,5–11,9 $/mese, copertura dei 20 $ non confermata). Riepilogo
 > cloud e comandi: `.claude/plans/NORTHFLANK_RESUME_CONTEXT.md`.
@@ -298,7 +298,26 @@
   su SQLite (vedi note). Mario: `full` copre new, regular, occasional, lapsed, low_spenders; `public` new, occasional, lapsed,
   low_spenders (**manca `regular`**, vedi note). **Scelte**: i limiti per cliente degli ospiti (per email) restano allo step 13;
   le invarianti di `App\Demo\Invariants` (`customer_mix`, `mario`) non sono ancora riscritte su `Audience` (vedi note).
-- [ ] 13. Ordine: `Api\OrderController`, utilizzi, `expected_total` + test
+- [x] 13. Ordine: `Api\OrderController`, utilizzi, `expected_total` + test
+  — 2026-12-03, branch `feat/demo-data`. `Api\OrderController@store`: `served_at` = partenza (`departure()`, o adesso),
+  `Audience::customer($user, $locale, $now, $email)`, poi **nella transazione dell'ordine** `Redemptions::locked()` (promo attive
+  del locale con `lockForUpdate` + target) e utilizzi del cliente riletti (`Customer::withUsed`), `PromotionEngine::quote()`;
+  `expected_total` (facoltativo, `numeric`) diverso da `Quote::total()` → 200 `{errors: {total: [api.order.totalChanged]}, quote}`,
+  transazione senza scritture e nessun addebito. Ordine: `price` = totale addebitato, `subtotal`, `discount`; righe con
+  `discount` (sconto di riga) e `promotion_id`; risposta con `subtotal`/`discount`. `App\Promotions\Redemptions`: `reserve`
+  (un utilizzo `pending` per promo applicata, `discount`, `eligible_subtotal` = valore su cui ha agito, `served_at`, email in
+  minuscolo), `confirm` dopo `PAID` (sotto lock: `paid`, `first_order` = nessun altro ordine pagato nel locale per account o
+  email senza maiuscole, `redemptions_count`/`discount_total` incrementati in SQL; un errore qui non trasforma l'ordine pagato in
+  errore), `release` su `FAILED` (utilizzi cancellati); gateway irraggiungibile = ordine e utilizzi restano `pending`.
+  `usedBy()` = utilizzi `paid` + `pending` recenti per account **o** email dell'ospite (decisione (c) dello step 11).
+  **Prenotazioni in attesa**: i contatori contano solo `paid` (§3), quindi `locked()` aggiunge in memoria gli utilizzi `pending`
+  creati negli ultimi `promotions.pending_hold_minutes` (15, config nuova): due pagamenti contemporanei non si dividono l'ultimo
+  utilizzo né l'ultimo euro di budget, e un pagamento interrotto smette di bloccare dopo 15 minuti. `Quote::applied` ha anche
+  `eligible` (centesimi, non esposto in `toArray()`). Stringa `api.order.totalChanged` nelle 5 lingue. Verifica:
+  `PromotionOrderTest` (7), test di pagamento, carrello, riordino e personalizzazione invariati; suite PHP 538 passati
+  (1 saltato), JS 458, `route:list`, build. **Non fatto qui** (step 20): il checkout non manda ancora `expected_total` e non
+  mostra lo sconto; finché la borsa non mostra i prezzi scontati (step 14 e 20) un ordine con una promo attiva viene addebitato
+  **meno** di quanto la borsa mostra, mai di più.
 - [ ] 14. Carrello: `pricing`, parametro `at`, preventivo + test
 - [ ] 15. Menu, catalogo e `GET /api/deals` + test
 
@@ -323,6 +342,10 @@
 **Decisioni che richiedono l'approvazione del proprietario**: elenco in §15.
 
 ## Problemi aperti / note di lavoro
+
+- **2026-12-03 · totale zero (step 13)**: una promo `amount_off` è limitata al subtotale idoneo e un `special_price` può
+  valere 0, quindi un ordine può arrivare a €0,00; il gateway fake lo accetta, Braintree no. Da chiudere allo step 17
+  (validazione del form: prezzo speciale > 0, sconto in euro sotto una soglia) o con un minimo addebitabile nel controller.
 
 - **2026-12-03 · segmenti (step 12), da riprendere**: (1) sul profilo `public` Mario non è `regular` in nessun locale di
   Romiti (lo è nel `full`), mentre §4.4 lo prevede: l'invariante `mario` usa ancora la definizione approssimata «ultimo ordine
