@@ -91,7 +91,7 @@ class VisitorCleanupTest extends TestCase
     private function demoRows(): array
     {
         $out = [];
-        foreach (DemoRows::TABLES as $table) {
+        foreach ([...DemoRows::TABLES, ...DemoRows::PROMOTION_TABLES] as $table) {
             $out[$table] = DB::table($table)->whereNotNull('demo_key')->orderBy('demo_key')->pluck('demo_key')->implode(',');
         }
         $out['lines'] = DB::table('order_plate')->whereIn('order_id', DB::table('orders')->whereNotNull('demo_key')->select('id'))->count();
@@ -172,6 +172,61 @@ class VisitorCleanupTest extends TestCase
         }
         $this->assertSame($demo, $this->demoRows());
         $this->assertSame($ratingBefore - 1, DB::table('restaurants')->where('id', $place)->value('rating_count'), 'the rating is recomputed');
+    }
+
+    private function promotion(int $restaurant, string $at, array $values = []): int
+    {
+        return DB::table('promotions')->insertGetId($values + ['restaurant_id' => $restaurant, 'name' => 'Promo', 'kind' => 'percent',
+            'scope' => 'items', 'value' => 10, 'status' => 'active', 'created_at' => $at, 'updated_at' => $at]);
+    }
+
+    private function redemption(int $promotion, int $order, string $at, array $values = []): int
+    {
+        return DB::table('promotion_redemptions')->insertGetId($values + ['promotion_id' => $promotion, 'order_id' => $order,
+            'discount' => 1.5, 'eligible_subtotal' => 15, 'served_at' => $at, 'status' => 'paid', 'created_at' => $at, 'updated_at' => $at]);
+    }
+
+    // §9.14 steps 1–2 (step 10): redemptions, targets and promotions go first; a promotion with redemptions of orders
+    // that stay, a recent one or a demo one stays; the counters of a promotion that loses redemptions are recomputed
+    public function testPromotionsOfVisitorsAndOldOnesOfTheDemoAccountsGo()
+    {
+        $gone = $this->restaurateur('gone@example.org', self::OLD);
+        $visitorPromo = $this->promotion($gone['restaurant'], self::OLD);
+        DB::table('promotion_targets')->insert(['promotion_id' => $visitorPromo, 'plate_id' => $gone['plate']]);
+        $visitorRedemption = $this->redemption($visitorPromo, $gone['order'], self::OLD);
+        // a visitor whose only recent activity is a promotion edited yesterday stays
+        $busy = $this->restaurateur('busy@example.org', self::OLD);
+        $busyPromo = $this->promotion($busy['restaurant'], self::OLD, ['updated_at' => self::RECENT]);
+
+        $place = DB::table('restaurants')->where('user_id', User::where('email', config('demo.accounts.restaurateur.email'))->value('id'))
+            ->whereNotNull('demo_key')->value('id');
+        $demoOrder = DB::table('orders')->whereNotNull('demo_key')->where('restaurant_id', $place)->value('id');
+        $oldPromo = $this->promotion($place, self::OLD);
+        $softDeleted = $this->promotion($place, self::OLD, ['deleted_at' => self::OLD]);
+        $usedPromo = $this->promotion($place, self::OLD);
+        $this->redemption($usedPromo, $demoOrder, self::OLD);
+        $recentPromo = $this->promotion($place, self::RECENT, ['redemptions_count' => 2, 'discount_total' => 3]);
+        $guestOrder = $this->order(['restaurant_id' => $place], self::OLD);
+        $this->redemption($recentPromo, $guestOrder, self::OLD);
+        $this->redemption($recentPromo, $demoOrder, self::RECENT);
+        $demoPromo = $this->promotion($place, self::OLD, ['demo_key' => 'campaign:test']);
+        $before = $this->demoRows();
+
+        $this->artisan('foodsy:demo:visitors')->assertSuccessful();
+
+        foreach ([$visitorPromo, $oldPromo, $softDeleted] as $id) {
+            $this->assertDatabaseMissing('promotions', ['id' => $id]);
+        }
+        $this->assertDatabaseMissing('promotion_redemptions', ['id' => $visitorRedemption]);
+        $this->assertDatabaseMissing('promotion_targets', ['promotion_id' => $visitorPromo]);
+        foreach ([$busyPromo, $usedPromo, $recentPromo, $demoPromo] as $id) {
+            $this->assertDatabaseHas('promotions', ['id' => $id]);
+        }
+        $this->assertDatabaseHas('users', ['id' => $busy['user']]);
+        $this->assertDatabaseMissing('orders', ['id' => $guestOrder]);
+        $this->assertSame(1, (int) DB::table('promotions')->where('id', $recentPromo)->value('redemptions_count'));
+        $this->assertEquals(1.5, (float) DB::table('promotions')->where('id', $recentPromo)->value('discount_total'));
+        $this->assertSame($before, $this->demoRows());
     }
 
     public function testADryRunCountsAndDeletesNothing()

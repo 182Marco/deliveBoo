@@ -59,8 +59,17 @@ class DemoPruneTest extends TestCase
         $kept = DB::table('orders')->where('created_at', '>=', '2026-10-01')->count();
         $this->assertGreaterThan(20, $prunableIds->count());
         $this->assertNotEmpty($demoReviews);
+        // a demo campaign used by the old demo order: the redemption goes before the order, the campaign stays
+        $campaign = DB::table('promotions')->insertGetId(['restaurant_id' => $demoOrder->restaurant_id, 'name' => 'Campaign', 'kind' => 'percent',
+            'scope' => 'items', 'value' => 10, 'status' => 'active', 'demo_key' => 'campaign:prune', 'created_at' => '2026-09-01 00:00:00', 'updated_at' => '2026-09-01 00:00:00']);
+        DB::table('promotion_redemptions')->insert(['promotion_id' => $campaign, 'order_id' => $demoOrder->id, 'restaurant_id' => $demoOrder->restaurant_id,
+            'discount' => 2, 'eligible_subtotal' => 20, 'served_at' => '2026-09-10 12:00:00', 'status' => 'paid', 'demo_key' => 'redemption:prune',
+            'created_at' => '2026-09-10 12:00:00', 'updated_at' => '2026-09-10 12:00:00']);
 
         Artisan::call('foodsy:demo:maintain');
+
+        $this->assertDatabaseMissing('promotion_redemptions', ['demo_key' => 'redemption:prune']);
+        $this->assertDatabaseHas('promotions', ['id' => $campaign]);
 
         $this->assertSame(0, $this->prunable()->count());
         $this->assertSame(0, DB::table('reviews')->whereIn('id', $demoReviews)->count(), 'demo reviews of pruned orders');
