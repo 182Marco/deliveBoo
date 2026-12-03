@@ -26,11 +26,13 @@
             <h1 class="ui-title">{{ $p('title') }}</h1>
             <p class="ui-muted">{{ $p('lead') }}</p>
         </div>
+        <a class="ui-btn ui-btn--primary" href="{{ route('admin.promotions.create', $restaurant->slug) }}"><x-icon name="plus" /> {{ $p('form.new') }}</a>
     </div>
 
     @if (session('promotionDone'))
         <div class="ui-notice ui-notice--success adm-flash" role="status"><x-icon name="check" /> <p>{{ session('promotionDone') }}</p></div>
-    @elseif (session('promotionError'))
+    @endif
+    @if (session('promotionError'))
         <div class="ui-notice ui-notice--error adm-flash" role="alert">{{ session('promotionError') }}</div>
     @endif
 
@@ -39,6 +41,13 @@
             <img class="ui-empty-mark" src="{{ asset('images/foodsy-mark.svg') }}" alt="">
             <p class="ui-subtitle">{{ $p('emptyTitle') }}</p>
             <p class="ui-muted">{{ $p('emptyText') }}</p>
+            {{-- the first contact is already the quick path: one click on an idea opens the form filled in --}}
+            <p class="adm-legend">{{ $p('form.presets') }}</p>
+            <div class="adm-promo-chips adm-promo-chips--center">
+                @foreach (array_keys(\App\Promotions\PromotionForm::PRESETS) as $key)
+                    <a class="ui-chip" href="{{ route('admin.promotions.create', [$restaurant->slug, 'preset' => $key]) }}">{{ $p('form.preset.'.$key) }}</a>
+                @endforeach
+            </div>
         </div>
     @else
         <nav class="adm-promo-filters" aria-label="{{ $p('filterLabel') }}">
@@ -87,6 +96,7 @@
                         </dl>
 
                         <div class="adm-promo-actions">
+                            <a class="ui-btn ui-btn--outline ui-btn--sm" href="{{ route('admin.promotions.edit', $promotion->id) }}" aria-describedby="promotion-name-{{ $promotion->id }}"><x-icon name="edit" size="16" /> {{ __('partner.common.edit') }}</a>
                             @if ($promotion->status === \App\Promotion::DRAFT)
                                 <form class="adm-inline-form" method="POST" action="{{ route('admin.promotions.activate', $promotion->id) }}">
                                     @csrf

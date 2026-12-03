@@ -78,10 +78,17 @@ Route::prefix('admin')
             Route::put('reviews/reply/{id}', 'reply')->whereNumber('id')->middleware('throttle:30,1')->name('reviews.reply');
             Route::delete('reviews/reply/{id}', 'deleteReply')->whereNumber('id')->middleware('throttle:30,1')->name('reviews.reply.delete');
         });
-        // promotions of a restaurant (PromotionPolicy): list and its actions; forms and reach come with step 17
-        // of .claude/plans/PROMOTIONS_IMPLEMENTATION_PLAN.md
+        // promotions of a restaurant (PromotionPolicy): list, actions, one form for create and edit, reach (JSON)
+        // (.claude/plans/PROMOTIONS_IMPLEMENTATION_PLAN.md §6)
         Route::controller(PromotionController::class)->group(function () {
+            Route::get('promotions/create/{slug}', 'create')->name('promotions.create');
+            Route::get('promotions/edit/{id}', 'edit')->whereNumber('id')->name('promotions.edit');
+            Route::get('promotions/reach/{slug}', 'reach')->middleware('throttle:60,1,promotion-reach')->name('promotions.reach');
             Route::get('promotions/{slug}', 'index')->name('promotions.index');
+            Route::middleware('throttle:30,1,promotions')->group(function () {
+                Route::post('promotions/store/{slug}', 'store')->name('promotions.store');
+                Route::put('promotions/{id}', 'update')->whereNumber('id')->name('promotions.update');
+            });
             Route::middleware('throttle:30,1,promotions')->whereNumber('id')->group(function () {
                 Route::post('promotions/{id}/activate', 'activate')->name('promotions.activate');
                 Route::post('promotions/{id}/pause', 'pause')->name('promotions.pause');

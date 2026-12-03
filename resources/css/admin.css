@@ -1674,3 +1674,295 @@
     align-items: center;
     gap: var(--space-2);
 }
+
+/* ---------- promotion form (admin/promotions/form): one page, two levels, live summary ---------- */
+.adm-promo-chips--center {
+    justify-content: center;
+}
+
+.adm-promo-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.adm-choice-input {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: var(--forest);
+}
+
+.adm-promo-layout {
+    display: grid;
+    gap: var(--space-6);
+    align-items: start;
+}
+
+.adm-promo-main {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+    min-width: 0;
+}
+
+.adm-promo-block {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.adm-promo-value {
+    max-width: 14rem;
+}
+
+.adm-promo-value-input {
+    font-family: var(--font-display);
+    font-size: var(--text-xl);
+    font-weight: var(--weight-bold);
+}
+
+.adm-promo-panel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border-radius: var(--radius-md);
+    background-color: var(--oat);
+}
+
+.adm-promo-plates {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    max-height: 22rem;
+    overflow-y: auto;
+}
+
+.adm-promo-plate-group {
+    display: flex;
+    flex-direction: column;
+}
+
+.adm-promo-plate-course {
+    font-size: var(--text-xs);
+    font-weight: var(--weight-black);
+    letter-spacing: var(--tracking-caps);
+    text-transform: uppercase;
+    color: var(--ink-soft);
+}
+
+.adm-promo-plate {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 44px;
+    border-bottom: 1px solid var(--line-strong);
+    cursor: pointer;
+}
+
+.adm-promo-plate-name {
+    font-size: var(--text-sm);
+}
+
+.adm-promo-plate-price {
+    font-size: var(--text-sm);
+}
+
+.adm-promo-section {
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background-color: var(--surface);
+}
+
+.adm-promo-summary-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+    min-height: 52px;
+    align-items: center;
+    padding: var(--space-3) var(--space-5);
+    font-weight: var(--weight-bold);
+    cursor: pointer;
+}
+
+.adm-promo-section-value {
+    font-weight: var(--weight-medium);
+    color: var(--ink-soft);
+}
+
+.adm-promo-section-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    padding: 0 var(--space-5) var(--space-5);
+}
+
+.adm-promo-audiences {
+    display: grid;
+    gap: var(--space-2);
+}
+
+.adm-promo-audience {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-3) var(--space-4);
+    border: 1.5px solid var(--line-strong);
+    border-radius: var(--radius-md);
+    cursor: pointer;
+}
+
+.adm-promo-audience--on {
+    border-color: var(--forest);
+    background-color: var(--oat);
+}
+
+.adm-promo-audience-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.adm-promo-reach {
+    font-size: var(--text-xs);
+    color: var(--ink-soft);
+    font-variant-numeric: tabular-nums;
+}
+
+.adm-promo-audience-hint {
+    font-size: var(--text-sm);
+    color: var(--ink-soft);
+}
+
+.adm-promo-params {
+    display: grid;
+    gap: var(--space-3);
+}
+
+.adm-promo-shortcuts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+}
+
+.adm-promo-two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.adm-promo-three {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+/* phones: the summary is a bar stuck to the bottom with the sentence and the buttons */
+.adm-promo-aside {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin-inline: calc(var(--space-4) * -1);
+    padding: var(--space-4);
+    border-top: 1px solid var(--line);
+    background-color: var(--surface);
+    box-shadow: var(--shadow-md);
+}
+
+.adm-promo-preview {
+    flex-direction: column;
+    gap: var(--space-1);
+    padding: var(--space-3);
+    border-radius: var(--radius-md);
+    background-color: var(--oat);
+}
+
+.adm-promo-preview-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2);
+}
+
+.adm-promo-preview-name {
+    flex: 1;
+    font-size: var(--text-sm);
+}
+
+.adm-promo-was {
+    font-size: var(--text-sm);
+    color: var(--ink-muted);
+}
+
+.adm-promo-warnings {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.adm-promo-warning {
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-sm);
+    background-color: var(--saffron-soft);
+    color: var(--saffron-ink);
+    font-size: var(--text-sm);
+}
+
+/* phones: only the sentence and the buttons in the bar (after the rules it hides) */
+.adm-promo-aside-extra {
+    display: none;
+}
+
+.adm-promo-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.adm-promo-linkbtn {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    cursor: pointer;
+}
+
+@media (min-width: 600px) {
+    .adm-promo-params {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .adm-promo-three {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+/* from 900px: summary in a column on the right that follows the scroll */
+@media (min-width: 900px) {
+    .adm-promo-layout {
+        grid-template-columns: minmax(0, 1fr) 20rem;
+    }
+
+    .adm-promo-aside {
+        top: calc(var(--header-height) + var(--space-4));
+        bottom: auto;
+        margin-inline: 0;
+        padding: var(--space-5);
+        border: 1px solid var(--line);
+        border-radius: var(--radius-lg);
+        box-shadow: none;
+    }
+
+    .adm-promo-aside-extra {
+        display: flex;
+    }
+
+    .adm-promo-audiences {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}

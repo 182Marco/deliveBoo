@@ -125,6 +125,17 @@ class Promotion extends Model
             ->where(fn (Builder $q) => $q->whereNull('budget')->orWhereColumn('discount_total', '<', 'budget'));
     }
 
+    /** active promotions of a restaurant that are live or scheduled at $now: they count towards max_live_per_restaurant */
+    public static function liveCount(int $restaurantId, ?int $except = null, ?CarbonInterface $now = null): int
+    {
+        $now ??= now();
+
+        return self::where('restaurant_id', $restaurantId)->where('status', self::ACTIVE)
+            ->when($except !== null, fn (Builder $q) => $q->whereKeyNot($except))->get()
+            ->filter(fn (Promotion $p) => in_array($p->state($now), [self::LIVE, self::SCHEDULED], true))
+            ->count();
+    }
+
     // rules frozen after the first redemption (§2.4): only name, end, limits and status may change
     public function isLocked(): bool
     {

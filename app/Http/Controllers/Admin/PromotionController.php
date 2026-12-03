@@ -3,15 +3,20 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\StorePromotionRequest;
 use App\Promotion;
 use App\PromotionRedemption;
 use App\PromotionTarget;
+use App\Promotions\Audience;
+use App\Promotions\PromotionForm;
 use App\Promotions\PromotionSummary;
 use App\Restaurant;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
@@ -19,7 +24,9 @@ use Illuminate\View\View;
  * Partner hub: the promotions of one restaurant (.claude/plans/PROMOTIONS_IMPLEMENTATION_PLAN.md §6.1–§6.2) and the
  * actions of the list: activate, pause, resume, duplicate, delete. Every action goes through PromotionPolicy@manage
  * (owner of the restaurant, not banned), otherwise admin/notYours/promotion. The derived state (scheduled, live,
- * expired, exhausted) comes from Promotion::state(), never stored. Create and edit forms: step 17.
+ * expired, exhausted) comes from Promotion::state(), never stored. Create and edit: one page in two levels (§6.3),
+ * fields and presets in PromotionForm, validation and server defaults in StorePromotionRequest; reach = JSON of the
+ * customers per segment for the form (numbers only, never names, §4.2).
  */
 class PromotionController extends Controller
 {
@@ -72,6 +79,98 @@ class PromotionController extends Controller
             'counts' => $counts,
             'filter' => $filter,
         ]);
+    }
+
+    public function create(Request $request, string $slug): View
+    {
+        $restaurant = Restaurant::where('slug', $slug)->firstOrFail();
+        if ($request->user()->cannot('manage', $restaurant)) {
+            return view('admin.notYours.promotion');
+        }
+        $preset = array_key_exists((string) $request->query('preset'), PromotionForm::PRESETS) ? (string) $request->query('preset') : null;
+
+        return $this->form($restaurant, null, $preset !== null ? PromotionForm::presets()[$preset] : PromotionForm::DEFAULTS, $preset);
+    }
+
+    public function store(StorePromotionRequest $request, string $slug): RedirectResponse
+    {
+        $restaurant = $request->restaurant();
+        $fields = $request->fields();
+
+        [$promotion, $activated] = DB::transaction(function () use ($restaurant, $fields) {
+            $promotion = $restaurant->promotions()->make(PromotionForm::attributes($fields));
+            $promotion->name = $fields['name'] !== '' ? $fields['name'] : '…';
+            $promotion->status = Promotion::DRAFT;
+            $activated = $fields['intent'] === 'activate' && $this->activateIfRoom($promotion);
+            $promotion->save();
+            $promotion->targets()->createMany(PromotionForm::targets($fields));
+            if ($fields['name'] === '') {
+                $promotion->name = $this->generatedName($promotion);
+                $promotion->save();
+            }
+
+            return [$promotion, $activated];
+        });
+
+        return $this->saved($promotion, $fields['intent'] === 'activate' && ! $activated, $activated, 'created');
+    }
+
+    public function edit(Request $request, int $id): View
+    {
+        $promotion = Promotion::with('targets.plate', 'restaurant')->findOrFail($id);
+        if ($request->user()->cannot('manage', $promotion)) {
+            return view('admin.notYours.promotion');
+        }
+
+        return $this->form($promotion->restaurant, $promotion, PromotionForm::fromPromotion($promotion), null);
+    }
+
+    public function update(StorePromotionRequest $request, int $id): RedirectResponse
+    {
+        $promotion = $request->promotion();
+        $fields = $request->fields();
+        $locked = $promotion->isLocked();
+
+        $activated = DB::transaction(function () use ($promotion, $fields, $locked) {
+            $attributes = PromotionForm::attributes($fields);
+            // a used promotion changes only its name, its end and its limits (§2.4)
+            $promotion->fill($locked ? array_intersect_key($attributes, array_flip(['ends_at', 'max_redemptions', 'max_per_customer', 'budget'])) : $attributes);
+            $activated = $fields['intent'] === 'activate' && $promotion->status === Promotion::DRAFT && $this->activateIfRoom($promotion);
+            if (! $locked) {
+                $promotion->targets()->delete();
+                $promotion->targets()->createMany(PromotionForm::targets($fields));
+                $promotion->load('targets.plate');
+            }
+            $promotion->name = $fields['name'] !== '' ? $fields['name'] : $this->generatedName($promotion);
+            $promotion->save();
+
+            return $activated;
+        });
+
+        return $this->saved($promotion, $fields['intent'] === 'activate' && ! $activated && $promotion->status === Promotion::DRAFT, $activated, 'saved');
+    }
+
+    /**
+     * customers per segment of the restaurant for the form, with the euro cutoff of the spending segments; ?audience=
+     * and ?params[...] count one segment with its own parameters. Default counts are cached like the analytics.
+     */
+    public function reach(Request $request, string $slug): JsonResponse
+    {
+        $restaurant = Restaurant::where('slug', $slug)->firstOrFail();
+        abort_if($request->user()->cannot('manage', $restaurant), 403);
+
+        $segment = (string) $request->query('audience');
+        $params = is_array($request->query('params')) ? array_filter($request->query('params'), 'is_numeric') : [];
+        $overrides = in_array($segment, Audience::SEGMENTS, true) && $params !== [] ? [$segment => $params] : [];
+        $count = fn () => Audience::members($restaurant->id, now(), $overrides, 0);
+        $members = $overrides === []
+            ? Cache::remember("promotions:reach:r{$restaurant->id}:".now()->utc()->format('Y-m-d\\TH'), (int) config('platform.cache_seconds', 600), $count)
+            : $count();
+
+        return response()->json(['segments' => array_map(fn (array $m) => [
+            'count' => $m['count'],
+            'cutoff' => $m['cutoff'] === null ? null : round($m['cutoff'] / 100, 2),
+        ], $members)]);
     }
 
     public function activate(Request $request, int $id): RedirectResponse|View
@@ -142,7 +241,7 @@ class PromotionController extends Controller
         $going = DB::transaction(function () use ($promotion, $max) {
             // the restaurant row serialises two activations of the same place
             Restaurant::whereKey($promotion->restaurant_id)->lockForUpdate()->first();
-            if ($promotion->status !== Promotion::ACTIVE && $this->liveCount($promotion->restaurant, $promotion->id) >= $max) {
+            if ($promotion->status !== Promotion::ACTIVE && Promotion::liveCount($promotion->restaurant_id, $promotion->id) >= $max) {
                 return false;
             }
             $promotion->status = $promotion->status === Promotion::ACTIVE ? Promotion::PAUSED : Promotion::ACTIVE;
@@ -159,14 +258,53 @@ class PromotionController extends Controller
         return $this->back($promotion->restaurant, $done, $promotion->name);
     }
 
-    /** active promotions that are live or scheduled (they count towards max_live_per_restaurant) */
-    private function liveCount(Restaurant $restaurant, int $except): int
+    /** the create / edit page */
+    private function form(Restaurant $restaurant, ?Promotion $promotion, array $fields, ?string $preset): View
     {
-        $now = now();
+        $plates = $restaurant->plates()->orderBy('name')->get(['id', 'name', 'price', 'course']);
 
-        return $restaurant->promotions()->where('status', Promotion::ACTIVE)->whereKeyNot($except)->get()
-            ->filter(fn (Promotion $p) => in_array($p->state($now), [Promotion::LIVE, Promotion::SCHEDULED], true))
-            ->count();
+        return view('admin.promotions.form', [
+            'restaurant' => $restaurant,
+            'promotion' => $promotion,
+            'fields' => $fields,
+            'preset' => $preset,
+            'locked' => $promotion?->isLocked() ?? false,
+            'courses' => StorePromotionRequest::coursesOf($restaurant),
+            'plates' => $plates,
+            'others' => Promotion::liveCount($restaurant->id, $promotion?->id),
+            'summary' => PromotionSummary::parts($promotion ?? PromotionForm::toModel($restaurant, $fields)),
+            'presets' => PromotionForm::presets(),
+        ]);
+    }
+
+    /** activates $promotion if the restaurant has room for one more live promotion (caller holds the transaction) */
+    private function activateIfRoom(Promotion $promotion): bool
+    {
+        Restaurant::whereKey($promotion->restaurant_id)->lockForUpdate()->first();
+        if (Promotion::liveCount($promotion->restaurant_id, $promotion->id) >= (int) config('promotions.max_live_per_restaurant')) {
+            return false;
+        }
+        $promotion->status = Promotion::ACTIVE;
+        $promotion->activated_at ??= now();
+
+        return true;
+    }
+
+    // «−20% on the whole menu», cut to the 80 characters of the column
+    private function generatedName(Promotion $promotion): string
+    {
+        return mb_substr(PromotionSummary::parts($promotion)['headline'], 0, 80);
+    }
+
+    private function saved(Promotion $promotion, bool $refused, bool $activated, string $done): RedirectResponse
+    {
+        $redirect = redirect()->to(route('admin.promotions.index', $promotion->restaurant->slug).'#promotion-'.$promotion->id);
+        if ($refused) {
+            return $redirect->with('promotionDone', __('partner.promotions.flash.created', ['name' => $promotion->name]))
+                ->with('promotionError', __('partner.promotions.flash.tooMany', ['count' => (int) config('promotions.max_live_per_restaurant')]));
+        }
+
+        return $redirect->with('promotionDone', __('partner.promotions.flash.'.($activated ? 'activated' : $done), ['name' => $promotion->name]));
     }
 
     /** uses, discounts and value of the paid orders of each promotion, from the redemptions (§8) */
