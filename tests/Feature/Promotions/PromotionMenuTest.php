@@ -75,7 +75,7 @@ class PromotionMenuTest extends TestCase
         $this->assertSame([[
             'id' => $promotion->id, 'name' => 'Twenty', 'kind' => 'percent', 'scope' => 'items', 'value' => 20, 'percent' => 20,
             'audience' => 'all', 'min_subtotal' => null, 'min_items' => null, 'stackable' => false,
-            'targets' => ['plates' => [], 'courses' => [], 'excluded_plates' => [], 'excluded_courses' => []],
+            'targets' => ['plates' => [], 'courses' => [], 'excluded_plates' => [], 'excluded_courses' => []], 'course_names' => [],
             'starts_at' => null, 'ends_at' => null, 'weekdays' => 127, 'time_from' => null, 'time_to' => null, 'ends_today' => false,
             'locked' => false, 'for_you' => false, 'applies' => true,
         ]], $menu['promotions']);

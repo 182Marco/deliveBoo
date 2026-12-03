@@ -446,6 +446,38 @@
             "loadError": { "en": "We could not load the reviews.", "it": "Non siamo riusciti a caricare le recensioni.", "de": "Wir konnten die Bewertungen nicht laden.", "fr": "Impossible de charger les avis.", "es": "No hemos podido cargar las reseñas." },
             "retry": { "en": "Try again", "it": "Riprova", "de": "Erneut versuchen", "fr": "Réessayer", "es": "Reintentar" },
             "noRating": { "en": "New on Foodsy", "it": "Novità su Foodsy", "de": "Neu bei Foodsy", "fr": "Nouveau sur Foodsy", "es": "Nuevo en Foodsy" }
+        },
+        "deals": {
+            "eyebrow": { "en": "Valid today", "it": "Validi oggi", "de": "Heute gültig", "fr": "Valables aujourd'hui", "es": "Válidas hoy" },
+            "title": { "en": "Deals", "it": "Offerte", "de": "Angebote", "fr": "Offres", "es": "Ofertas" },
+            "previous": { "en": "Previous deals", "it": "Offerte precedenti", "de": "Vorherige Angebote", "fr": "Offres précédentes", "es": "Ofertas anteriores" },
+            "next": { "en": "Next deals", "it": "Offerte successive", "de": "Nächste Angebote", "fr": "Offres suivantes", "es": "Ofertas siguientes" },
+            "badge": {
+                "percent": { "en": "−:value%", "it": "−:value%", "de": "−:value %", "fr": "−:value %", "es": "−:value %" },
+                "amount": { "en": ":amount off", "it": "−:amount", "de": "−:amount", "fr": "−:amount", "es": "−:amount" },
+                "special": { "en": "Special price", "it": "Prezzo speciale", "de": "Sonderpreis", "fr": "Prix spécial", "es": "Precio especial" }
+            },
+            "on": {
+                "menu": { "en": "On the whole menu", "it": "Su tutto il menu", "de": "Auf das ganze Menü", "fr": "Sur toute la carte", "es": "En toda la carta" },
+                "order": { "en": "On the whole order", "it": "Su tutto l'ordine", "de": "Auf die ganze Bestellung", "fr": "Sur toute la commande", "es": "En todo el pedido" },
+                "courses": { "en": "On :list", "it": "Su :list", "de": "Auf :list", "fr": "Sur :list", "es": "En :list" },
+                "plates": { "en": "On :count dish|On :count dishes", "it": "Su :count piatto|Su :count piatti", "de": "Auf :count Gericht|Auf :count Gerichte", "fr": "Sur :count plat|Sur :count plats", "es": "En :count plato|En :count platos" }
+            },
+            "except": { "en": "except :list", "it": "escluso :list", "de": "außer :list", "fr": "sauf :list", "es": "excepto :list" },
+            "minSubtotal": { "en": "min. order :amount", "it": "ordine min. :amount", "de": "Mindestbestellung :amount", "fr": "commande min. :amount", "es": "pedido mín. :amount" },
+            "minItems": { "en": "from :count item|from :count items", "it": "da :count articolo|da :count articoli", "de": "ab :count Artikel|ab :count Artikeln", "fr": "dès :count article|dès :count articles", "es": "desde :count artículo|desde :count artículos" },
+            "endsToday": { "en": "Ends today", "it": "Finisce oggi", "de": "Endet heute", "fr": "Se termine aujourd'hui", "es": "Termina hoy" },
+            "startsAt": { "en": "From :time", "it": "Dalle :time", "de": "Ab :time", "fr": "Dès :time", "es": "Desde las :time" },
+            "hours": { "en": ":from–:to", "it": ":from–:to", "de": ":from–:to", "fr": ":from–:to", "es": ":from–:to" },
+            "until": { "en": "until :date", "it": "fino al :date", "de": "bis :date", "fr": "jusqu'au :date", "es": "hasta el :date" },
+            "forYou": { "en": "For you", "it": "Per te", "de": "Für dich", "fr": "Pour vous", "es": "Para ti" },
+            "stripTitle": { "en": "Offers at this restaurant", "it": "Offerte di questo locale", "de": "Angebote dieses Restaurants", "fr": "Offres de ce restaurant", "es": "Ofertas de este local" },
+            "locked": { "en": "Log in to unlock", "it": "Accedi per sbloccare", "de": "Anmelden zum Freischalten", "fr": "Connectez-vous pour débloquer", "es": "Inicia sesión para desbloquear" },
+            "lockedTitle": { "en": "Log in to unlock this offer", "it": "Accedi per sbloccare questa offerta", "de": "Melde dich an, um dieses Angebot freizuschalten", "fr": "Connectez-vous pour débloquer cette offre", "es": "Inicia sesión para desbloquear esta oferta" },
+            "reserved": { "en": "Reserved for some customers", "it": "Riservata ad alcuni clienti", "de": "Nur für bestimmte Kunden", "fr": "Réservée à certains clients", "es": "Reservada a algunos clientes" },
+            "notNow": { "en": "Not valid at your departure time", "it": "Non valida all'orario di partenza scelto", "de": "Zur gewählten Abfahrtszeit nicht gültig", "fr": "Non valable à l'heure de départ choisie", "es": "No válida a la hora de salida elegida" },
+            "conditional": { "en": "Conditions apply", "it": "Con condizioni", "de": "Bedingungen gelten", "fr": "Sous conditions", "es": "Con condiciones" },
+            "wasNow": { "en": "Was :was, now :now", "it": "Prima :was, ora :now", "de": "Vorher :was, jetzt :now", "fr": "Avant :was, maintenant :now", "es": "Antes :was, ahora :now" }
         }
     },
     "partner": {

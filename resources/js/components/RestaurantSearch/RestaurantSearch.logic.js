@@ -2,7 +2,7 @@ import { nextTick } from "vue";
 import { FoodImage } from "../FoodImage";
 import { Icon } from "../Icon";
 import { searchRestaurants } from "../../api";
-import { debounce, t } from "../../utils";
+import { dealBadge, debounce, t } from "../../utils";
 import { highlightParts, isSearchable, normalizeQuery, ratingLabel, resultMeta, resultsMessage } from "./RestaurantSearch.utils.js";
 
 // pause in typing before asking the server: short enough to feel instant, long enough
@@ -60,6 +60,8 @@ const restaurantSearchLogic = {
         t,
         highlight: highlightParts,
         meta: resultMeta,
+        // the best offer of the place usable today (App\Promotions\Deals)
+        badge: deal => dealBadge(deal, t),
         rating: ratingLabel,
         optionId: i => `restaurant-search-option-${i}`,
         async openSearch() {

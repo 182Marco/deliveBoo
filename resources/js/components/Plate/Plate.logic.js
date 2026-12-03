@@ -3,7 +3,7 @@ import { FoodImage } from "../FoodImage";
 import { Icon } from "../Icon";
 import { QuantityStepper } from "../QuantityStepper";
 import { SaveButton } from "../SaveButton";
-import { canAddPlate, formatPrice, isCustomizable, lineKey, optionsLabels, t } from "../../utils";
+import { canAddPlate, dealBadge, formatPrice, isCustomizable, lineKey, optionsLabels, t } from "../../utils";
 
 // one dish of the menu; the "one restaurant per order" warning lives once in RestMenu
 const plateLogic = {
@@ -14,7 +14,19 @@ const plateLogic = {
     },
     computed: {
         ...mapGetters(["lineQuantity", "cartRestaurant", "variantsOf"]),
-        ...mapState(["cartMode"]),
+        ...mapState(["cartMode", "restaurant"]),
+        // price of one plain portion with the offer of the dish at the departure of the bag (API), null = none
+        promo() {
+            return this.plate.promo ?? null;
+        },
+        promoPrice() {
+            return formatPrice(this.promo.price);
+        },
+        // badge of the offer that gives that price, from the promotions of the open restaurant
+        promoBadge() {
+            const offer = this.promo && (this.restaurant.promotions ?? []).find(p => p.id === this.promo.promotion_id);
+            return offer ? dealBadge(offer, t) : "";
+        },
         // something to leave out or to add (.claude/plans/PIANO_PERSONALIZZAZIONE.md); the local cart has no customisation
         customizable() {
             return this.cartMode === "server" && isCustomizable(this.plate);

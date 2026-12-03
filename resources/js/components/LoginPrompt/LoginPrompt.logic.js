@@ -23,7 +23,9 @@ const loginPromptLogic = {
         loginHref() {
             return loginUrl(this.back);
         },
+        // a heart names what it saves; an offer for registered customers brings its own title
         title() {
+            if (this.loginPrompt?.title) return this.loginPrompt.title;
             return this.loginPrompt?.name ? t("saved.promptTitle", { name: this.loginPrompt.name }) : t("saved.guestTitle");
         }
     },

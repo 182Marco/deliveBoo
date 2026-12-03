@@ -125,6 +125,13 @@
     white-space: nowrap;
 }
 
+/* the price before an offer, struck next to the new one */
+.ui-price--was {
+    color: var(--ink-muted);
+    font-weight: var(--weight-medium);
+    text-decoration: line-through;
+}
+
 .ui-sr-only {
     position: absolute;
     width: 1px;
@@ -467,6 +474,12 @@
     background-color: transparent;
     box-shadow: inset 0 0 0 1px var(--line);
     color: var(--ink-muted);
+}
+
+/* an offer (promotions): paprika with white text passes AA, the official orange would not */
+.ui-badge--deal {
+    background-color: var(--brand-strong);
+    color: var(--ink-inverse);
 }
 
 /* attention, not an error: a restaurant closed right now (orders still accepted) */

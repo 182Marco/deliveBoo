@@ -19,12 +19,16 @@ const REST = { id: 7, name: "Mc Donald's", slug: "mc-donalds", city: "Modena", a
 const PLATE = { id: 11, name: "Fries", price: 2.5, restaurant_id: 7, description: "d", ingredients: "i", img: "https://example.com/p.jpg", visible: 1 };
 const ORDER = { id: 42, placed_at: "2026-11-20T19:30:00+01:00", delivered_at: "2026-11-20T20:05:00+01:00", price: 7.5, status: "paid", fulfillment_status: "delivered", address: "Langstrasse 1", restaurant: { name: "Mc Donald's", slug: "mc-donalds", img: null }, lines: [{ name: "Fries", quantity: 3, unit_price: 2.5 }], review: null, can_review: true };
 const REVIEWS = { summary: { average: 4.2, count: 2, distribution: { 5: 1, 4: 1, 3: 0, 2: 0, 1: 0 } }, reviews: { data: [{ id: 1, rating: 5, comment: "Hot food, quick rider.", created_at: "2026-11-20T21:00:00+01:00", author: { name: "Anna B.", avatar_seed: "user-1", avatar_overrides: {} }, reply: "Thank you!", replied_at: null }], current_page: 1, last_page: 1, per_page: 4, total: 1 } };
+// an offer as App\Promotions\Deals sends it (home card, restaurant page) and a dish priced with it
+const DEAL = { id: 3, name: "Pizza week", kind: "percent", scope: "items", value: 20, percent: 20, audience: "all", min_subtotal: 25, min_items: null, stackable: false, targets: { plates: [], courses: ["pizza"], excluded_plates: [], excluded_courses: [] }, course_names: { pizza: "Pizza" }, starts_at: null, ends_at: null, weekdays: 31, time_from: "18:00", time_to: "20:00", ends_today: false, for_you: false, now: false };
+const PROMO_PLATE = { ...PLATE, id: 12, promo: { promotion_id: 3, price: 2, discount: 0.5, conditional: true } };
 const PAGE = (data) => ({ data, current_page: 1, last_page: 2, per_page: 4, total: 5 });
 
 function api(url) {
     if (url === "/api/types") return { data: { types: [{ id: 1, name: "Fast Food", img: "https://example.com/t.jpg" }] } };
     if (url === "/api/restaurantsTopRated") return { data: [REST] };
-    if (url.startsWith("/api/restaurantsMenu/")) return { data: { rating: { average: 4.2, count: 12 }, location: REST, types: ["Fast Food"], menu: PAGE([PLATE]) } };
+    if (url.startsWith("/api/restaurantsMenu/")) return { data: { rating: { average: 4.2, count: 12 }, location: REST, types: ["Fast Food"], menu: PAGE([PLATE, PROMO_PLATE]), promotions: [{ ...DEAL, locked: false, applies: true }, { ...DEAL, id: 4, audience: "new", locked: true, applies: true }] } };
+    if (url === "/api/deals") return { data: [{ restaurant: { ...REST, types: ["Fast Food"] }, deal: DEAL }] };
     if (/^\/api\/restaurants\/[^/]+\/reviews$/.test(url)) return { data: REVIEWS };
     if (url.startsWith("/api/restaurants/")) return { data: PAGE([REST]) };
     if (url === "/api/me") return { data: { user: null } };
@@ -94,6 +98,20 @@ describe("every SPA route renders without Vue warnings", () => {
         expect(axios.get).toHaveBeenCalledWith("/api/types");
         expect(axios.get).toHaveBeenCalledWith("/api/restaurantsTopRated");
         expect(wrapper.text()).toContain("Mc Donald's");
+        // the offers of today right after the hero, labels written by the site
+        const deals = wrapper.find("#deals");
+        expect(deals.exists()).toBe(true);
+        expect(deals.text()).toContain("−20%");
+        expect(deals.text()).toContain("On Pizza");
+        expect(deals.text()).toContain("min. order €25");
+        expect(deals.text()).toContain("From 18:00");
+        wrapper.unmount();
+    });
+
+    it("home hides the deals section without offers", async () => {
+        axios.get.mockImplementation(url => Promise.resolve(url === "/api/deals" ? { data: [] } : api(url)));
+        const wrapper = await render("/");
+        expect(wrapper.find("#deals").exists()).toBe(false);
         wrapper.unmount();
     });
 
@@ -110,6 +128,15 @@ describe("every SPA route renders without Vue warnings", () => {
         const wrapper = await render("/chosen-restaurant-menu-and-details/mc-donalds");
         expect(axios.get).toHaveBeenCalledWith("/api/restaurantsMenu/mc-donalds?page=1");
         expect(wrapper.text()).toContain("Fries");
+        // offers under the hero: a guest is invited to log in for the reserved one
+        expect(wrapper.text()).toContain("Offers at this restaurant");
+        expect(wrapper.text()).toContain("Mon–Fri · 18:00–20:00");
+        expect(wrapper.text()).toContain("Log in to unlock");
+        // the dish priced by the API: struck menu price, offer price, badge of its promotion
+        expect(wrapper.find("s.ui-price--was").text()).toBe("€2.50");
+        expect(wrapper.text()).toContain("Was €2.50, now €2.00");
+        expect(wrapper.find(".dish-flag--deal").text()).toBe("−20%");
+        expect(wrapper.text()).toContain("Conditions apply");
         wrapper.unmount();
     });
 });

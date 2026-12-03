@@ -120,4 +120,18 @@ class DealsTest extends TestCase
         $this->promotion($this->place('Il cacciatore'));
         $this->assertCount(1, $this->deals());
     }
+
+    // the categories come with their names in the language of the request (cookie foodsy_locale)
+    public function testCourseNamesInTheLanguageOfTheVisitor()
+    {
+        $mc = $this->place("Mc Donald's");
+        $promotion = $this->promotion($mc);
+        $promotion->targets()->createMany([['course' => 'burger', 'excluded' => false], ['course' => 'soft_drink', 'excluded' => true]]);
+
+        $deal = $this->deals()[0]['deal'];
+        $this->assertSame(['burger'], $deal['targets']['courses']);
+        $this->assertSame(['burger' => 'Burger', 'soft_drink' => 'Soft drink'], $deal['course_names']);
+        $it = $this->withCredentials()->withUnencryptedCookie('foodsy_locale', 'it')->getJson('/api/deals')->json('0.deal.course_names');
+        $this->assertSame('Bibita', $it['soft_drink']);
+    }
 }

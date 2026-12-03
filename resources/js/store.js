@@ -575,9 +575,11 @@ const actions = {
             commit("setUser", null);
         }
     },
-    getMenuAndDetails: async ({ commit }, { slug, page }) => {
+    // with the departure chosen in the bag for this restaurant, the offers and promo prices are those valid then
+    getMenuAndDetails: async ({ commit, state }, { slug, page }) => {
         try {
-            const restaurant = await fetchRestaurantMenu(slug, page);
+            const at = state.departure?.slug === slug ? state.departure.at : null;
+            const restaurant = await fetchRestaurantMenu(slug, page, at);
             commit("fillRest", restaurant);
             commit("setMenuPagination", toPagination(restaurant.menu));
         } catch (error) {

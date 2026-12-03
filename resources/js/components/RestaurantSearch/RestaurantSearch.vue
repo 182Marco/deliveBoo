@@ -84,6 +84,7 @@
                                         </span>
                                         <span class="search-meta">{{ meta(rest) }}</span>
                                     </span>
+                                    <span v-if="rest.deal" class="ui-badge ui-badge--deal search-deal">{{ badge(rest.deal) }}</span>
                                     <span :class="rest.average ? 'search-rating' : 'search-rating search-rating--new'">
                                         <Icon v-if="rest.average" name="star" :size="14" filled class="search-star" />
                                         <span v-if="rest.average" class="ui-sr-only">{{ t("search.rated") }}</span>

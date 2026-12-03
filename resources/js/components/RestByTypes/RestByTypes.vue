@@ -14,7 +14,10 @@
             <ul class="results-grid">
                 <li v-for="(rest, i) in restByTypes" :key="`restaurant_index${i}`" class="rest-item">
                     <router-link :to="menuRoute(rest)" class="rest-card">
-                        <FoodImage class="rest-photo" :src="rest.img" :alt="rest.name" />
+                        <div class="rest-media">
+                            <FoodImage class="rest-photo" :src="rest.img" :alt="rest.name" />
+                            <span v-if="rest.deal" class="ui-badge ui-badge--deal rest-deal">{{ badge(rest.deal) }}</span>
+                        </div>
                         <div class="rest-body">
                             <h3 class="rest-name">{{ rest.name }}</h3>
                             <p class="rest-meta">

@@ -74,6 +74,14 @@
     font-variant-numeric: tabular-nums;
 }
 
+.fav-deal {
+    position: absolute;
+    bottom: var(--space-3);
+    left: var(--space-3);
+    min-height: 32px;
+    font-size: var(--text-sm);
+}
+
 .fav-name {
     font-size: var(--text-lg);
     line-height: var(--leading-snug);

@@ -3,7 +3,7 @@ import { FoodImage } from "../FoodImage";
 import { Icon } from "../Icon";
 import { PaginateEl } from "../PaginateEl";
 import { SaveButton } from "../SaveButton";
-import { t } from "../../utils";
+import { dealBadge, t } from "../../utils";
 
 const restByTypesLogic = {
     name: "RestByTypes",
@@ -14,6 +14,8 @@ const restByTypesLogic = {
     },
     methods: {
         menuRoute: rest => ({ name: "restMenu", params: { slug: rest.slug } }),
+        // the best offer of the place usable today (App\Promotions\Deals), in the language of the page
+        badge: deal => dealBadge(deal, t),
         t
     }
 };

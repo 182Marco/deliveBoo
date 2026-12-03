@@ -1,12 +1,12 @@
 import { mapActions, mapGetters, mapState } from "vuex";
-import { FoodImage, Icon, OrderSummary, PaginateEl, Plate, RestReviews, SaveButton, StarsBox, Warning } from "../../components";
+import { FoodImage, Icon, OrderSummary, PaginateEl, Plate, PromoStrip, RestReviews, SaveButton, StarsBox, Warning } from "../../components";
 import { currentLocale, formatPrice, t, whenLabel } from "../../utils";
 
 const restMenuLogic = {
     name: "RestMenu",
-    components: { FoodImage, Icon, OrderSummary, PaginateEl, Plate, RestReviews, SaveButton, StarsBox, Warning },
+    components: { FoodImage, Icon, OrderSummary, PaginateEl, Plate, PromoStrip, RestReviews, SaveButton, StarsBox, Warning },
     computed: {
-        ...mapState(["restaurant", "menuPagination", "warn"]),
+        ...mapState(["restaurant", "menuPagination", "warn", "departure"]),
         ...mapGetters(["cartCount", "cartAmount"]),
         // stored average (arithmetic mean) and number of counted reviews; null average = no reviews yet
         rating() {
@@ -31,6 +31,13 @@ const restMenuLogic = {
         // the page is reused when only the slug changes (e.g. a restaurant picked from the header search)
         "$route.params.slug"(slug) {
             if (slug) this.getMenuAndDetails({ page: 1, slug });
+        },
+        // another departure in the bag: offers and promo prices of the page are those valid then
+        departure(next, previous) {
+            const slug = this.$route.params.slug;
+            if (next?.slug === slug || previous?.slug === slug) {
+                this.getMenuAndDetails({ page: this.menuPagination.current ?? 1, slug });
+            }
         }
     },
     methods: {

@@ -31,6 +31,7 @@
                         <div class="fav-media">
                             <FoodImage class="fav-photo" :src="rest.img" :alt="rest.name" />
                             <span class="fav-rank" aria-hidden="true">{{ rank(i) }}</span>
+                            <span v-if="rest.deal" class="ui-badge ui-badge--deal fav-deal">{{ badge(rest.deal) }}</span>
                         </div>
                         <h3 class="fav-name">
                             <span class="ui-sr-only">{{ t("top.number", { n: i + 1 }) }}</span>

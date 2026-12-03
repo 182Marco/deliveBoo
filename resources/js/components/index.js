@@ -1,6 +1,7 @@
 export { AccountMenu } from "./AccountMenu";
 export { CartNotice } from "./CartNotice";
 export { Content } from "./Content";
+export { DealsSection } from "./DealsSection";
 export { DemoHint } from "./DemoHint";
 export { Flag } from "./Flag";
 export { FoodImage } from "./FoodImage";
@@ -16,6 +17,7 @@ export { MenuMobile } from "./MenuMobile";
 export { OrderSummary } from "./OrderSummary";
 export { PaginateEl } from "./PaginateEl";
 export { Plate } from "./Plate";
+export { PromoStrip } from "./PromoStrip";
 export { PlateCustomizer } from "./PlateCustomizer";
 export { QuantityStepper } from "./QuantityStepper";
 export { DepartureBox } from "./DepartureBox";

@@ -3,7 +3,7 @@ import { Icon } from "../Icon";
 import { SaveButton } from "../SaveButton";
 import { StarsBox } from "../StarsBox";
 import { fetchTopRated } from "../../api";
-import { t } from "../../utils";
+import { dealBadge, t } from "../../utils";
 import { rankLabel } from "./TopRated.utils.js";
 
 // share of the visible rail moved by the arrows
@@ -26,6 +26,7 @@ const topRatedLogic = {
     methods: {
         menuRoute: rest => ({ name: "restMenu", params: { slug: rest.slug } }),
         rank: rankLabel,
+        badge: deal => dealBadge(deal, t),
         t,
         // the rail stays swipeable; the arrows help mouse users
         scrollRail(direction) {

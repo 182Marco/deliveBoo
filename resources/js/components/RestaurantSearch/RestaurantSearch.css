@@ -194,6 +194,12 @@
     text-underline-offset: 4px;
 }
 
+.search-deal {
+    flex-shrink: 0;
+    min-height: 22px;
+    padding: 0 var(--space-2);
+}
+
 .search-meta {
     overflow: hidden;
     font-size: var(--text-sm);

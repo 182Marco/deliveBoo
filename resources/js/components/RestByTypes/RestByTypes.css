@@ -27,6 +27,18 @@
     right: var(--space-3);
 }
 
+.rest-media {
+    position: relative;
+}
+
+.rest-deal {
+    position: absolute;
+    top: var(--space-3);
+    left: var(--space-3);
+    min-height: 32px;
+    font-size: var(--text-sm);
+}
+
 .rest-photo {
     aspect-ratio: 3 / 2;
     border-radius: var(--radius-lg);

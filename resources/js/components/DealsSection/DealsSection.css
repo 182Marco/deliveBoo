@@ -1,0 +1,108 @@
+/* home section «Deals»: on paper (the green band stays to Guest favourites), rail below 1200px, 4 columns from there */
+.deals {
+    padding-block: var(--section) 0;
+    scroll-margin-top: var(--header-height);
+}
+
+.deals-controls {
+    display: none;
+    gap: var(--space-2);
+}
+
+.deals-rail {
+    grid-auto-columns: min(78vw, 296px);
+    gap: var(--space-5);
+}
+
+/* the item places the heart over the photo and lifts on hover with its card */
+.deal-item {
+    position: relative;
+    transition: transform var(--duration) var(--ease);
+}
+
+.deal-item:hover {
+    transform: translateY(-4px);
+}
+
+.deal {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    height: 100%;
+    border-radius: var(--radius-lg);
+}
+
+.deal-media {
+    position: relative;
+    margin-bottom: var(--space-2);
+}
+
+.deal-photo {
+    aspect-ratio: 3 / 2;
+    border-radius: var(--radius-lg);
+}
+
+.deal-badge {
+    position: absolute;
+    top: var(--space-3);
+    left: var(--space-3);
+    min-height: 32px;
+    font-size: var(--text-sm);
+}
+
+.deal-save {
+    position: absolute;
+    top: var(--space-3);
+    right: var(--space-3);
+}
+
+.deal-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-2);
+}
+
+.deal-name {
+    font-size: var(--text-lg);
+    line-height: var(--leading-snug);
+}
+
+.deal-target {
+    font-weight: var(--weight-bold);
+}
+
+.deal-conditions {
+    font-size: var(--text-sm);
+    color: var(--ink-soft);
+}
+
+.deal-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-top: auto;
+    padding-top: var(--space-1);
+}
+
+@media (min-width: 900px) {
+    .deals-controls {
+        display: flex;
+    }
+}
+
+@media (min-width: 1200px) {
+    .deals-controls {
+        display: none;
+    }
+
+    .deals-rail {
+        grid-auto-flow: row;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: var(--space-7) var(--space-5);
+        margin-inline: 0;
+        padding: 0;
+        overflow-x: visible;
+    }
+}

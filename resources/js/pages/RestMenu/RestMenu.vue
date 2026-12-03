@@ -72,6 +72,8 @@
             </ul>
         </div>
 
+        <PromoStrip :promotions="restaurant.promotions ?? []" />
+
         <div class="ui-container rest-layout">
             <section class="rest-menu" aria-labelledby="menu-title">
                 <div class="rest-menu-head">

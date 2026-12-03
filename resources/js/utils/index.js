@@ -23,3 +23,4 @@ export {
     optionsPayload,
     unitPrice
 } from "./plateOptions.js";
+export { dealBadge, dealChip, dealConditions, dealTarget, dealWhen, money, weekdaysText } from "./deals.js";

@@ -159,6 +159,9 @@ final class Deals
                 'excluded_plates' => $targets->where('excluded', true)->whereNotNull('plate_id')->pluck('plate_id')->values()->all(),
                 'excluded_courses' => $targets->where('excluded', true)->whereNotNull('course')->pluck('course')->values()->all(),
             ],
+            // names of the categories in the language of the request (the site bundle has no menu categories)
+            'course_names' => $targets->whereNotNull('course')->pluck('course')->unique()
+                ->mapWithKeys(fn (string $course) => [$course => __('partner.plates.courses.'.$course)])->all(),
             'starts_at' => $p->starts_at?->utc()->toIso8601ZuluString(),
             'ends_at' => $p->ends_at?->utc()->toIso8601ZuluString(),
             'weekdays' => $p->weekdays,

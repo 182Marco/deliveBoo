@@ -144,6 +144,28 @@
     line-height: var(--leading-snug);
 }
 
+/* an offer instead of «unavailable» (never both): paprika badge in the same place */
+.dish-flag--deal {
+    padding: 0 var(--space-3);
+    background-color: var(--brand-strong);
+    color: var(--ink-inverse);
+}
+
+.dish-prices {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: flex-end;
+    gap: 0 var(--space-2);
+}
+
+.dish-conditional {
+    margin-top: calc(var(--space-1) * -1);
+    font-size: var(--text-xs);
+    color: var(--ink-soft);
+    text-align: right;
+}
+
 .dish-price {
     font-size: var(--text-lg);
     color: var(--brand-strong);
