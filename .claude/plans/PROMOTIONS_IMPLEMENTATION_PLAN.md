@@ -210,6 +210,18 @@
   Provato in locale nei 4 casi (vuoti, token finto, token valido, servizio inesistente); `WorkflowConfigTest` lo verifica.
   **Da sistemare su GitHub**: secret `NORTHFLANK_TOKEN` e variabili `NF_*` dentro gli environment `demo-cron` e `production`;
   `production` oggi **non ha revisori** (0 regole): `deploy.yml` partirebbe senza approvazione.
+  **Secondo run fallito (2026-12-03, run 47115230878, `main`)**: «Choose the project to use … User force closed the prompt».
+  Causa verificata: il token ora arriva (`NF_TOKEN: ***`), ma `NF_PROJECT` e `NF_SERVICE` sono ancora **vuoti** nel job; la CLI
+  riceve `--project ""` e chiede il progetto (riprodotto in locale con stdin chiuso: stesso messaggio; con `--project default
+  --service foodsy-web` `exec` non chiede nulla, provato il 2026-12-03). `default` è l'ID corretto (appId
+  `/marco182s-team/default/foodsy-web`). Probabile origine: `NF_*` creati come **secret** invece che come **variabili**
+  (`vars.*` legge solo la scheda Variables), oppure fuori dall'environment `demo-cron`. Su `main` manca ancora `nf-login.sh`, che
+  avrebbe fermato il job allo step di login con l'elenco dei valori vuoti. Permessi del token RBAC «Harness project
+  automation» non verificabili da qui: servono, nel progetto `default`, lettura dei servizi e **Command exec** sui servizi
+  (cron e install), più avvio delle build e backup degli addon (deploy); nessun privilegio Owner.
+  Correzione minima proposta: (1) variabili `NF_PROJECT`, `NF_SERVICE`, `NF_ADDON` nella scheda **Variables**
+  dell'environment; (2) portare `1a9da0d` (`nf-login.sh`) su `main`; (3) in `nf-artisan.sh` stesso controllo dei valori vuoti e
+  `< /dev/null` sull'`exec`, così un prompt fallisce subito invece di aspettare.
 
 **Fase B — Promozioni** (nessuno step iniziato)
 - [ ] 10. Migration e modelli delle promozioni, `config/promotions.php`

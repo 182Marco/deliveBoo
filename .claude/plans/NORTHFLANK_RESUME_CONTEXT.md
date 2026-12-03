@@ -20,6 +20,11 @@
 - Ancora da fare dal proprietario: interruttori `DEMO_DATA_REFRESH`/`DEMO_VISITOR_CLEANUP` a `true` nel secret group,
   environment e secret GitHub, `.github/` su `main` (dettaglio nello step 9 del piano). Finché l'interruttore è spento i
   comandi demo che scrivono si lanciano con `env DEMO_DATA_REFRESH=true php artisan …`.
+- Workflow `demo-cron.yml` su `main`: run 47108494809 (token e variabili vuoti) e 47115230878 (token ok, `NF_PROJECT`/
+  `NF_SERVICE` vuoti → prompt «Choose the project»). Sintassi CLI 0.16.0 corretta: `northflank exec service --project default
+  --service foodsy-web --cmd …` è non interattivo quando entrambi i valori sono presenti. Token GitHub = token RBAC di team
+  «Harness project automation» (non Owner): permessi necessari = lettura servizi + Command exec (+ build e backup addon per il
+  deploy). Diagnosi e correzione proposta: step 9 del piano.
 
 ## 1. Contesto essenziale
 - **Foodsy** (repository `deliveBoo`): Laravel 13 (PHP 8.4) + sito Vue 3 + area partner Blade, database **MySQL**. Progetto
