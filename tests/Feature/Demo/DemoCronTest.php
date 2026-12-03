@@ -107,6 +107,23 @@ class DemoCronTest extends TestCase
         $this->assertNull(RunLog::last('cron'));
     }
 
+    public function testSwitchedOffIsAnErrorOnlyOnThePublicDemo()
+    {
+        $this->install();
+        config(['demo_data.refresh' => false]);
+        // development: switched off is a normal state
+        $this->artisan('foodsy:cron')->expectsOutputToContain('Nothing to do: Demo data is switched off')->assertSuccessful();
+
+        // production without DEMO_INSTANCE (not the public demo): still nothing to do
+        $this->app->detectEnvironment(fn () => 'production');
+        $this->artisan('foodsy:cron')->expectsOutputToContain('Nothing to do')->assertSuccessful();
+
+        // the public demo: red job, nothing written
+        config(['demo_data.instance' => true]);
+        $this->artisan('foodsy:cron')->expectsOutputToContain('switched off on the public demo instance')->assertFailed();
+        $this->assertNull(RunLog::last('cron'));
+    }
+
     public function testABusyLockIsNotAnError()
     {
         $this->install();

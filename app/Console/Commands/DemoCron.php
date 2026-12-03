@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\DB;
 //   freezing, pruning, ANALYZE, size every demo_data.maintenance_every_days (7)
 // Database unreachable → retries after demo_data.cron_retry_seconds, then exit 1 touching nothing. Not an installed
 // demo, migrations pending (deploy in progress) or switched off → nothing to do, exit 0: the cron never installs.
+// Exception: switched off on the public demo (production + DEMO_INSTANCE=true) → exit 1.
 // Lock busy → exit 0. A failed task → exit 1 (red job, email from GitHub). Counts and durations only (public logs).
 class DemoCron extends Command
 {
@@ -29,6 +30,13 @@ class DemoCron extends Command
     public function handle(): int
     {
         if (! $this->connect()) {
+            return self::FAILURE;
+        }
+        // on the public demo a switched-off generation is a misconfiguration, not a reason to rest: a red job (and the
+        // email from GitHub) instead of a green run that writes nothing every day
+        if (app()->isProduction() && config('demo_data.instance') && ! config('demo_data.refresh')) {
+            $this->error('Demo data is switched off on the public demo instance (DEMO_DATA_REFRESH=false): nothing done.');
+
             return self::FAILURE;
         }
         if ($reason = DemoGuard::denial(DemoGuard::REFRESH)) {
