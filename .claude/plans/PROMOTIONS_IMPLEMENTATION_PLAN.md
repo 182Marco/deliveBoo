@@ -16,7 +16,7 @@
 
 > Legenda: **[x] completato** (fatto e verificato) · **[~] verificato solo in prova** (misurato in un ambiente isolato, nulla
 > di implementato nel repository) · **[!] bloccato** (serve un intervento del proprietario) · **[ ] da fare**.
-> Step corrente: **11 — motore `PromotionEngine`, `PromotionSchedule`, `OpeningSchedule::servedAt`** (fase B). Lo step 9 è
+> Step corrente: **12 — segmenti `Audience` + `foodsy:segment-examples`** (fase B). Lo step 9 è
 > chiuso: il cron giornaliero gira su GitHub Actions contro Northflank. Il 2026-12-02 il proprietario ha approvato la prova su Northflank: le
 > risorse **restano accese e generano costi a listino** (~11,5–11,9 $/mese, copertura dei 20 $ non confermata). Riepilogo
 > cloud e comandi: `.claude/plans/NORTHFLANK_RESUME_CONTEXT.md`.
@@ -262,7 +262,21 @@
   suite PHP 504 passati (1 saltato), JS 458, build, `route:list`. **Scostamenti**: `Promotion::state()` e lo scope `liveAt`
   passano allo step 11 con `PromotionSchedule` (sono la stessa regola di calendario). **Northflank**: il prossimo deploy porta due
   migration additive (nessun effetto sui dati esistenti).
-- [ ] 11. Motore `PromotionEngine` + `PromotionSchedule` + `OpeningSchedule::servedAt` + test
+- [x] 11. Motore `PromotionEngine` + `PromotionSchedule` + `OpeningSchedule::servedAt` + test
+  — 2026-12-03, branch `feat/demo-data`. `OpeningSchedule::departure($chosen, $now)` = la regola che stava in
+  `Api\OrderController::departure()` (stesso comportamento, il controller ora la chiama) e `OpeningSchedule::servedAt()`
+  (partenza o adesso; `false` = scelta rifiutata, che la borsa sostituirà con la partenza predefinita). `App\Promotions\`:
+  `PromotionSchedule` (date semiaperte UTC, giorni e fascia in ora di Zurigo, fascia oltre mezzanotte = giorno d'inizio),
+  `Customer` (segmenti, null = ospite; utilizzi per promo), `Quote` (centesimi interi, `toArray()` in euro, prezzo unitario
+  netto × quantità = totale di riga), `PromotionEngine::quote()` con le regole 1–8 di §2.3 e i suggerimenti `min_subtotal`,
+  `min_items`, `login`, `expires_before_departure`. Su `Promotion`: `state($now)` (`scheduled`/`live`/`expired`/`exhausted`,
+  scaduta prima di esaurita), `isExhausted()`, scope `liveAt($momento)` (date, contatori e budget in SQL; giorni e ore in PHP
+  con `PromotionSchedule`). Verifica: `PromotionEngineTest` (11), `PromotionScheduleTest` (5, con i giorni del cambio d'ora),
+  `ServedAtTest` (4), `OpeningScheduleTest` invariato e verde. **Scelte**: (a) il motore riceve i segmenti già calcolati
+  (`Customer`): `Audience` è lo step 12; (b) le promo `amount_off` valgono solo sull'ordine e `special_price` solo sui piatti
+  (combinazioni diverse ignorate dal motore; il form dello step 17 non le permetterà); (c) il limite per cliente degli ospiti
+  (per email) si controlla al pagamento (step 13): nel preventivo l'email non c'è; (d) suggerimento `login` solo agli ospiti,
+  mai a un cliente fuori segmento (non gli si rivela il segmento).
 - [ ] 12. Segmenti `Audience` + comando `foodsy:segment-examples` + test sui dati
 - [ ] 13. Ordine: `Api\OrderController`, utilizzi, `expected_total` + test
 - [ ] 14. Carrello: `pricing`, parametro `at`, preventivo + test
