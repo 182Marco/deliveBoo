@@ -1,0 +1,54 @@
+# First population of the public demo (§9.15): only by hand, with the confirmation phrase typed in and the approval
+# of the owner required by the GitHub environment "production". foodsy:demo:install takes the shared lock, writes
+# install.status = installing, then installed; on an installed database it does nothing (exit 0), on a database with
+# data but no marker it refuses. Never the "full" profile on Northflank (~37 min for "public" on 0.2 vCPU).
+name: Demo data (install)
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type "install foodsy demo" to confirm'
+        required: true
+      profile:
+        description: Seed profile
+        required: true
+        default: public
+        type: choice
+        options:
+          - public
+          - test
+
+permissions:
+  contents: read
+
+concurrency:
+  group: foodsy-demo-cron
+  cancel-in-progress: false
+
+jobs:
+  install:
+    if: ${{ inputs.confirm == 'install foodsy demo' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    environment: production
+    env:
+      NF_PROJECT: ${{ vars.NF_PROJECT }}
+      NF_SERVICE: ${{ vars.NF_SERVICE }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Northflank CLI
+        run: npm install --global @northflank/cli@0.16.0
+      - name: Log in
+        run: northflank login --token-login --name foodsy --token "$NF_TOKEN" > /dev/null
+        env:
+          NF_TOKEN: ${{ secrets.NORTHFLANK_TOKEN }}
+      - name: foodsy:demo:install
+        run: .github/scripts/nf-artisan.sh foodsy:demo:install --profile="$PROFILE"
+        env:
+          PROFILE: ${{ inputs.profile }}

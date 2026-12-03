@@ -1,0 +1,70 @@
+# Deploy of the public demo on Northflank (§9.15, §9.16), by hand: automatic builds of the service stay off.
+#   1. shared lock (waits up to 10 minutes for a cron in progress)
+#   2. backup of the MySQL addon with Northflank's own backups (never a dump as a GitHub artifact: public logs)
+#   3. build of the commit; the combined service rolls the new container out when the build is ready
+#   4. `php artisan migrate --force` once, in the new container
+#   5. lock released, also after an error
+# Migrations are backward compatible (expand/contract), so the old code works on the new schema. Known gap of the
+# combined service: the new code starts a few seconds before step 4 (a separate migration job would close it: it needs
+# a new Northflank resource, to be created only with the owner's approval).
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch to build
+        required: true
+        default: main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: foodsy-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: production
+    env:
+      NF_PROJECT: ${{ vars.NF_PROJECT }}
+      NF_SERVICE: ${{ vars.NF_SERVICE }}
+      NF_ADDON: ${{ vars.NF_ADDON }}
+      LOCK_OWNER: deploy-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Northflank CLI
+        run: npm install --global @northflank/cli@0.16.0
+      - name: Log in
+        run: northflank login --token-login --name foodsy --token "$NF_TOKEN" > /dev/null
+        env:
+          NF_TOKEN: ${{ secrets.NORTHFLANK_TOKEN }}
+
+      - name: Take the demo lock
+        run: .github/scripts/nf-artisan.sh foodsy:demo:lock acquire --owner="$LOCK_OWNER" --wait=600 --minutes=60
+
+      - name: Back up the database
+        run: northflank backup addon --project "$NF_PROJECT" --addon "$NF_ADDON" --quiet > /dev/null
+
+      - name: Build and roll out
+        run: |
+          northflank start service build --project "$NF_PROJECT" --service "$NF_SERVICE" --quiet \
+            --input "{\"branch\": \"${REF}\"}" > /dev/null
+          .github/scripts/nf-wait-rollout.sh "$(git ls-remote "https://github.com/${GITHUB_REPOSITORY}" "refs/heads/${REF}" | cut -c1-40)"
+        env:
+          REF: ${{ inputs.ref }}
+
+      - name: Migrate
+        run: .github/scripts/nf-artisan.sh migrate --force
+
+      - name: Release the demo lock
+        if: always()
+        run: .github/scripts/nf-artisan.sh foodsy:demo:lock release --owner="$LOCK_OWNER"

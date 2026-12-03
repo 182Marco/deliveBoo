@@ -1,0 +1,43 @@
+# Daily job of the public demo (.claude/plans/PROMOTIONS_IMPLEMENTATION_PLAN.md §9.8): runs `php artisan foodsy:cron`
+# inside the Northflank service (the MySQL addon is private: no PHP on the runner, no build, no npm).
+# foodsy:cron decides what is due, catches up skipped days, skips during a deploy and holds the shared lock.
+# It never installs and never runs the migrations. Logs are public: the command prints counts and durations only.
+# GitHub disables scheduled workflows after 60 days without activity in a public repository: re-enable it in the
+# Actions tab or with `gh workflow enable demo-cron.yml`; the next run catches up (card «Demo data» in /platform).
+name: Demo data (daily)
+
+on:
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: foodsy-demo-cron
+  cancel-in-progress: false
+
+jobs:
+  cron:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    env:
+      NF_PROJECT: ${{ vars.NF_PROJECT }}
+      NF_SERVICE: ${{ vars.NF_SERVICE }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Northflank CLI
+        run: npm install --global @northflank/cli@0.16.0
+      - name: Log in
+        run: northflank login --token-login --name foodsy --token "$NF_TOKEN" > /dev/null
+        env:
+          NF_TOKEN: ${{ secrets.NORTHFLANK_TOKEN }}
+      - name: foodsy:cron
+        run: .github/scripts/nf-artisan.sh foodsy:cron

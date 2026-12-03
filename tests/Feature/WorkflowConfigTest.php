@@ -1,0 +1,69 @@
+<?php
+
+namespace Tests\Feature;
+
+use Tests\TestCase;
+
+// the GitHub workflows of the public demo (§9.8, §9.15): read as text (no YAML parser in the project).
+// What matters for safety: when they run, one at a time, which environment, never a build in the cron, never a
+// database dump, the lock always released by the deploy, the install only with the typed confirmation.
+class WorkflowConfigTest extends TestCase
+{
+    private function workflow(string $name): string
+    {
+        $path = base_path(".github/workflows/{$name}");
+        $this->assertFileExists($path);
+
+        return file_get_contents($path);
+    }
+
+    public function testDailyCron()
+    {
+        $yml = $this->workflow('demo-cron.yml');
+        $this->assertStringContainsString("- cron: '23 3 * * *'", $yml);
+        $this->assertStringContainsString('workflow_dispatch:', $yml);
+        $this->assertStringContainsString("group: foodsy-demo-cron\n  cancel-in-progress: false", $yml);
+        $this->assertStringContainsString('timeout-minutes: 20', $yml);
+        $this->assertStringContainsString('environment: production', $yml);
+        $this->assertStringContainsString('nf-artisan.sh foodsy:cron', $yml);
+        foreach (['npm run build', 'npm ci', 'docker build', 'migrate', 'demo:install'] as $never) {
+            $this->assertStringNotContainsString($never, $yml, $never);
+        }
+    }
+
+    public function testInstallNeedsTheTypedConfirmation()
+    {
+        $yml = $this->workflow('demo-install.yml');
+        $this->assertStringNotContainsString('schedule:', $yml);
+        $this->assertStringContainsString("if: \${{ inputs.confirm == 'install foodsy demo' }}", $yml);
+        $this->assertStringContainsString('environment: production', $yml);
+        $this->assertStringContainsString('group: foodsy-demo-cron', $yml, 'never together with the cron');
+        $this->assertStringNotContainsString('- full', $yml, 'never the full profile on Northflank');
+    }
+
+    public function testDeployMigratesOnceUnderTheLock()
+    {
+        $yml = $this->workflow('deploy.yml');
+        $this->assertStringNotContainsString('schedule:', $yml);
+        $this->assertSame(1, preg_match_all('/run: .*\bmigrate --force/', $yml), 'migrations run exactly once');
+        $acquire = strpos($yml, 'foodsy:demo:lock acquire');
+        $backup = strpos($yml, 'northflank backup addon');
+        $migrate = strpos($yml, 'nf-artisan.sh migrate --force');
+        $release = strpos($yml, 'foodsy:demo:lock release');
+        $this->assertTrue($acquire < $backup && $backup < $migrate && $migrate < $release);
+        $this->assertMatchesRegularExpression('/if: always\(\)\s+run: \.github\/scripts\/nf-artisan\.sh foodsy:demo:lock release/', $yml);
+    }
+
+    public function testNoSecretsOrDataInTheWorkflows()
+    {
+        foreach (glob(base_path('.github/workflows/*.yml')) as $file) {
+            $yml = file_get_contents($file);
+            foreach (['mysqldump', 'upload-artifact', 'set -x', 'APP_DEBUG: true'] as $never) {
+                $this->assertStringNotContainsString($never, $yml, basename($file).": {$never}");
+            }
+            // secrets only from the GitHub environment, passed through env, never inline
+            $this->assertDoesNotMatchRegularExpression('/run:.*\$\{\{\s*secrets\./', $yml, basename($file));
+        }
+        $this->assertFileDoesNotExist(base_path('render.yaml'));
+    }
+}
