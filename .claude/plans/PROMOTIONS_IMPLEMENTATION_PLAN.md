@@ -16,8 +16,8 @@
 
 > Legenda: **[x] completato** (fatto e verificato) · **[~] verificato solo in prova** (misurato in un ambiente isolato, nulla
 > di implementato nel repository) · **[!] bloccato** (serve un intervento del proprietario) · **[ ] da fare**.
-> Step corrente: **19 — sito: home «Offerte», card ristorante, pagina ristorante, card piatto** (fase C; esiti dello step 18 nella
-> nota «2026-12-03 · verifica UX, step 18»). Lo step 9 è
+> Step corrente: **20 — sito: borsa, checkout, ricevuta, «I miei ordini»** (fase C; lo step 19 ha già il menu con `at` e le
+> etichette in `utils/deals.js`). Lo step 9 è
 > chiuso: il cron giornaliero gira su GitHub Actions contro Northflank. Il 2026-12-02 il proprietario ha approvato la prova su Northflank: le
 > risorse **restano accese e generano costi a listino** (~11,5–11,9 $/mese, copertura dei 20 $ non confermata). Riepilogo
 > cloud e comandi: `.claude/plans/NORTHFLANK_RESUME_CONTEXT.md`.
@@ -432,7 +432,32 @@
   Verifica: `PromotionFormTest` (+1, idea in un clic), `promotionSummary.spec.js` aggiornato; suite PHP 572 passati (1 saltato),
   JS 460, `route:list`, `npm run build`; percorsi della mappa tutti esistenti. Doc: mappa (vista, partial, form), AGENTS (riga
   Promozioni: `preset`), README (idee nell'elenco) aggiornati.
-- [ ] 19. Sito: home «Offerte», card ristorante, pagina ristorante, card piatto
+- [x] 19. Sito: home «Offerte», card ristorante, pagina ristorante, card piatto
+  — 2026-12-03, branch `feat/demo-data`. **Primitive** in `ui.css`: `ui-badge--deal` (paprika `--brand-strong` + testo chiaro,
+  AA) e `ui-price--was` (barrato, `--ink-muted`). **Etichette** solo in `utils/deals.js` (`dealBadge` «−20%» / «€5 off» /
+  «Special price», `dealTarget`, `dealConditions`, `dealWhen` con giorni `Intl` e ultimo giorno a Zurigo, `dealChip`,
+  `weekdaysText`, `money`); stringhe `site.deals.*`. **Scostamento**: il bundle del sito non ha i nomi delle portate (stanno in
+  `partner.plates.courses`, 29 × 5 lingue): `Deals::present` aggiunge `course_names` tradotti nella lingua della richiesta
+  invece di duplicarli (`DealsTest` +1). **Home**: `components/DealsSection` subito dopo l'hero (`GET /api/deals`, `fetchDeals`
+  in `api/catalog.js`): card 3:2 con badge, cuore, voto (o «New on Foodsy»), cosa, condizioni, chip «Per te» e «Finisce oggi» /
+  «Dalle 18:00»; rail sotto i 1200 px (frecce da 900), 4 colonne da 1200; nascosta senza offerte. **Card ristorante**: badge su
+  `TopRated` (in basso a sinistra, la posizione è in alto), `RestByTypes` (in alto a sinistra) e suggerimenti della ricerca.
+  **Pagina ristorante**: `components/PromoStrip` sotto i fatti del locale (rail sui telefoni, griglia da 900 px): badge, cosa,
+  condizioni, giorni e ore; `locked` ospite → «Accedi per sbloccare» apre `LoginPrompt` (nuova chiave `title` del prompt),
+  `locked` cliente → «Riservata ad alcuni clienti», `applies` falso → «Non valida all'orario di partenza scelto» (card attenuata).
+  `getMenuAndDetails` manda `at` = partenza della borsa se è di quel locale e `RestMenu` ricarica la pagina del menu quando la
+  partenza cambia. **Card piatto**: badge dell'offerta nella posizione di «non disponibile» (che vince), prezzo barrato +
+  prezzo `promo` dell'API (con testo per lettori di schermo «Prima …, ora …»), «Con condizioni» se `conditional`.
+  `PlateCustomizer` non cambia qui (sconto sulla base: step 20 con la borsa). Verifica: `tests/js/deals.spec.js` (5), smoke
+  delle rotte con offerte in home e nella pagina del locale (+1 test, home senza offerte nasconde la sezione), `DealsTest`,
+  `PromotionMenuTest`; suite PHP 573 passati (1 saltato), JS 466, `route:list`, build. Prova con Chromium (seed `test` + 7
+  promo di prova sul SQLite temporaneo) a 1280 e 390 px: nessun overflow, nessun errore in console; corretti durante la prova
+  la striscia che usciva dal contenitore a 1280 px e «0.0 · 0 reviews» sulle card senza recensioni. Tempi locali (SQLite, 11
+  promo attive): `/api/deals` ~0,17 s, `restaurantsTopRated` ~0,16 s, menu ~0,16 s, ricerca ~0,13 s: nessuna cache per ora
+  (rimisurare su MySQL con le campagne dello step 22). **Lunghezza della home**: 6 sezioni, la rail delle cucine resta (la
+  sezione Offerte sparisce quando non ci sono offerte); da rivedere con il copione demo dello step 27. Doc: mappa (DealsSection,
+  PromoStrip, deals.js, spec, Home, RestMenu, Plate), AGENTS (riga Promozioni, primitive negli Stili), README (cliente, `/api/deals`)
+  aggiornati.
 - [ ] 20. Sito: borsa, checkout, ricevuta, «I miei ordini»
 - [ ] 21. Risultati delle campagne (`PromotionMetrics`, anche oltre 36 mesi tramite aggregati), ordine partner, email
 
