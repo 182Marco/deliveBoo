@@ -154,6 +154,8 @@ php artisan foodsy:demo:adopt --as-of=2026-11-23                       # le marc
 php artisan foodsy:demo:refresh && php artisan foodsy:demo:status    # dopo qualche giorno senza lavorare al progetto
 ```
 
+Segmenti di clienti delle promozioni (nuovi, abituali, alta e bassa frequenza, inattivi, spesa alta e bassa; definiti solo in `App\Promotions\Audience`, soglie in `config/promotions.php`): `php artisan foodsy:segment-examples` mostra in sola lettura quanti clienti ha ogni segmento nei locali di Federico Romiti, `foodsy:segment-examples <slug>` anche le soglie di spesa e alcuni account sintetici di esempio (password di seed `foodsy-demo`), `--customer=customer@foodsy.test` i segmenti di Mario in ogni locale.
+
 Variabili (`config/demo_data.php`):
 
 - `DEMO_DATA_REFRESH` (`true` in `.env.example`, `false` se manca): interruttore di ogni comando demo che scrive;

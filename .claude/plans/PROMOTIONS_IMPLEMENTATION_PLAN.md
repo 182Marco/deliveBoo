@@ -16,7 +16,7 @@
 
 > Legenda: **[x] completato** (fatto e verificato) · **[~] verificato solo in prova** (misurato in un ambiente isolato, nulla
 > di implementato nel repository) · **[!] bloccato** (serve un intervento del proprietario) · **[ ] da fare**.
-> Step corrente: **12 — segmenti `Audience` + `foodsy:segment-examples`** (fase B). Lo step 9 è
+> Step corrente: **13 — ordine: `Api\OrderController`, utilizzi, `expected_total`** (fase B). Lo step 9 è
 > chiuso: il cron giornaliero gira su GitHub Actions contro Northflank. Il 2026-12-02 il proprietario ha approvato la prova su Northflank: le
 > risorse **restano accese e generano costi a listino** (~11,5–11,9 $/mese, copertura dei 20 $ non confermata). Riepilogo
 > cloud e comandi: `.claude/plans/NORTHFLANK_RESUME_CONTEXT.md`.
@@ -277,7 +277,27 @@
   (combinazioni diverse ignorate dal motore; il form dello step 17 non le permetterà); (c) il limite per cliente degli ospiti
   (per email) si controlla al pagamento (step 13): nel preventivo l'email non c'è; (d) suggerimento `login` solo agli ospiti,
   mai a un cliente fuori segmento (non gli si rivela il segmento).
-- [ ] 12. Segmenti `Audience` + comando `foodsy:segment-examples` + test sui dati
+- [x] 12. Segmenti `Audience` + comando `foodsy:segment-examples` + test sui dati
+  — 2026-12-03, branch `feat/demo-data`. `App\Promotions\Audience`: `profiles()` (una query aggregata per cliente del
+  locale: ordini pagati non annullati fino ad adesso, ultimo ordine, ordini e spesa in centesimi per finestra; solo account
+  `customer` non bannati), `matches()` con le regole di §4.2 (`config/promotions.php`), `params()` (default + `audience_params`,
+  solo chiavi note, interi ≥ 0), `spendCutoff()` (percentili sulla spesa dei clienti del locale nella finestra, lista ordinata in
+  cache `promotions:spend:r…:w…:<ora UTC>` per `platform.cache_seconds`), `customer()` → `Customer` (segmenti con le regole di
+  default, utilizzi `paid` per promo, verifica con gli override di una promo; ospiti, ristoratori, admin e bannati = ospite),
+  `members()`/`reach()` (conteggi per segmento; `new` = account cliente attivi senza ordini pagati nel locale). `Customer::belongsTo`
+  accetta i parametri della promo e `PromotionEngine` gli passa `audience_params`. Comando `foodsy:segment-examples [slug]
+  [--customer=] [--limit=3]` in sola lettura (esempi solo tra gli account sintetici con `demo_key`, mai visitatori né account
+  demo di `config/demo.php`, che hanno password proprie; la password non viene stampata). Verifica: `AudienceTest` (7), suite
+  PHP 531 passati (1 saltato), JS 458, `route:list`, build. **Misure** (SQLite temporaneo, seed con as-of = ieri 2026-12-02,
+  adesso = 2026-12-03, 33 locali di Romiti, min / tipico per locale):
+  `full` (3 min 12 s di seed) → new ~29.000 · regular **101** / ~135 · frequent **24** / ~43 · occasional **71** / ~135 ·
+  lapsed **180** / ~250 · top_spenders **53** / ~90 · low_spenders **133** / ~225 (soglie a Seefeld ≥ €59,50 e ≤ €29,50);
+  `public` (1 min 25 s) → new ~10.000 · regular **32** · frequent **5** · occasional **13** · lapsed **67** · top **17** ·
+  low **41**: ogni segmento popolato in ogni locale con le soglie di §4.2 anche sul profilo pubblico, nessuna modifica alle
+  soglie. Comando: 7 s per i 33 locali del `full`; `Audience::customer()` 186 ms a cache fredda e 85 ms con le soglie in cache
+  su SQLite (vedi note). Mario: `full` copre new, regular, occasional, lapsed, low_spenders; `public` new, occasional, lapsed,
+  low_spenders (**manca `regular`**, vedi note). **Scelte**: i limiti per cliente degli ospiti (per email) restano allo step 13;
+  le invarianti di `App\Demo\Invariants` (`customer_mix`, `mario`) non sono ancora riscritte su `Audience` (vedi note).
 - [ ] 13. Ordine: `Api\OrderController`, utilizzi, `expected_total` + test
 - [ ] 14. Carrello: `pricing`, parametro `at`, preventivo + test
 - [ ] 15. Menu, catalogo e `GET /api/deals` + test
@@ -303,6 +323,15 @@
 **Decisioni che richiedono l'approvazione del proprietario**: elenco in §15.
 
 ## Problemi aperti / note di lavoro
+
+- **2026-12-03 · segmenti (step 12), da riprendere**: (1) sul profilo `public` Mario non è `regular` in nessun locale di
+  Romiti (lo è nel `full`), mentre §4.4 lo prevede: l'invariante `mario` usa ancora la definizione approssimata «ultimo ordine
+  ≤ 120 giorni» e passa. Da decidere con la rotazione dei locali della persona Mario (§9.5) se allineare l'invariante ad
+  `Audience` e garantire `regular` anche sul `public`. (2) L'invariante «ogni segmento non vuoto in ogni locale di Romiti»
+  (§9.5) non è ancora in `Invariants`: sul profilo `test` regular, frequent e lapsed sono vuoti alla data fissa dei test, quindi
+  va tarata per profilo (o controllata solo su `full`/`public`). (3) Su SQLite senza statistiche la query del profilo di un solo
+  cliente sceglie l'indice `status` invece di `(user_id, created_at)` (85 ms); su MySQL va misurata allo step 26: se lenta, un
+  indice `(restaurant_id, user_id, created_at)` con una migration nuova.
 
 - **2026-12-03 · limiti noti delle letture oltre i 36 mesi** (step 7): (1) dopo la potatura «clienti nuovi» nei mesi ancora in
   dettaglio conta il primo ordine **rimasto** nel DB: un cliente il cui primo ordine è stato potato torna «nuovo» (i mesi
