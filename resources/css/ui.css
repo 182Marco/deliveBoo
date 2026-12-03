@@ -455,6 +455,20 @@
     color: var(--tomato);
 }
 
+/* on a card (surface): a state that waits, e.g. a paused promotion */
+.ui-badge--outline {
+    background-color: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--line-strong);
+    color: var(--ink);
+}
+
+/* something that is over (expired or used-up promotion) */
+.ui-badge--muted {
+    background-color: transparent;
+    box-shadow: inset 0 0 0 1px var(--line);
+    color: var(--ink-muted);
+}
+
 /* attention, not an error: a restaurant closed right now (orders still accepted) */
 .ui-badge--saffron {
     background-color: var(--saffron-soft);

@@ -15,6 +15,7 @@
             <a class="ui-btn ui-btn--dark" href="{{ route('admin.plates.index', $restaurant->slug) }}"><x-icon name="utensils" size="18" /> {{ __('partner.common.menu') }}</a>
             <a class="ui-btn ui-btn--outline" href="{{ route('admin.orders.index', $restaurant->slug) }}"><x-icon name="receipt" size="18" /> {{ __('partner.common.orders') }}</a>
             <a class="ui-btn ui-btn--outline" href="{{ route('admin.reviews.index', $restaurant->slug) }}"><x-icon name="star" size="18" /> {{ __('partner.reviews.title') }}</a>
+            <a class="ui-btn ui-btn--outline" href="{{ route('admin.promotions.index', $restaurant->slug) }}"><x-icon name="tag" size="18" /> {{ __('partner.promotions.title') }}</a>
             <a class="ui-btn ui-btn--outline" href="{{ route('admin.restaurants.edit', $restaurant->id) }}"><x-icon name="edit" size="18" /> {{ __('partner.common.edit') }}</a>
         </div>
     </div>

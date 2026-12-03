@@ -669,6 +669,7 @@
             "title": { "en": "Not available", "it": "Non disponibile", "de": "Nicht verfügbar", "fr": "Indisponible", "es": "No disponible" },
             "orders": { "en": "These orders belong to another partner", "it": "Questi ordini appartengono a un altro partner", "de": "Diese Bestellungen gehören einem anderen Partner", "fr": "Ces commandes appartiennent à un autre partenaire", "es": "Estos pedidos pertenecen a otro partner" },
             "plate": { "en": "This belongs to another partner", "it": "Questo appartiene a un altro partner", "de": "Das gehört einem anderen Partner", "fr": "Ceci appartient à un autre partenaire", "es": "Esto pertenece a otro partner" },
+            "promotion": { "en": "This promotion belongs to another partner", "it": "Questa promozione appartiene a un altro partner", "de": "Diese Aktion gehört einem anderen Partner", "fr": "Cette promotion appartient à un autre partenaire", "es": "Esta promoción pertenece a otro partner" },
             "restaurant": { "en": "This restaurant belongs to another partner", "it": "Questo ristorante appartiene a un altro partner", "de": "Dieses Restaurant gehört einem anderen Partner", "fr": "Ce restaurant appartient à un autre partenaire", "es": "Este restaurante pertenece a otro partner" },
             "text": { "en": "You can only manage your own restaurants. It was probably just a wrong link.", "it": "Puoi gestire solo i tuoi ristoranti. Probabilmente era solo un link sbagliato.", "de": "Du kannst nur deine eigenen Restaurants verwalten. Vermutlich war es nur ein falscher Link.", "fr": "Vous ne pouvez gérer que vos propres restaurants. C'était sans doute un mauvais lien.", "es": "Solo puedes gestionar tus propios restaurantes. Seguramente era un enlace equivocado." },
             "cta": { "en": "Go to your restaurants", "it": "Vai ai tuoi ristoranti", "de": "Zu deinen Restaurants", "fr": "Aller à vos restaurants", "es": "Ir a tus restaurantes" }
@@ -1054,6 +1055,89 @@
             "deleteReply": { "en": "Delete reply", "it": "Elimina risposta", "de": "Antwort löschen", "fr": "Supprimer la réponse", "es": "Eliminar respuesta" },
             "replied": { "en": "Reply published.", "it": "Risposta pubblicata.", "de": "Antwort veröffentlicht.", "fr": "Réponse publiée.", "es": "Respuesta publicada." },
             "replyDeleted": { "en": "Reply deleted.", "it": "Risposta eliminata.", "de": "Antwort gelöscht.", "fr": "Réponse supprimée.", "es": "Respuesta eliminada." }
+        },
+        "promotions": {
+            "title": { "en": "Promotions", "it": "Promozioni", "de": "Aktionen", "fr": "Promotions", "es": "Promociones" },
+            "lead": { "en": "Discounts for your customers: who sees them, when and on which dishes.", "it": "Sconti per i tuoi clienti: chi li vede, quando e su quali piatti.", "de": "Rabatte für deine Kunden: wer sie sieht, wann und auf welche Gerichte.", "fr": "Des réductions pour vos clients : qui les voit, quand et sur quels plats.", "es": "Descuentos para tus clientes: quién los ve, cuándo y en qué platos." },
+            "filterLabel": { "en": "Filter by status", "it": "Filtra per stato", "de": "Nach Status filtern", "fr": "Filtrer par statut", "es": "Filtrar por estado" },
+            "filter": {
+                "all": { "en": "All", "it": "Tutte", "de": "Alle", "fr": "Toutes", "es": "Todas" },
+                "live": { "en": "Live", "it": "Attive", "de": "Aktiv", "fr": "Actives", "es": "Activas" },
+                "scheduled": { "en": "Scheduled", "it": "Programmate", "de": "Geplant", "fr": "Programmées", "es": "Programadas" },
+                "paused": { "en": "Paused", "it": "In pausa", "de": "Pausiert", "fr": "En pause", "es": "En pausa" },
+                "draft": { "en": "Drafts", "it": "Bozze", "de": "Entwürfe", "fr": "Brouillons", "es": "Borradores" },
+                "ended": { "en": "Ended", "it": "Concluse", "de": "Beendet", "fr": "Terminées", "es": "Finalizadas" }
+            },
+            "state": {
+                "draft": { "en": "Draft", "it": "Bozza", "de": "Entwurf", "fr": "Brouillon", "es": "Borrador" },
+                "scheduled": { "en": "Scheduled", "it": "Programmata", "de": "Geplant", "fr": "Programmée", "es": "Programada" },
+                "live": { "en": "Live", "it": "Attiva", "de": "Aktiv", "fr": "Active", "es": "Activa" },
+                "paused": { "en": "Paused", "it": "In pausa", "de": "Pausiert", "fr": "En pause", "es": "En pausa" },
+                "expired": { "en": "Expired", "it": "Scaduta", "de": "Abgelaufen", "fr": "Expirée", "es": "Caducada" },
+                "exhausted": { "en": "Used up", "it": "Esaurita", "de": "Ausgeschöpft", "fr": "Épuisée", "es": "Agotada" }
+            },
+            "kpi": {
+                "uses": { "en": "Uses", "it": "Utilizzi", "de": "Einlösungen", "fr": "Utilisations", "es": "Usos" },
+                "discount": { "en": "Discounts given", "it": "Sconti concessi", "de": "Gewährte Rabatte", "fr": "Réductions accordées", "es": "Descuentos concedidos" },
+                "orders": { "en": "Order value", "it": "Valore ordini", "de": "Bestellwert", "fr": "Valeur des commandes", "es": "Valor de los pedidos" }
+            },
+            "locked": { "en": "Already used: the rules are locked", "it": "Già usata: le regole sono bloccate", "de": "Bereits genutzt: die Regeln sind gesperrt", "fr": "Déjà utilisée : les règles sont verrouillées", "es": "Ya usada: las reglas están bloqueadas" },
+            "action": {
+                "activate": { "en": "Activate", "it": "Attiva", "de": "Aktivieren", "fr": "Activer", "es": "Activar" },
+                "pause": { "en": "Pause", "it": "Metti in pausa", "de": "Pausieren", "fr": "Mettre en pause", "es": "Pausar" },
+                "resume": { "en": "Resume", "it": "Riattiva", "de": "Fortsetzen", "fr": "Reprendre", "es": "Reanudar" },
+                "duplicate": { "en": "Duplicate", "it": "Duplica", "de": "Duplizieren", "fr": "Dupliquer", "es": "Duplicar" }
+            },
+            "flash": {
+                "activated": { "en": ":name is active.", "it": ":name è attiva.", "de": ":name ist aktiv.", "fr": ":name est active.", "es": ":name está activa." },
+                "paused": { "en": ":name is paused: customers no longer see it.", "it": ":name è in pausa: i clienti non la vedono più.", "de": ":name ist pausiert: Kunden sehen sie nicht mehr.", "fr": ":name est en pause : les clients ne la voient plus.", "es": ":name está en pausa: los clientes ya no la ven." },
+                "resumed": { "en": ":name is active again.", "it": ":name è di nuovo attiva.", "de": ":name ist wieder aktiv.", "fr": ":name est de nouveau active.", "es": ":name vuelve a estar activa." },
+                "duplicated": { "en": "Copy saved as a draft: :name.", "it": "Copia salvata come bozza: :name.", "de": "Kopie als Entwurf gespeichert: :name.", "fr": "Copie enregistrée en brouillon : :name.", "es": "Copia guardada como borrador: :name." },
+                "deleted": { "en": ":name deleted.", "it": ":name eliminata.", "de": ":name gelöscht.", "fr": ":name supprimée.", "es": ":name eliminada." },
+                "tooMany": { "en": "This restaurant already has :count live or scheduled promotions: pause one first.", "it": "Questo locale ha già :count promozioni attive o programmate: prima mettine una in pausa.", "de": "Dieses Restaurant hat bereits :count aktive oder geplante Aktionen: pausiere zuerst eine.", "fr": "Ce restaurant a déjà :count promotions actives ou programmées : mettez-en d'abord une en pause.", "es": "Este restaurante ya tiene :count promociones activas o programadas: pausa primero una." }
+            },
+            "copyName": { "en": ":name (copy)", "it": ":name (copia)", "de": ":name (Kopie)", "fr": ":name (copie)", "es": ":name (copia)" },
+            "emptyTitle": { "en": "No promotions yet", "it": "Ancora nessuna promozione", "de": "Noch keine Aktionen", "fr": "Pas encore de promotions", "es": "Todavía no hay promociones" },
+            "emptyText": { "en": "The offers you create appear here with their status and results.", "it": "Le offerte che crei compaiono qui con il loro stato e i risultati.", "de": "Deine Angebote erscheinen hier mit Status und Ergebnissen.", "fr": "Les offres que vous créez apparaissent ici avec leur statut et leurs résultats.", "es": "Las ofertas que crees aparecen aquí con su estado y sus resultados." },
+            "emptyFilter": { "en": "No promotions with this status.", "it": "Nessuna promozione con questo stato.", "de": "Keine Aktionen mit diesem Status.", "fr": "Aucune promotion avec ce statut.", "es": "Ninguna promoción con este estado." },
+            "audience": {
+                "all": { "en": "Everyone", "it": "Tutti i clienti", "de": "Alle Kunden", "fr": "Tous les clients", "es": "Todos los clientes" },
+                "new": { "en": "New customers", "it": "Nuovi clienti", "de": "Neukunden", "fr": "Nouveaux clients", "es": "Clientes nuevos" },
+                "regular": { "en": "Regulars", "it": "Clienti abituali", "de": "Stammkunden", "fr": "Clients réguliers", "es": "Clientes habituales" },
+                "frequent": { "en": "Frequent customers", "it": "Clienti frequenti", "de": "Häufige Kunden", "fr": "Clients fréquents", "es": "Clientes frecuentes" },
+                "occasional": { "en": "Occasional customers", "it": "Clienti occasionali", "de": "Gelegenheitskunden", "fr": "Clients occasionnels", "es": "Clientes ocasionales" },
+                "lapsed": { "en": "Lapsed customers", "it": "Clienti inattivi", "de": "Inaktive Kunden", "fr": "Clients inactifs", "es": "Clientes inactivos" },
+                "top_spenders": { "en": "Top spenders", "it": "Spesa alta", "de": "Hohe Ausgaben", "fr": "Gros paniers", "es": "Gasto alto" },
+                "low_spenders": { "en": "Low spenders", "it": "Spesa bassa", "de": "Niedrige Ausgaben", "fr": "Petits paniers", "es": "Gasto bajo" }
+            },
+            "days": {
+                "mon": { "en": "Mon", "it": "Lun", "de": "Mo", "fr": "Lun", "es": "Lun" },
+                "tue": { "en": "Tue", "it": "Mar", "de": "Di", "fr": "Mar", "es": "Mar" },
+                "wed": { "en": "Wed", "it": "Mer", "de": "Mi", "fr": "Mer", "es": "Mié" },
+                "thu": { "en": "Thu", "it": "Gio", "de": "Do", "fr": "Jeu", "es": "Jue" },
+                "fri": { "en": "Fri", "it": "Ven", "de": "Fr", "fr": "Ven", "es": "Vie" },
+                "sat": { "en": "Sat", "it": "Sab", "de": "Sa", "fr": "Sam", "es": "Sáb" },
+                "sun": { "en": "Sun", "it": "Dom", "de": "So", "fr": "Dim", "es": "Dom" }
+            },
+            "summary": {
+                "headline": { "en": ":discount :what", "it": ":discount :what", "de": ":discount :what", "fr": ":discount :what", "es": ":discount :what" },
+                "percent": { "en": "−:value%", "it": "−:value%", "de": "−:value %", "fr": "−:value %", "es": "−:value %" },
+                "amountOff": { "en": "−:amount", "it": "−:amount", "de": "−:amount", "fr": "−:amount", "es": "−:amount" },
+                "specialPrice": { "en": ":what at :amount", "it": ":what a :amount", "de": ":what für :amount", "fr": ":what à :amount", "es": ":what a :amount" },
+                "onMenu": { "en": "on the whole menu", "it": "su tutto il menu", "de": "auf das ganze Menü", "fr": "sur toute la carte", "es": "en toda la carta" },
+                "onOrder": { "en": "on the order", "it": "sull'ordine", "de": "auf die Bestellung", "fr": "sur la commande", "es": "en el pedido" },
+                "onList": { "en": "on :list", "it": "su :list", "de": "auf :list", "fr": "sur :list", "es": "en :list" },
+                "dishes": { "en": ":count dish|:count dishes", "it": ":count piatto|:count piatti", "de": ":count Gericht|:count Gerichte", "fr": ":count plat|:count plats", "es": ":count plato|:count platos" },
+                "except": { "en": "except :list", "it": "tranne :list", "de": "außer :list", "fr": "sauf :list", "es": "excepto :list" },
+                "from": { "en": "from :date", "it": "dal :date", "de": "ab :date", "fr": "à partir du :date", "es": "desde el :date" },
+                "until": { "en": "until :date", "it": "fino al :date", "de": "bis :date", "fr": "jusqu'au :date", "es": "hasta el :date" },
+                "minSubtotal": { "en": "min. order :amount", "it": "ordine minimo :amount", "de": "Mindestbestellwert :amount", "fr": "commande min. :amount", "es": "pedido mínimo :amount" },
+                "minItems": { "en": "from :count item|from :count items", "it": "da :count piatto|da :count piatti", "de": "ab :count Artikel|ab :count Artikeln", "fr": "dès :count article|dès :count articles", "es": "desde :count artículo|desde :count artículos" },
+                "stackable": { "en": "stackable", "it": "cumulabile", "de": "kombinierbar", "fr": "cumulable", "es": "acumulable" },
+                "maxUses": { "en": "max :count use|max :count uses", "it": "max :count utilizzo|max :count utilizzi", "de": "max. :count Einlösung|max. :count Einlösungen", "fr": "max :count utilisation|max :count utilisations", "es": "máx. :count uso|máx. :count usos" },
+                "perCustomer": { "en": ":count per customer", "it": ":count per cliente", "de": ":count pro Kunde", "fr": ":count par client", "es": ":count por cliente" },
+                "budget": { "en": "budget :amount", "it": "budget :amount", "de": "Budget :amount", "fr": "budget :amount", "es": "presupuesto :amount" }
+            }
         }
     },
     "platform": {

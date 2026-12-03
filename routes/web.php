@@ -5,6 +5,7 @@ use App\Http\Controllers\AvatarController;
 use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Admin\OrderController;
 use App\Http\Controllers\Admin\PlateController;
+use App\Http\Controllers\Admin\PromotionController;
 use App\Http\Controllers\Admin\RestaurantController;
 use App\Http\Controllers\Admin\ReviewController as AdminReviewController;
 use App\Http\Controllers\Admin\StatsController;
@@ -76,6 +77,18 @@ Route::prefix('admin')
             Route::get('reviews/{slug}', 'index')->name('reviews.index');
             Route::put('reviews/reply/{id}', 'reply')->whereNumber('id')->middleware('throttle:30,1')->name('reviews.reply');
             Route::delete('reviews/reply/{id}', 'deleteReply')->whereNumber('id')->middleware('throttle:30,1')->name('reviews.reply.delete');
+        });
+        // promotions of a restaurant (PromotionPolicy): list and its actions; forms and reach come with step 17
+        // of .claude/plans/PROMOTIONS_IMPLEMENTATION_PLAN.md
+        Route::controller(PromotionController::class)->group(function () {
+            Route::get('promotions/{slug}', 'index')->name('promotions.index');
+            Route::middleware('throttle:30,1,promotions')->whereNumber('id')->group(function () {
+                Route::post('promotions/{id}/activate', 'activate')->name('promotions.activate');
+                Route::post('promotions/{id}/pause', 'pause')->name('promotions.pause');
+                Route::post('promotions/{id}/resume', 'resume')->name('promotions.resume');
+                Route::post('promotions/{id}/duplicate', 'duplicate')->name('promotions.duplicate');
+                Route::delete('promotions/{id}', 'destroy')->name('promotions.destroy');
+            });
         });
         // the avatar editor moved to /account/avatar (every role): old links keep working
         Route::permanentRedirect('avatar', '/account/avatar');

@@ -1583,3 +1583,94 @@
         grid-column: auto;
     }
 }
+
+/* ---------- promotions of a restaurant (admin/promotions/index) ---------- */
+.adm-promo-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-bottom: var(--space-6);
+}
+
+.adm-promo-count {
+    font-variant-numeric: tabular-nums;
+    opacity: 0.7;
+}
+
+.adm-promos {
+    display: grid;
+    gap: var(--space-4);
+    margin: 0 0 var(--space-6);
+    padding: 0;
+    list-style: none;
+}
+
+.adm-promo {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-5);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background-color: var(--surface);
+}
+
+.adm-promo-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+}
+
+.adm-promo-name {
+    font-size: var(--text-lg);
+    line-height: var(--leading-snug);
+}
+
+.adm-promo-headline {
+    font-family: var(--font-display);
+    font-weight: var(--weight-bold);
+}
+
+.adm-promo-details {
+    font-size: var(--text-sm);
+    color: var(--ink-soft);
+}
+
+.adm-promo-kpis {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-3);
+    margin: 0;
+    padding: var(--space-4);
+    border-radius: var(--radius-md);
+    background-color: var(--oat);
+}
+
+.adm-promo-kpi {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.adm-promo-kpi-label {
+    font-size: var(--text-xs);
+    color: var(--ink-soft);
+}
+
+.adm-promo-kpi-value {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: var(--text-lg);
+    font-weight: var(--weight-bold);
+    font-variant-numeric: tabular-nums;
+}
+
+.adm-promo-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
