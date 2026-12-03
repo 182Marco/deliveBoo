@@ -16,8 +16,8 @@
 
 > Legenda: **[x] completato** (fatto e verificato) · **[~] verificato solo in prova** (misurato in un ambiente isolato, nulla
 > di implementato nel repository) · **[!] bloccato** (serve un intervento del proprietario) · **[ ] da fare**.
-> Step corrente: **9 — `foodsy:cron`, workflow GitHub Actions, deploy sul provider** (fase A): codice fatto, in attesa dell'approvazione per la prova cloud. Il 2026-12-02 il proprietario ha approvato la
-> prova su Northflank senza attendere la risposta del supporto: risorse create e prova superata (1b-northflank-prova). Le
+> Step corrente: **10 — migration e modelli delle promozioni** (fase B). Lo step 9 è chiuso: il cron giornaliero gira su GitHub
+> Actions contro Northflank. Il 2026-12-02 il proprietario ha approvato la prova su Northflank: le
 > risorse **restano accese e generano costi a listino** (~11,5–11,9 $/mese, copertura dei 20 $ non confermata). Riepilogo
 > cloud e comandi: `.claude/plans/NORTHFLANK_RESUME_CONTEXT.md`.
 
@@ -160,7 +160,7 @@
   account demo e admin intatti, voto ricalcolato; nessuna riga con `demo_key` toccata; `--dry-run`; limite = stop senza
   cancellare e `status` rosso; `demo_key` mancanti = stop; spenta senza `DEMO_INSTANCE`/`DEMO_VISITOR_CLEANUP`, dentro `maintain`
   solo sull'istanza demo); suite 473 PHP verdi, `route:list` ok (nessuna modifica JS). Doc: mappa (FILES, CMDS), AGENTS, README.
-- [!] 9. GitHub Actions (`demo-cron.yml` giornaliero, `deploy.yml`, `demo-install.yml`), deploy Docker sul provider,
+- [x] 9. GitHub Actions (`demo-cron.yml` giornaliero, `deploy.yml`, `demo-install.yml`), deploy Docker sul provider,
   `/api/ping` + snippet della landing **solo se il provider sospende l'app**, test temporali di base
   — 2026-12-03, branch `feat/demo-data`. **Parte nel repository fatta e verificata** (495 test PHP, 458 JS, build, route:list):
   `foodsy:cron` (`DemoCron`: compiti dovuti da `RunLog` in giorni di Zurigo, `refresh` ogni `generate_every_days`, `prune` =
@@ -239,6 +239,11 @@
   **Run 47123838595 (2026-12-03, `main`) verde ma senza lavoro**: login ok, `exec` ok (il token RBAC ha Command exec), poi
   «Nothing to do: Demo data is switched off (DEMO_DATA_REFRESH=false)». Lo step resta `[!]` finché il proprietario non mette
   `DEMO_DATA_REFRESH=true` (e `DEMO_VISITOR_CLEANUP=true`) nel secret group `foodsy-env` e un nuovo run stampa «Cron done».
+  **Chiuso il 2026-12-03**: interruttori accesi dal proprietario; run 47130510474 (`main`, 1 min 8 s) → «Due: daily upkeep»,
+  pulizia visitatori attiva (0 righe), 59 mesi aggregati, invarianti tutte ok, «Cron done in 42.7 s». Proposta accettata e
+  applicata: con `APP_ENV=production` e `DEMO_INSTANCE=true` un `DEMO_DATA_REFRESH=false` fa uscire `foodsy:cron` con **exit 1**
+  (job rosso + email di GitHub) invece di un verde senza lavoro (`DemoCronTest::testSwitchedOffIsAnErrorOnlyOnThePublicDemo`).
+  Da osservare (L5 di §11.2): i run pianificati delle 03:23 UTC dei prossimi giorni e il controllo a 7 giorni (step 27).
 
 **Fase B — Promozioni** (nessuno step iniziato)
 - [ ] 10. Migration e modelli delle promozioni, `config/promotions.php`
