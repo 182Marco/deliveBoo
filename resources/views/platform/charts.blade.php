@@ -38,7 +38,7 @@
         </div>
 
         <div class="plat-charts">
-            <x-platform.chart-card chart="sales" :title="$c('sales.title')" :sub="$c('sales.sub', ['unit' => $unitLabel]).($hasPartial ? ' · '.$c('partialNote', ['unit' => $unitLabel]) : '')" wide>
+            <x-platform.chart-card chart="sales" :title="$c('sales.title')" :sub="$c('sales.sub', ['unit' => $unitLabel]).($hasPartial ? ' · '.$c('partialNote', ['unit' => $unitLabel]) : '').($archivedFrom ? ' · '.__('platform.charts.archivedNote', ['date' => $archivedFrom]) : '')" wide>
                 <x-slot:table>
                     <table class="ui-table">
                         <thead><tr><th class="ui-th">{{ $c('col.period') }}</th><th class="ui-th ui-th--num">{{ $c('col.gross') }}</th><th class="ui-th ui-th--num">{{ $c('col.orders') }}</th><th class="ui-th ui-th--num">{{ $c('col.average') }}</th><th class="ui-th ui-th--num">{{ $c('col.revenue') }}</th></tr></thead>

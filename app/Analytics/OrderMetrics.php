@@ -21,6 +21,8 @@ use Illuminate\Support\Facades\DB;
  * - platform revenue   ESTIMATE: simulated commission (config platform.commission_rate) × completed value
  * Pending orders (payment never finished) are left out of everything.
  * Zones and cuisines are the ones of the restaurant: orders store no customer location.
+ * Months frozen by the demo upkeep are read from stats_monthly (Archive), never from the detail: totals, monthly
+ * series, restaurants, zones, cuisines and monthly customers include them; the rest covers the detail only.
  */
 final class OrderMetrics
 {
@@ -42,6 +44,8 @@ final class OrderMetrics
             ->leftJoin('restaurants as r', 'r.id', '=', 'o.restaurant_id')
             ->whereBetween('o.created_at', [$period->from, $period->to])
             ->whereIn('o.status', [Order::PAID, Order::FAILED])
+            // frozen months come from Archive: an order still stored there must not count twice
+            ->when(Archive::boundary(), fn (Builder $q, $boundary) => $q->where('o.created_at', '>=', $boundary->toDateTimeString()))
             ->tap(fn (Builder $q) => $period->applyScope($q))
             ->when($period->city, fn (Builder $q, string $city) => $q->where('r.city', $city))
             ->when($period->typeId, fn (Builder $q, int $type) => $q->whereExists(fn (Builder $e) => $e
@@ -130,9 +134,28 @@ final class OrderMetrics
         });
     }
 
+    /** distinct customers count the detail only: customers distinct over several months need it (Archive) */
     public static function totals(Period $period): array
     {
-        return self::derive(self::orders($period)->selectRaw(self::aggregates())->first());
+        $row = (array) self::orders($period)->selectRaw(self::aggregates())->first();
+        $archived = Archive::totals($period);
+        if ($archived->isNotEmpty()) {
+            $row = self::merge($row, Archive::sum($archived->all()));
+        }
+
+        return self::derive($row);
+    }
+
+    /** the additive fields of $extra added to $row (an aggregate row of the detail) */
+    private static function merge(array $row, array $extra): array
+    {
+        foreach (self::ADDITIVE as $key) {
+            $sum = (float) ($row[$key] ?? 0) + (float) ($extra[$key] ?? 0);
+            // amounts are whole cents: rounding removes the float error of the sum
+            $row[$key] = str_ends_with($key, '_value') ? round($sum, 2) : (int) $sum;
+        }
+
+        return $row;
     }
 
     /** median and 90th percentile of the minutes from order to delivery (completed orders) */
@@ -173,7 +196,13 @@ final class OrderMetrics
             // distinct customers per bucket come from customers(), not from here
             $rows = self::orders($period)
                 ->selectRaw("{$bucket} AS bucket, ".self::aggregates(false))
-                ->groupByRaw($bucket)->get()->keyBy('bucket');
+                ->groupByRaw($bucket)->get()->keyBy('bucket')->map(fn ($r) => (array) $r);
+            // frozen months exist only as months: in a daily or weekly chart they stay empty
+            if ($granularity === 'month') {
+                foreach (Archive::totals($period) as $month => $archived) {
+                    $rows[$month] = self::merge($rows[$month] ?? [], $archived);
+                }
+            }
 
             $points = [];
             foreach (self::buckets($period, $granularity) as $key) {
@@ -206,10 +235,18 @@ final class OrderMetrics
      */
     public static function byRestaurant(Period $period): array
     {
-        return self::cached($period, 'by-restaurant', fn () => self::orders($period)->whereNotNull('r.id')
-            ->selectRaw('o.restaurant_id AS id, '.self::aggregates(false))
-            ->groupBy('o.restaurant_id')->orderBy('o.restaurant_id')->get()
-            ->mapWithKeys(fn ($r) => [(int) $r->id => array_intersect_key((array) $r, array_flip(self::ADDITIVE))])->all());
+        return self::cached($period, 'by-restaurant', function () use ($period) {
+            $rows = self::orders($period)->whereNotNull('r.id')
+                ->selectRaw('o.restaurant_id AS id, '.self::aggregates(false))
+                ->groupBy('o.restaurant_id')->orderBy('o.restaurant_id')->get()
+                ->mapWithKeys(fn ($r) => [(int) $r->id => array_intersect_key((array) $r, array_flip(self::ADDITIVE))])->all();
+            foreach (Archive::byRestaurant($period) as $id => $archived) {
+                $rows[$id] = array_intersect_key(self::merge($rows[$id] ?? [], $archived), array_flip(self::ADDITIVE));
+            }
+            ksort($rows);
+
+            return $rows;
+        });
     }
 
     /** field by field sum of rows of byRestaurant() */
@@ -308,10 +345,13 @@ final class OrderMetrics
                 ->selectRaw("{$bucket} AS bucket, COUNT(DISTINCT o.customer_email) AS customers, COUNT(DISTINCT CASE WHEN {$firstBucket} = {$bucket} THEN o.customer_email END) AS new_customers")
                 ->groupByRaw($bucket)->get()->keyBy('bucket');
 
+            // frozen months: the customers of that month and scope (unknown with a city or cuisine filter)
+            $archived = $granularity === 'month' ? Archive::totals($period) : collect();
+
             $points = [];
             foreach (self::buckets($period, $granularity) as $key) {
-                $all = (int) ($rows[$key]->customers ?? 0);
-                $new = (int) ($rows[$key]->new_customers ?? 0);
+                $all = (int) ($rows[$key]->customers ?? $archived[$key]['customers'] ?? 0);
+                $new = (int) ($rows[$key]->new_customers ?? $archived[$key]['new_customers'] ?? 0);
                 $points[] = ['bucket' => $key, 'customers' => $all, 'new' => $new, 'returning' => $all - $new];
             }
 

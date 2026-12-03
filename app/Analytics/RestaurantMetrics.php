@@ -15,6 +15,8 @@ use Illuminate\Support\Facades\Cache;
  *   never an average of averages nor a sum of distinct customers: it is the same query on more rows;
  * - reviews count by the date of their order, hidden ones (moderation) excluded, every review counts
  *   (the public average keeps only the latest of each customer, a trend needs every order);
+ * - months frozen by the demo upkeep add their stars and delivery minutes from stats_monthly (Archive);
+ *   dishes and best customers cover the detail only;
  * - nothing personal leaves this class: the best customers are a first name and an initial.
  */
 final class RestaurantMetrics
@@ -23,9 +25,12 @@ final class RestaurantMetrics
     public static function rating(Period $period): array
     {
         return self::cached($period, 'rating', function () use ($period) {
-            $row = self::reviews($period)->selectRaw('AVG(v.rating) AS average, COUNT(*) AS n')->first();
+            $row = self::reviews($period)->selectRaw('COALESCE(SUM(v.rating), 0) AS stars, COUNT(*) AS n')->first();
+            $archived = Archive::sum(Archive::totals($period)->all());
+            $stars = (int) $row->stars + $archived['rating_sum'];
+            $count = (int) $row->n + $archived['reviews'];
 
-            return ['average' => $row->n ? round((float) $row->average, 2) : null, 'count' => (int) $row->n];
+            return ['average' => $count ? round($stars / $count, 2) : null, 'count' => $count];
         });
     }
 
@@ -44,6 +49,13 @@ final class RestaurantMetrics
             $bucket = SqlBuckets::period($unit, 'o.created_at');
             $rows = self::reviews($period)->selectRaw("{$bucket} AS bucket, SUM(v.rating) AS stars, COUNT(*) AS n")
                 ->groupByRaw($bucket)->get()->keyBy('bucket');
+            if ($unit === 'month') {
+                foreach (Archive::totals($period) as $month => $archived) {
+                    if ($archived['reviews'] > 0) {
+                        $rows[$month] = (object) ['stars' => (int) $archived['rating_sum'], 'n' => (int) $archived['reviews']];
+                    }
+                }
+            }
 
             return array_map(fn ($key) => [
                 'bucket' => $key,
@@ -62,6 +74,13 @@ final class RestaurantMetrics
             $minutes = SqlBuckets::minutesBetween('o.created_at', 'o.delivered_at');
             $rows = self::delivered($period)->selectRaw("{$bucket} AS bucket, AVG({$minutes}) AS minutes")
                 ->groupByRaw($bucket)->get()->keyBy('bucket');
+            if ($unit === 'month') {
+                foreach (Archive::totals($period) as $month => $archived) {
+                    if ($archived['delivered'] > 0) {
+                        $rows[$month] = (object) ['minutes' => $archived['delivery_minutes_sum'] / $archived['delivered']];
+                    }
+                }
+            }
 
             return array_map(fn ($key) => [
                 'bucket' => $key,
@@ -114,11 +133,25 @@ final class RestaurantMetrics
         [$stars, $minutes] = self::cached($period, 'restaurants-extra', function () use ($period) {
             $delivery = SqlBuckets::minutesBetween('o.created_at', 'o.delivered_at');
 
+            // sums and counts, so that frozen months (Archive) add up exactly with the detail
+            $sums = [];
+            foreach (self::reviews($period)->selectRaw('o.restaurant_id AS id, SUM(v.rating) AS stars, COUNT(*) AS n')->groupBy('o.restaurant_id')->get() as $r) {
+                $sums[(int) $r->id] = ['stars' => (int) $r->stars, 'n' => (int) $r->n, 'minutes' => 0, 'delivered' => 0];
+            }
+            foreach (self::delivered($period)->selectRaw("o.restaurant_id AS id, SUM({$delivery}) AS minutes, COUNT(*) AS n")->groupBy('o.restaurant_id')->get() as $r) {
+                $sums[(int) $r->id] = ['minutes' => (int) $r->minutes, 'delivered' => (int) $r->n] + ($sums[(int) $r->id] ?? ['stars' => 0, 'n' => 0]);
+            }
+            foreach (Archive::byRestaurant($period) as $id => $a) {
+                $sums[$id] ??= ['stars' => 0, 'n' => 0, 'minutes' => 0, 'delivered' => 0];
+                $sums[$id]['stars'] += $a['rating_sum'];
+                $sums[$id]['n'] += $a['reviews'];
+                $sums[$id]['minutes'] += $a['delivery_minutes_sum'];
+                $sums[$id]['delivered'] += $a['delivered'];
+            }
+
             return [
-                self::reviews($period)->selectRaw('o.restaurant_id AS id, AVG(v.rating) AS average, COUNT(*) AS n')
-                    ->groupBy('o.restaurant_id')->get()->mapWithKeys(fn ($r) => [(int) $r->id => ['average' => round((float) $r->average, 2), 'count' => (int) $r->n]])->all(),
-                self::delivered($period)->selectRaw("o.restaurant_id AS id, AVG({$delivery}) AS minutes")
-                    ->groupBy('o.restaurant_id')->pluck('minutes', 'id')->map(fn ($m) => (int) round((float) $m))->all(),
+                array_map(fn ($s) => ['average' => round($s['stars'] / $s['n'], 2), 'count' => $s['n']], array_filter($sums, fn ($s) => $s['n'] > 0)),
+                array_map(fn ($s) => (int) round($s['minutes'] / $s['delivered']), array_filter($sums, fn ($s) => $s['delivered'] > 0)),
             ];
         });
 

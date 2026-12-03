@@ -16,7 +16,7 @@
 
 > Legenda: **[x] completato** (fatto e verificato) · **[~] verificato solo in prova** (misurato in un ambiente isolato, nulla
 > di implementato nel repository) · **[!] bloccato** (serve un intervento del proprietario) · **[ ] da fare**.
-> Step corrente: **7 — conservazione: aggregati, verifica e congelamento, potatura ordinata, spazio MySQL** (fase A). Il 2026-12-02 il proprietario ha approvato la
+> Step corrente: **8 — pulizia dei dati dei visitatori (`foodsy:demo:visitors`, 90 giorni)** (fase A). Il 2026-12-02 il proprietario ha approvato la
 > prova su Northflank senza attendere la risposta del supporto: risorse create e prova superata (1b-northflank-prova). Le
 > risorse **restano accese e generano costi a listino** (~11,5–11,9 $/mese, copertura dei 20 $ non confermata). Riepilogo
 > cloud e comandi: `.claude/plans/NORTHFLANK_RESUME_CONTEXT.md`.
@@ -121,7 +121,29 @@
   `Timeline::forInstall()` e `SEED_AS_OF` vuoto ora valgono **ieri** (ultimo giorno completo) e oggi lo scrive `refresh`
   (test `testWithoutADayTheHistoryEndsYesterdayAndNothingIsInTheFuture`); sull'istanza di Northflank i 52 ordini diventano
   passati entro le 00:59 di Zurigo del 3/12. Doc: mappa (comandi, Invariants, RunLog, test, CMDS), AGENTS, README aggiornati.
-- [ ] 7. Conservazione: aggregati (`stats_monthly`, `promotion_stats`), verifica e congelamento, potatura ordinata, spazio MySQL
+- [x] 7. Conservazione: aggregati (`stats_monthly`, `promotion_stats`), verifica e congelamento, potatura ordinata, spazio MySQL
+  — 2026-12-03, branch `feat/demo-data`. Migration `create_stats_monthly_and_promotion_stats_tables`; `App\Demo\MonthlyStats`
+  (calcolo dal dettaglio con le definizioni di `OrderMetrics`/`RestaurantMetrics`, upsert, verifica con `checksum`
+  ordini:somma, congelamento), `App\Demo\Pruning` (blocchi da 1.000: recensioni demo → `order_plate` → ordini demo, poi voti dei
+  locali toccati), `App\Demo\DatabaseSize` (information_schema / SQLite, `size_history`, soglie, ANALYZE), `maintain` con
+  l'ordine fisso del §9.12, `status` con aggregati e spazio; letture oltre la finestra in `App\Analytics\Archive` (totali,
+  serie mensili, ristoranti/zone/cucine, clienti del mese, voti e minuti di consegna mensili) + avviso
+  `platform.charts.archivedNote` in statistiche partner e backoffice. **Scostamenti dal §9.12**: (a) mesi **UTC**, non di
+  Zurigo (`Timeline::retentionStart` cambiato): le statistiche raggruppano per mese UTC, così un mese è tutto dettaglio o tutto
+  aggregato in ogni grafico; (b) tre ambiti per mese (`scope_key` `r:<id>`, `o:<id>`, `all`, UNIQUE con `month`) invece di una
+  riga per ristorante: i clienti distinti di un gruppo o della piattaforma non si sommano dai locali; (c) `pruned_at`: un mese
+  congelato e verificato viene potato anche in una corsa successiva (ripresa dopo il limite di tempo), mai prima del
+  congelamento; un mese che non si verifica ferma il congelamento da lì in poi; (d) le colonne sconti/promo di
+  `stats_monthly` (`discount_total`, `promo_orders`, `promo_value`) si aggiungono allo step 10 con `orders.discount`;
+  `promotion_stats` esiste già vuota. Verifica: `StatsMonthlyTest` (4: righe = metriche del dettaglio nei tre ambiti, seconda
+  manutenzione identica e mese corrente escluso, statistiche identiche dopo congelamento e potatura, avviso nella pagina),
+  `DemoPruneTest` (4: solo righe demo dei mesi congelati, `PRAGMA foreign_key_check` vuoto, ordini/recensioni delle persone e
+  2021 intatti, verifica fallita = stop dal mese guasto, ripresa dopo il limite di tempo, `--dry-run` senza scritture),
+  `DemoOwnershipTest` completo (due anni: potati i mesi fino al 2025-10, dati delle persone identici), `DemoCommandsTest`
+  (status con aggregati e soglia di spazio); suite 467 PHP + 458 JS verdi, `route:list` ok, `npm run build` ok. Misure sul
+  MySQL di sviluppo (seed `full`, **sola lettura**, container usa-e-getta): DB **268 MB** (orders 106 MB con indici,
+  order_plate 80, reviews 49, users 12); aggregati di **71 mesi → 6.433 righe in 12,7 s**. Doc: mappa (FILES, DB_TABLES/
+  DB_ALONE, CMDS), AGENTS (trappola «Dati demo», riga Statistiche, comando), README, `.env.example` (`DEMO_DB_WARN_MB`/`DEMO_DB_MAX_MB`).
 - [ ] 8. Pulizia dei dati dei visitatori (`foodsy:demo:visitors`, 90 giorni)
 - [ ] 9. GitHub Actions (`demo-cron.yml` giornaliero, `deploy.yml`, `demo-install.yml`), deploy Docker sul provider,
   `/api/ping` + snippet della landing **solo se il provider sospende l'app**, test temporali di base
@@ -155,6 +177,14 @@
 **Decisioni che richiedono l'approvazione del proprietario**: elenco in §15.
 
 ## Problemi aperti / note di lavoro
+
+- **2026-12-03 · limiti noti delle letture oltre i 36 mesi** (step 7): (1) dopo la potatura «clienti nuovi» nei mesi ancora in
+  dettaglio conta il primo ordine **rimasto** nel DB: un cliente il cui primo ordine è stato potato torna «nuovo» (i mesi
+  congelati restano esatti); (2) con filtro città o cucina i clienti di un mese congelato sono sconosciuti (0 nel grafico);
+  (3) un mese congelato conta intero se il periodo lo tocca; (4) i clienti distinti dei KPI coprono solo il dettaglio. Oggi
+  nessun effetto visibile: con 35 mesi di storico la prima potatura demo arriva ~12 mesi dopo l'installazione (prima vengono
+  congelati solo i mesi del 2021, mai potati). Gli aggregati non accelerano ancora le statistiche a cache fredda (vedi sotto):
+  per farlo servirebbe leggere da `stats_monthly` anche i mesi chiusi non congelati (decisione rinviata allo step 9).
 
 - **2026-12-02 · statistiche lente a cache fredda su Northflank** (profilo `public`, 0,2 vCPU): `/admin/stats` del gruppo di
   33 locali 16,5 s e `/platform/charts` 10,6 s al primo caricamento, poi 0,3 s per 600 s (`platform.cache_seconds`). Per la

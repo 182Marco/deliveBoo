@@ -18,8 +18,9 @@
 - **Foodsy** (repository `deliveBoo`): Laravel 13 (PHP 8.4) + sito Vue 3 + area partner Blade, database **MySQL**. Progetto
   portfolio: deve restare pubblico e credibile per anni con costi minimi, idealmente **zero**.
 - È in corso un piano più ampio (promozioni + dati demo sempre attuali + pubblicazione gratuita) descritto in
-  `.claude/plans/PROMOTIONS_IMPLEMENTATION_PLAN.md`. **Nessuno step di implementazione (2–28) è iniziato.** Il lavoro è fermo allo
-  **step 1b**: fattibilità dell'hosting gratuito.
+  `.claude/plans/PROMOTIONS_IMPLEMENTATION_PLAN.md`. Stato al 2026-12-03: step 1b superato, fase A **step 2–7 completati**
+  (l'istanza gira il commit `f333862`/`efc806b`: la migration `stats_monthly` dello step 7 arriverà con la prossima build,
+  seguita da `php artisan migrate --force`); prossimo step 8, poi lo step 9 configura cron e deploy su Northflank.
 - Decisioni infrastrutturali già prese dal proprietario (dettagli in §9.8, §9.9, §9.16, §15 del piano):
   - database **solo MySQL** (niente PostgreSQL);
   - **un'unica immagine di produzione**: il `Dockerfile` attuale (sviluppo invariato con `docker-compose.yml`);

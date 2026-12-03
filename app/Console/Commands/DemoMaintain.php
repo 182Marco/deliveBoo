@@ -2,21 +2,32 @@
 
 namespace App\Console\Commands;
 
+use App\Analytics\Archive;
+use App\Demo\DatabaseSize;
 use App\Demo\DemoGuard;
 use App\Demo\DemoLock;
 use App\Demo\Invariants;
+use App\Demo\MonthlyStats;
+use App\Demo\Pruning;
 use App\Demo\RunLog;
+use App\Demo\Timeline;
 use Illuminate\Console\Command;
 
-// Daily upkeep of the demo (.claude/plans/PROMOTIONS_IMPLEMENTATION_PLAN.md §9.8, §9.12). Today: the invariants of what the demo
-// must always show (App\Demo\Invariants). Grows with the next steps: monthly aggregates and pruning beyond
-// 36 months (step 7), cleanup of the visitors' data (step 8), demo campaigns (step 22). --dry-run writes
-// nothing (not even the run record). Exit 1 when an invariant fails.
+// Upkeep of the demo (.claude/plans/PROMOTIONS_IMPLEMENTATION_PLAN.md §9.8, §9.12, §9.13), in a fixed order, each step
+// idempotent:
+//   1. monthly aggregates of the closed months not frozen yet, recomputed from the detail (upsert, never added up)
+//   2. the months leaving the retention window (demo_data.retention_months) verified against the detail again;
+//      a month that still differs after one rewrite stops the freezing there (run failed)
+//   3. verified months frozen (final, read by the analytics instead of the detail)
+//   4. demo detail of the frozen months pruned (App\Demo\Pruning), within demo_data.max_run_seconds
+//   5. ANALYZE, size of the database (demo_state size_history), invariants
+// Visitor cleanup (step 8) and demo campaigns (step 22) join later. --dry-run writes nothing (not even the run
+// record) and reports what would happen. Exit 1 when the verification or an invariant fails.
 class DemoMaintain extends Command
 {
     protected $signature = 'foodsy:demo:maintain {--dry-run : only report, write nothing}';
 
-    protected $description = 'Daily upkeep of the demo data: invariants (aggregates, pruning and cleanup in later steps)';
+    protected $description = 'Upkeep of the demo data: monthly aggregates, freezing, pruning beyond the retention, size, invariants';
 
     public function handle(): int
     {
@@ -34,19 +45,86 @@ class DemoMaintain extends Command
         }
 
         $started = microtime(true);
+        $deadline = $started + (int) config('demo_data.max_run_seconds');
+        $errors = [];
+        $counts = [];
         try {
+            $now = now();
+            $frozen = MonthlyStats::frozenMonths();
+            $open = array_values(array_diff(MonthlyStats::closedMonths($now), $frozen));
+            $limit = MonthlyStats::key(Timeline::retentionStart($now));
+            $leaving = array_values(array_filter($open, fn ($m) => $m < $limit));
+
+            // 1. aggregates of the closed open months
+            $fresh = MonthlyStats::compute($open);
+            $counts['months_aggregated'] = count($open);
+            if (! $dryRun) {
+                $counts['rows_written'] = MonthlyStats::write($fresh, $open);
+            }
+            $this->line(sprintf('  aggregates  %d closed months (%d already frozen), %d rows', count($open), count($frozen), count($fresh)));
+
+            // 2–3. verify and freeze the months leaving the window, in order: a failing month stops the freezing
+            $toFreeze = [];
+            if ($leaving && ! $dryRun) {
+                $bad = MonthlyStats::mismatches($leaving);
+                if ($bad) {
+                    MonthlyStats::write(MonthlyStats::compute($bad), $bad);
+                    $bad = MonthlyStats::mismatches($bad);
+                }
+                $toFreeze = $bad ? array_values(array_filter($leaving, fn ($m) => $m < $bad[0])) : $leaving;
+                if ($bad) {
+                    $errors[] = 'aggregates differ from the detail after a rewrite: '.implode(', ', $bad);
+                }
+                MonthlyStats::freeze($toFreeze);
+                Archive::forget();
+            } else {
+                $toFreeze = $leaving;
+            }
+            $counts['months_frozen'] = count($toFreeze);
+            $this->line(sprintf('  freeze      %d months before %s%s', count($toFreeze), $limit, $toFreeze ? ' ('.$toFreeze[0].' … '.end($toFreeze).')' : ''));
+
+            // 4. pruning of the frozen months (a dry run counts what the already frozen months still hold)
+            $pruned = Pruning::run($deadline, $dryRun);
+            $counts += ['pruned_orders' => $pruned['orders'], 'pruned_lines' => $pruned['lines'], 'pruned_reviews' => $pruned['reviews']];
+            $this->line(sprintf('  pruning     %d months, %d orders, %d lines, %d reviews%s', $pruned['months'], $pruned['orders'],
+                $pruned['lines'], $pruned['reviews'], $pruned['finished'] ? '' : ' (time limit: continues next run)'));
+
+            // 5. statistics of the planner, size, invariants
+            if (! $dryRun) {
+                if ($pruned['orders'] > 0) {
+                    DatabaseSize::analyze();
+                }
+                $size = DatabaseSize::measure();
+                DatabaseSize::record($size);
+                [$sizeErrors, $sizeWarnings] = DatabaseSize::problems($size);
+                $errors = [...$errors, ...$sizeErrors];
+                $counts['db_mb'] = $size['total_mb'];
+                $this->line("  size        {$size['total_mb']} MB");
+                foreach ($sizeWarnings as $warning) {
+                    $this->warn("  {$warning}");
+                }
+            }
+
             $results = Invariants::check();
             foreach ($results as $name => $r) {
                 $this->line(sprintf('  %s %-18s %s', $r['ok'] ? 'ok  ' : 'FAIL', $name, $r['detail']));
             }
             $failing = Invariants::failing($results);
-            if (! $dryRun) {
-                RunLog::record('maintain', $failing === [], microtime(true) - $started, ['invariants_failing' => count($failing)],
-                    $failing ? 'invariants: '.implode(', ', $failing) : null);
+            $counts['invariants_failing'] = count($failing);
+            if ($failing) {
+                $errors[] = 'invariants: '.implode(', ', $failing);
             }
-            $failing ? $this->error('Invariants failing: '.implode(', ', $failing).'.') : $this->info('Demo maintained: every invariant holds.');
+            if (! $dryRun) {
+                RunLog::record('maintain', $errors === [], microtime(true) - $started, $counts, $errors ? implode('; ', $errors) : null);
+            }
+            $errors ? $this->error(implode('; ', $errors).'.') : $this->info('Demo maintained'.($dryRun ? ' (dry run, nothing written)' : '').'.');
 
-            return $failing ? self::FAILURE : self::SUCCESS;
+            return $errors ? self::FAILURE : self::SUCCESS;
+        } catch (\Throwable $e) {
+            if (! $dryRun) {
+                RunLog::record('maintain', false, microtime(true) - $started, $counts, $e->getMessage());
+            }
+            throw $e;
         } finally {
             if (! $dryRun) {
                 DemoLock::release($owner);

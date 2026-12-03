@@ -14,8 +14,8 @@ use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 // Ownership of the data (§9.3): what people do in the demo stays exactly as they left it after the
-// automatic refresh and upkeep, even years later. Part "refresh" of the plan (step 6); the pruning and the
-// visitor cleanup add their own cases in steps 7 and 8.
+// automatic refresh and upkeep, even years later: refresh (step 6) and the pruning beyond 36 months (step 7);
+// the visitor cleanup adds its own cases in step 8.
 class DemoOwnershipTest extends TestCase
 {
     use RefreshDatabase;
@@ -72,6 +72,11 @@ class DemoOwnershipTest extends TestCase
         }
 
         $this->assertEquals($before, $snapshot());
+        // the upkeep pruned the demo detail beyond 36 months (from 2025-11 on 2028-11-26), never the rows above
+        $this->assertSame('2025-10', DB::table('stats_monthly')->where('status', 'frozen')->max('month'));
+        $this->assertSame(0, DB::table('orders')->whereNotNull('demo_key')->where('demo_key', 'not like', 'legacy:%')
+            ->where('created_at', '<', '2025-11-01')->count());
+        $this->assertGreaterThan(0, DB::table('orders')->where('demo_key', 'like', 'legacy:%')->count());
         $this->assertGreaterThan(0, DB::table('orders')->where('demo_key', 'like', 'live:%')->where('created_at', '>=', '2028-10-01')->count(), 'the demo kept going');
         $this->assertSame(0, DB::table('order_plate')->join('orders', 'orders.id', '=', 'order_plate.order_id')
             ->where('orders.demo_key', 'like', 'live:%')->where('order_plate.plate_id', $plate->id)->where('order_plate.options_key', '')

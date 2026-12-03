@@ -115,7 +115,9 @@ class DemoCommandsTest extends TestCase
         $this->artisan('foodsy:demo:maintain', ['--dry-run' => true])->expectsOutputToContain('recent_orders')->assertSuccessful();
         $this->assertNull(RunLog::last('maintain'), 'a dry run writes nothing');
 
-        $this->artisan('foodsy:demo:maintain')->expectsOutputToContain('every invariant holds')->assertSuccessful();
+        $this->artisan('foodsy:demo:maintain')->expectsOutputToContain('Demo maintained.')->assertSuccessful();
+        $this->assertSame(0, DB::table('stats_monthly')->where('month', '2026-12')->count(), 'the current month is not closed');
+        $this->assertGreaterThan(0, DB::table('stats_monthly')->where('month', '2026-11')->where('scope_key', 'all')->where('status', 'open')->count(), 'November is closed and aggregated');
         $this->assertTrue(RunLog::last('maintain')['ok']);
 
         // a demo order in the future breaks an invariant: maintain and status report it
@@ -123,5 +125,24 @@ class DemoCommandsTest extends TestCase
         $this->artisan('foodsy:demo:maintain')->expectsOutputToContain('no_future')->assertFailed();
         $this->assertFalse(RunLog::last('maintain')['ok']);
         $this->artisan('foodsy:demo:status')->assertFailed();
+    }
+
+    public function testStatusReportsTheAggregatesAndTheSizeOfTheDatabase()
+    {
+        $this->install();
+        Artisan::call('foodsy:demo:refresh');
+        Artisan::call('foodsy:demo:maintain');
+
+        Artisan::call('foodsy:demo:status', ['--json' => true]);
+        $report = json_decode(Artisan::output(), true);
+        $this->assertSame([], $report['problems']);
+        $this->assertSame('2021-12', $report['aggregates']['frozen_until'], 'the 2021 history is older than 36 months');
+        $this->assertSame('2023-12', $report['aggregates']['retention_from']);
+        $this->assertGreaterThan(0, $report['size']['total_mb']);
+        $this->assertArrayHasKey('orders', $report['size']['tables']);
+
+        // the last measure is above the maximum: status turns red until the next measure is below
+        config(['demo_data.db_max_mb' => 0.01]);
+        $this->artisan('foodsy:demo:status')->expectsOutputToContain('above the maximum')->assertFailed();
     }
 }

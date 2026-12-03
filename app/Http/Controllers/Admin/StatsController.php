@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Analytics\Archive;
 use App\Analytics\ChartFormat;
 use App\Analytics\OrderMetrics;
 use App\Analytics\Period;
@@ -109,6 +110,8 @@ class StatsController extends Controller
             'unit' => $unit,
             'unitLabel' => $c("unit.{$unit}"),
             'hasPartial' => ChartFormat::partialBuckets($period, $unit, $buckets) !== [],
+            // the period reaches months kept only as monthly totals (demo upkeep, §9.12)
+            'archivedFrom' => Archive::covers($period) ? Archive::boundary()->toDateString() : null,
             'summary' => $summary,
             'rating' => $rating,
             'ratingChange' => $rating['average'] !== null && $ratingBefore['average']

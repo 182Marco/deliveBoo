@@ -76,15 +76,16 @@ class TimelineTest extends TestCase
         }
     }
 
-    public function testRetentionStartIsTheFirstDayOfAZurichMonth()
+    public function testRetentionStartIsTheFirstDayOfAUtcMonth()
     {
         $start = Timeline::retentionStart(CarbonImmutable::parse('2029-12-15 10:00:00', 'UTC'), 36);
-        $this->assertSame('2026-11-30 23:00:00', $start->toDateTimeString());
+        $this->assertSame('2026-12-01 00:00:00', $start->toDateTimeString());
         $this->assertSame('UTC', $start->timezoneName);
 
-        // 23:30 UTC on 30 June is already July in Zurich
+        // 23:30 UTC on 30 June is already July in Zurich, still June for the analytics (UTC months)
         $start = Timeline::retentionStart(CarbonImmutable::parse('2030-06-30 23:30:00', 'UTC'), 36);
-        $this->assertSame('2027-06-30 22:00:00', $start->toDateTimeString());
+        $this->assertSame('2027-06-01 00:00:00', $start->toDateTimeString());
+        $this->assertSame('2027-06-01 00:00:00', Timeline::retentionStart(CarbonImmutable::parse('2030-07-01 01:30:00', 'Europe/Zurich'), 36)->toDateTimeString());
     }
 
     public function testRecurringRules()

@@ -3,17 +3,21 @@
 namespace App\Console\Commands;
 
 use App\Demo\Continuation;
+use App\Demo\DatabaseSize;
 use App\Demo\DemoGuard;
 use App\Demo\DemoLock;
 use App\Demo\DemoState;
 use App\Demo\Invariants;
+use App\Demo\MonthlyStats;
 use App\Demo\RunLog;
 use App\Demo\Timeline;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 
 // The health of the demo data, read only (.claude/plans/PROMOTIONS_IMPLEMENTATION_PLAN.md §9.4): install, horizon, last runs,
-// delay of the generation, invariants. Exit 1 when something needs attention: not an installed demo,
-// generation older than demo_data.stale_after_days, last run of a task failed, an invariant failing.
+// delay of the generation, invariants, monthly aggregates, size of the database. Exit 1 when something needs
+// attention: not an installed demo, generation older than demo_data.stale_after_days, last run of a task failed,
+// an invariant failing, database above demo_data.db_max_mb (last measure of maintain).
 // Used by hand and as the last step of the daily workflow. Counts only, never rows.
 class DemoStatus extends Command
 {
@@ -42,7 +46,16 @@ class DemoStatus extends Command
                 'last_runs' => collect(['refresh', 'maintain'])->mapWithKeys(fn ($t) => [$t => RunLog::last($t)])->all(),
                 'lock' => DemoLock::holder(),
                 'invariants' => Invariants::check(),
+                'aggregates' => [
+                    'frozen_until' => DB::table(MonthlyStats::TABLE)->where('status', MonthlyStats::FROZEN)->max('month'),
+                    'open_months' => DB::table(MonthlyStats::TABLE)->where('status', MonthlyStats::OPEN)->distinct()->count('month'),
+                    'retention_from' => MonthlyStats::key(Timeline::retentionStart(now())),
+                ],
+                'size' => DatabaseSize::last(),
             ];
+            [$sizeErrors, $sizeWarnings] = DatabaseSize::problems($report['size']);
+            $report['warnings'] = $sizeWarnings;
+            $problems = [...$problems, ...$sizeErrors];
             if ($age === null || $age > (int) config('demo_data.stale_after_days')) {
                 $problems[] = $age === null ? 'the generation never ran' : sprintf('last generation %.1f days ago', $age);
             }
@@ -68,6 +81,13 @@ class DemoStatus extends Command
                 }
                 foreach ($report['invariants'] as $name => $r) {
                     $this->line(sprintf('  %s %-18s %s', $r['ok'] ? 'ok  ' : 'FAIL', $name, $r['detail']));
+                }
+                $a = $report['aggregates'];
+                $this->line(sprintf('Monthly aggregates: frozen up to %s, %d open months, detail kept from %s',
+                    $a['frozen_until'] ?? 'none', $a['open_months'], $a['retention_from']));
+                $this->line($report['size'] ? "Database {$report['size']['total_mb']} MB (measured {$report['size']['at']})" : 'Database size never measured');
+                foreach ($report['warnings'] as $warning) {
+                    $this->warn("  {$warning}");
                 }
             }
             $problems ? $this->error('Attention: '.implode('; ', $problems).'.') : $this->info('Everything is fine.');

@@ -128,12 +128,16 @@ final class Timeline
         return $days;
     }
 
-    /** first moment kept in detail: first day of the Zurich month of ($now - $months), in UTC (§9.12) */
+    /**
+     * first moment kept in detail (§9.12): the first day of the month of ($now - $months). Months of the UTC
+     * calendar, unlike the days of the demo: the analytics bucket the orders by UTC month (SqlBuckets), so a
+     * month is either all detail or all monthly aggregate in every chart (App\Demo\MonthlyStats).
+     */
     public static function retentionStart(CarbonInterface $now, ?int $months = null): CarbonImmutable
     {
         $months ??= (int) config('demo_data.retention_months');
 
-        return self::date($now)->startOfMonth()->subMonthsNoOverflow($months)->utc();
+        return CarbonImmutable::instance($now)->utc()->startOfMonth()->subMonthsNoOverflow($months);
     }
 
     /** first given ISO weekday (1 = Monday … 7 = Sunday) of a month: recurring rules such as holidays */

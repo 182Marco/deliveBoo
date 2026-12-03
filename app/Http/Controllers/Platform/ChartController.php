@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Platform;
 
+use App\Analytics\Archive;
 use App\Analytics\ChartFormat;
 use App\Analytics\OrderMetrics;
 use App\Analytics\Period;
@@ -79,6 +80,8 @@ class ChartController extends Controller
             'unit' => $unit,
             'unitLabel' => $text("unit.{$unit}"),
             'hasPartial' => $partial !== [],
+            // the period reaches months kept only as monthly totals (demo upkeep, §9.12)
+            'archivedFrom' => Archive::covers($period) ? Archive::boundary()->toDateString() : null,
             'summary' => $summary,
             'series' => $series,
             'labels' => $labels,
