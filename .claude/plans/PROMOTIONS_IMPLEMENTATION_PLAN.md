@@ -16,7 +16,7 @@
 
 > Legenda: **[x] completato** (fatto e verificato) · **[~] verificato solo in prova** (misurato in un ambiente isolato, nulla
 > di implementato nel repository) · **[!] bloccato** (serve un intervento del proprietario) · **[ ] da fare**.
-> Step corrente: **14 — carrello: `pricing`, parametro `at`, preventivo** (fase B). Lo step 9 è
+> Step corrente: **15 — menu, catalogo e `GET /api/deals`** (fase B). Lo step 9 è
 > chiuso: il cron giornaliero gira su GitHub Actions contro Northflank. Il 2026-12-02 il proprietario ha approvato la prova su Northflank: le
 > risorse **restano accese e generano costi a listino** (~11,5–11,9 $/mese, copertura dei 20 $ non confermata). Riepilogo
 > cloud e comandi: `.claude/plans/NORTHFLANK_RESUME_CONTEXT.md`.
@@ -318,7 +318,23 @@
   (1 saltato), JS 458, `route:list`, build. **Non fatto qui** (step 20): il checkout non manda ancora `expected_total` e non
   mostra lo sconto; finché la borsa non mostra i prezzi scontati (step 14 e 20) un ordine con una promo attiva viene addebitato
   **meno** di quanto la borsa mostra, mai di più.
-- [ ] 14. Carrello: `pricing`, parametro `at`, preventivo + test
+- [x] 14. Carrello: `pricing`, parametro `at`, preventivo + test
+  — 2026-12-03, branch `feat/demo-data`. `App\Promotions\Pricing::quote($locale, $righe, $user, $at)`: promo attive del
+  locale, segmenti con `Audience::customer` (solo se c'è almeno una promo attiva: la borsa è chiesta a ogni clic),
+  `served_at` = `OpeningSchedule::servedAt` sull'`at` chiesto, con un orario rifiutato o non leggibile = partenza predefinita
+  (mai un errore, §2.2 regola 1). `CartService::snapshot($cart, ?User, $at)` (prima `bool $forUser`) aggiunge `pricing` =
+  `Quote::toArray()` con le righe identificate da `plate_id:options_key` come `items[].line`; `cart.total` resta il listino
+  (il sito lo usa fino allo step 20). Tutte le rotte `/api/cart*` leggono `at` da query o body. `POST /api/cart/quote`
+  `{lines, at}` → `{pricing}` fuori dal gruppo `cart.token` (funziona con `CART_SERVER=false`), stesso throttle `cart`, 422
+  `not_on_menu` / `invalid_options`. **`promoEnded`**: migration `add_promotions_to_carts_table` (`carts.promotions` json = id
+  applicati all'ultimo prezzo); `CartService::endedPromotions()` dà la notice una volta per ogni promo uscita dalla borsa che
+  è in pausa, eliminata, scaduta, esaurita o non ancora iniziata (una promo uscita per una soglia non raggiunta ha la sua `hint`,
+  una fuori fascia per la partenza scelta nessun messaggio). Verifica: `PromotionCartTest` (6: `pricing`, `at` in body e query e
+  rifiutato, **borsa = preventivo = ordine** con `expected_total`, preventivo del carrello locale, segmenti e `login`,
+  `promoEnded` una volta); `CartTest` aggiornato (`pricing: null` nel carrello vuoto); suite PHP 544 passati (1 saltato), JS 458,
+  `route:list` (rotta nuova), build, migration `migrate`/`rollback` su SQLite. **Scostamenti**: il ricalcolo al cambio di
+  partenza e i getter `cartPricing`/`cartDiscount`/`cartHints` sono lato sito (step 20). **DB di sviluppo e Northflank**: una
+  migration additiva in più (allo step 26 e al prossimo deploy).
 - [ ] 15. Menu, catalogo e `GET /api/deals` + test
 
 **Fase C — Interfacce** (nessuno step iniziato)

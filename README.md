@@ -67,10 +67,11 @@ Browser ─► guest/home.blade.php (#root)         Browser ─► /login ─►
 | GET | `/api/me/orders` | «I miei ordini»: gli ordini dell'account, dal più recente, 5 per pagina (401 per gli ospiti) |
 | GET | `/api/me/saved` | Preferiti del cliente: `{ restaurants, plates }`, dal più recente (401 ospiti, 403 ristoratori e admin) |
 | PUT · DELETE | `/api/me/saved/restaurants/{id}` · `/api/me/saved/plates/{id}` | Mette o toglie il cuore (idempotenti, `{ saved }`) |
-| GET | `/api/cart` | Il carrello dell'account loggato o del cookie ospite: `{ cart: { owner, version, restaurant, items, count, total }, notices }`, prezzi e disponibilità sempre dal menu |
+| GET | `/api/cart` | Il carrello dell'account loggato o del cookie ospite: `{ cart: { owner, version, restaurant, items, count, total, pricing }, notices }`, prezzi e disponibilità sempre dal menu; `pricing` = prezzo con le promozioni alla partenza `at` (facoltativo su tutte le rotte del carrello; un orario non valido è ignorato), uguale a quanto addebiterà `POST /api/orders`; notice `promoEnded` quando una promo nella borsa finisce |
 | PUT | `/api/cart/items/{plate}` | `{ quantity, options? }` assoluta (`options` = `{ remove: [ingredienti], add: { extra: porzioni } }`, 422 `bad_options` se il piatto non le offre, 422 `too_many_variants` oltre 3 versioni personalizzate dello stesso piatto) (0 = rimuovi; `replace: true` svuota un carrello di altro ristorante); 409 `other_restaurant`, 422 `unavailable` / `not_accepting` / `too_many` |
 | DELETE | `/api/cart/items/{plate}` · `/api/cart` | Toglie un piatto (`?options=<chiave>` per una riga personalizzata) · svuota il carrello (idempotenti) |
 | PUT | `/api/cart/items/{plate}/replace` | «Modifica» di una riga personalizzata: `{ from, options, quantity }` |
+| POST | `/api/cart/quote` | `{ lines: [{ plate_id, quantity, options }], at? }` → `{ pricing }`: preventivo con le promozioni di una borsa tenuta nel browser (anche con `CART_SERVER=false`) |
 | POST | `/api/cart/import` | Una tantum: il vecchio carrello di localStorage, solo in un carrello vuoto |
 | POST | `/api/cart/reorder/{order}` | «Ordina di nuovo»: la borsa diventa un ordine passato dell'account (prezzi attuali; `replace: true` sostituisce una borsa piena, altrimenti 409 `cart_not_empty`; 422 `nothing_left` / `not_accepting`) |
 
