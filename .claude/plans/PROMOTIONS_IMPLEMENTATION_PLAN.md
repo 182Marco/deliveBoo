@@ -236,6 +236,9 @@
   pushato: PHP 497 passati (1 saltato), JS 458, build, `route:list`, `bash -n` sugli script, diff senza token o stringhe simili
   a credenziali. Nessuna operazione su Northflank, cron reale non eseguito. Resta al proprietario: variabili `NF_*` nella scheda
   **Variables** degli environment, poi un run manuale di `demo-cron.yml`.
+  **Run 47123838595 (2026-12-03, `main`) verde ma senza lavoro**: login ok, `exec` ok (il token RBAC ha Command exec), poi
+  «Nothing to do: Demo data is switched off (DEMO_DATA_REFRESH=false)». Lo step resta `[!]` finché il proprietario non mette
+  `DEMO_DATA_REFRESH=true` (e `DEMO_VISITOR_CLEANUP=true`) nel secret group `foodsy-env` e un nuovo run stampa «Cron done».
 
 **Fase B — Promozioni** (nessuno step iniziato)
 - [ ] 10. Migration e modelli delle promozioni, `config/promotions.php`
