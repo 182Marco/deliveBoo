@@ -5,6 +5,9 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Plate;
 use App\Plates\PlateOptions;
+use App\Promotions\Deals;
+use App\Promotions\PromotionEngine;
+use App\Promotions\Pricing;
 use App\Restaurant;
 use App\Restaurants\OpeningSchedule;
 use Carbon\CarbonImmutable;
@@ -21,12 +24,13 @@ class RestaurantController extends Controller
 
     // "Guest favourites": the 12 restaurants with the best Bayesian score (stored on the restaurant
     // by App\Reviews\RestaurantRating). average = arithmetic mean shown to people, count = reviews
-    public function restTopRated(): JsonResponse
+    public function restTopRated(Request $r): JsonResponse
     {
         $top = Restaurant::topRated()
             ->take(self::TOP_LIMIT)
             ->get()
             ->each(fn (Restaurant $rest) => $rest->setAttribute('average', $rest->rating_avg)->setAttribute('count', $rest->rating_count));
+        $this->withDeals($top, $r);
 
         return response()->json($top);
     }
@@ -51,30 +55,39 @@ class RestaurantController extends Controller
             ->orderByRaw("case when lower(name) like ? escape '!' then 0 else 1 end", ["{$like}%"])
             ->orderBy('name')
             ->take(self::SEARCH_LIMIT)
-            ->get()
-            ->map(fn (Restaurant $rest) => [
+            ->get();
+        $deals = Deals::forRestaurants($rests, $r->user());
+        $rests = $rests->map(fn (Restaurant $rest) => [
                 ...$rest->only(['id', 'name', 'slug', 'city', 'img', 'price_range']),
                 'average' => round((float) $rest->rating_avg, 1),
                 'types' => $rest->types->pluck('name')->take(2)->values(),
+                'deal' => $deals[$rest->id] ?? null,
             ]);
 
         return response()->json($rests);
     }
 
     // restaurants having at least one of the chosen types, 4 per page
-    public function restByTypes(string $ids): JsonResponse
+    public function restByTypes(Request $r, string $ids): JsonResponse
     {
         $rests = Restaurant::whereHas('types', fn ($q) => $q->whereIn('type_id', explode(',', $ids)))
             ->paginate(4);
+        $this->withDeals($rests->getCollection(), $r);
 
         return response()->json($rests);
     }
 
     // restaurant details, rating (average and number of reviews), type names and menu (4 plates per page, by course).
     // Every plate also says whether it can be ordered now and lists its structured ingredients.
-    public function restMunu(string $slug): JsonResponse
+    // Promotions (.claude/plans/PROMOTIONS_IMPLEMENTATION_PLAN.md §7.2) at the departure "at" (query, checked by the
+    // server, ignored when refused): "promotions" of the place (locked = reserved to others, applies = valid at that
+    // departure) and "promo" of every dish (menu price of one plain portion, null = none).
+    public function restMunu(Request $r, string $slug): JsonResponse
     {
         $rest = Restaurant::where('slug', $slug)->firstOrFail();
+        $now = CarbonImmutable::now();
+        $servedAt = Pricing::servedAt($rest, $r->query('at'), $now);
+        $promotions = Deals::ofRestaurant($rest, $r->user(), $servedAt, $now);
 
         $menu = $rest->plates()
             ->with(PlateOptions::MENU_RELATIONS)
@@ -90,14 +103,37 @@ class RestaurantController extends Controller
                 ->forceFill(PlateOptions::menu($p))
                 ->unsetRelation('ingredientList')
                 ->unsetRelation('extras'));
+        $prices = $promotions === [] ? [] : $this->platePrices($rest, $menu->getCollection(), $r, $servedAt, $now);
+        $menu->getCollection()->each(fn (Plate $p) => $p->setAttribute('promo', $prices[$p->id] ?? null));
 
         return response()->json([
             'rating' => ['average' => $rest->rating_avg, 'count' => $rest->rating_count],
             'location' => $rest,
             'types' => $rest->types()->pluck('name'),
             'menu' => $menu,
-            'opening' => $this->opening(OpeningSchedule::of($rest), CarbonImmutable::now()),
+            'opening' => $this->opening(OpeningSchedule::of($rest), $now),
+            'promotions' => $promotions,
+            'served_at' => $servedAt->toIso8601ZuluString(),
         ]);
+    }
+
+    // the "deal" badge of restaurant cards: the best offer the visitor can use today (App\Promotions\Deals)
+    private function withDeals($restaurants, Request $r): void
+    {
+        $deals = Deals::forRestaurants($restaurants, $r->user());
+        $restaurants->each(fn (Restaurant $rest) => $rest->setAttribute('deal', $deals[$rest->id] ?? null)->unsetRelation('openingHours'));
+    }
+
+    // menu price with the promotions of the dishes of a page, in euro (the engine, never the site)
+    private function platePrices(Restaurant $rest, $plates, Request $r, CarbonImmutable $servedAt, CarbonImmutable $now): array
+    {
+        $active = \App\Promotion::where('restaurant_id', $rest->id)->where('status', \App\Promotion::ACTIVE)->with('targets')->orderBy('id')->get();
+        $customer = Deals::customerFor($active, $r->user(), $rest, $now);
+
+        return array_map(fn ($p) => $p === null ? null : [
+            'promotion_id' => $p['promotion_id'], 'price' => round($p['price'] / 100, 2),
+            'discount' => round($p['unit_discount'] / 100, 2), 'conditional' => $p['conditional'],
+        ], PromotionEngine::platePrices($rest, $plates, $servedAt, $customer, $now, $active));
     }
 
     // departure times of the bag (.claude/plans/PIANO_PARTENZA_ORDINI.md): open now, next opening and the

@@ -32,5 +32,7 @@ return [
     'pending_hold_minutes' => 15,
 
     // offers in the home section «Deals» (GET /api/deals)
+    // an amount off without a minimum order is ranked as a percentage of this subtotal (App\Promotions\Deals)
+    'deals_reference_subtotal' => 30,
     'deals_limit' => 10,
 ];

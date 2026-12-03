@@ -98,6 +98,46 @@ final class PromotionEngine
         return self::build($servedAt, $rows, $subtotal, $best, $hints, $promotions->pluck('name', 'id')->all());
     }
 
+    /**
+     * The menu price of dishes (.claude/plans/PROMOTIONS_IMPLEMENTATION_PLAN.md §7.2): for every plate the best line
+     * promotion of one plain portion at served_at for this customer, with the same rules as quote() but without the
+     * conditions on the bag (min_subtotal, min_items: "conditional" says the price needs them). Order promotions never
+     * change a dish price. null = no promotion for that dish.
+     *
+     * @param  iterable<Plate>  $plates
+     * @return array<int, array{promotion_id: int, unit_discount: int, price: int, conditional: bool}|null>  cents
+     */
+    public static function platePrices(Restaurant $restaurant, iterable $plates, CarbonInterface $servedAt, Customer $customer,
+        ?CarbonInterface $now = null, ?Collection $promotions = null): array
+    {
+        $servedAt = CarbonImmutable::instance($servedAt)->utc();
+        $now = CarbonImmutable::instance($now ?? CarbonImmutable::now())->utc();
+        $promotions ??= Promotion::where('restaurant_id', $restaurant->id)->where('status', Promotion::ACTIVE)
+            ->with('targets')->orderBy('id')->get();
+        $items = $promotions->where('scope', Promotion::ITEMS)->sortBy('id');
+
+        $prices = [];
+        foreach ($plates as $plate) {
+            $base = self::cents((float) $plate->price);
+            // as if the bag met every condition: they are shown next to the price, not checked here
+            $row = ['line' => (string) $plate->id, 'plate_id' => $plate->id, 'course' => $plate->course,
+                'restaurant_id' => $plate->restaurant_id, 'quantity' => 255, 'unit' => $base, 'base' => $base];
+            $best = null;
+            foreach ($items as $promotion) {
+                $hints = [];
+                $candidate = self::candidate($promotion, $restaurant, [$row], PHP_INT_MAX >> 1, $servedAt, $now, $customer, $hints);
+                $discount = $candidate === null ? 0 : self::unitDiscount($promotion, $base);
+                if ($discount > 0 && $discount <= $candidate['budget'] && ($best === null || $discount > $best['unit_discount'])) {
+                    $best = ['promotion_id' => $promotion->id, 'unit_discount' => $discount, 'price' => $base - $discount,
+                        'conditional' => $promotion->min_subtotal !== null || $promotion->min_items !== null];
+                }
+            }
+            $prices[$plate->id] = $best;
+        }
+
+        return $prices;
+    }
+
     /** the promotion as a candidate for this bag, or null (with a hint when something is close) */
     private static function candidate(Promotion $promotion, Restaurant $restaurant, array $rows, int $subtotal,
         CarbonImmutable $servedAt, CarbonImmutable $now, Customer $customer, array &$hints): ?array

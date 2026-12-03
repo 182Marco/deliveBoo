@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\CartController;
+use App\Http\Controllers\Api\DealController;
 use App\Http\Controllers\Api\MeController;
 use App\Http\Controllers\Api\MyOrdersController;
 use App\Http\Controllers\Api\OrderController;
@@ -37,6 +38,9 @@ Route::controller(RestaurantController::class)->group(function () {
 Route::get('/restaurants/{slug}/reviews', [RestaurantReviewController::class, 'index'])->middleware('throttle:60,1');
 // departure times of the bag: open now, next opening, quarters of an hour up to 7 days ahead (.claude/plans/PIANO_PARTENZA_ORDINI.md)
 Route::get('/restaurants/{slug}/departures', [RestaurantController::class, 'departures'])->middleware('throttle:60,1');
+
+// the home section «Deals»: offers usable today (App\Promotions\Deals), own throttle counter
+Route::get('/deals', [DealController::class, 'index'])->middleware('throttle:60,1,deals');
 
 // payment driver and client token for the card form of the Payment page
 Route::get('/payments/config', [PaymentController::class, 'config'])->middleware('throttle:30,1');
