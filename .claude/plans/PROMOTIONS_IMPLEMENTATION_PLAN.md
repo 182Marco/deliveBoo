@@ -16,7 +16,7 @@
 
 > Legenda: **[x] completato** (fatto e verificato) · **[~] verificato solo in prova** (misurato in un ambiente isolato, nulla
 > di implementato nel repository) · **[!] bloccato** (serve un intervento del proprietario) · **[ ] da fare**.
-> Step corrente: **16 — area partner: elenco e azioni** (fase C). Lo step 9 è
+> Step corrente: **17 — area partner: form rapido + endpoint `reach`** (fase C). Lo step 9 è
 > chiuso: il cron giornaliero gira su GitHub Actions contro Northflank. Il 2026-12-02 il proprietario ha approvato la prova su Northflank: le
 > risorse **restano accese e generano costi a listino** (~11,5–11,9 $/mese, copertura dei 20 $ non confermata). Riepilogo
 > cloud e comandi: `.claude/plans/NORTHFLANK_RESUME_CONTEXT.md`.
@@ -354,8 +354,32 @@
   `GET /api/me/orders` passano allo step 20 con «I miei ordini». **Da misurare allo step 19**: tempo di `/api/deals` e degli
   elenchi con molte promo demo (step 22); se serve, cache breve per gli ospiti.
 
-**Fase C — Interfacce** (nessuno step iniziato)
-- [ ] 16. Area partner: elenco e azioni + test
+**Fase C — Interfacce**
+- [x] 16. Area partner: elenco e azioni + test
+  — 2026-12-03, branch `feat/demo-data`. Rotte nel gruppo `admin`: `GET promotions/{slug}` (`admin.promotions.index`),
+  `POST promotions/{id}/activate|pause|resume|duplicate`, `DELETE promotions/{id}` (`throttle:30,1,promotions`, contatore
+  proprio). `PromotionPolicy@manage` (proprietario del locale **e** non bannato) registrata in `AppServiceProvider`; violazioni →
+  `admin/notYours/promotion`. `Admin\PromotionController`: elenco con stato derivato (`Promotion::state(now)`), ordine «attive →
+  programmate → in pausa → bozze → esaurite → scadute», chip per stato con conteggi (`all`, `live`, `scheduled`, `paused`,
+  `draft`, `ended` = scadute + esaurite; filtro sconosciuto = tutte), paginazione 10, KPI di ogni card da `promotion_redemptions`
+  `paid` + `orders.price` (utilizzi, sconti concessi, valore ordini; mai dai contatori), «Già usata: regole bloccate» se ha
+  utilizzi. Azioni: attiva (bozza → attiva, `activated_at` solo alla prima attivazione), pausa (attiva → in pausa), riattiva;
+  uno stato inatteso (doppio clic, pagina vecchia) non cambia nulla; attivare/riattivare rispetta `max_live_per_restaurant`
+  contando le attive in corso o programmate, sotto `lockForUpdate` sul ristorante (errore `flash.tooMany`). Duplica = bozza con
+  gli stessi campi fillable e target (non i piatti eliminati), senza contatori, utilizzi né `demo_key`, nome «… (copy)» tagliato
+  a 80 caratteri. Elimina con `deleteConfirm`: soft se ha utilizzi (restano negli storici), altrimenti definitiva (i target in
+  cascata). `App\Promotions\PromotionSummary` (`parts()`/`sentence()`): frase deterministica nelle 5 lingue (sconto e prodotti;
+  destinatari, giorni con intervalli «Mon–Fri», fascia, date in ora di Zurigo con `ends_at` escluso = «fino al» giorno prima,
+  condizioni, limiti; categorie nell'ordine di `Plate::COURSES`, piatti per nome fino a due poi contati). Bottone «Promotions»
+  (icona nuova `tag`) nella scheda del locale; badge nuovi `ui-badge--outline` (in pausa) e `ui-badge--muted` (concluse) in
+  `ui.css` al posto di «light» (bianco su card bianca); stili `adm-promo-*` in `admin.css`; gruppo `partner.promotions` e
+  `partner.notYours.promotion` in `strings.json` (etichette dei segmenti `audience.*` e giorni `days.*` riusabili dal form).
+  Verifica: `PromotionAdminTest` (9: proprietà, policy con ban, azioni, limite, duplica, elimina soft/definitiva, stati, filtri,
+  ordine, KPI, frase in EN e IT), `RoutesTest` (+6 rotte); suite PHP 564 passati (1 saltato), JS 458, `route:list`, build;
+  prova visiva su SQLite temporaneo (seed `test` + 5 promo) a 1280 e 390 px, nessun overflow orizzontale.
+  **Scostamenti**: il bottone «Nuova promozione», lo stato vuoto con i preset e «Modifica» arrivano con lo step 17 (le rotte
+  `create`/`edit` non esistono ancora): oggi lo stato vuoto è solo un messaggio. Doc: mappa (controller, policy, summary, viste,
+  test), AGENTS (riga Promozioni), README (funzioni del ristoratore) aggiornati.
 - [ ] 17. Area partner: form rapido + endpoint `reach`
 - [ ] 18. Verifica UX §6.4 (numeri annotati)
 - [ ] 19. Sito: home «Offerte», card ristorante, pagina ristorante, card piatto
@@ -375,6 +399,10 @@
 **Decisioni che richiedono l'approvazione del proprietario**: elenco in §15.
 
 ## Problemi aperti / note di lavoro
+
+- **2026-12-03 · azioni sulle promo demo (step 16)**: l'account demo Federico può mettere in pausa, duplicare o eliminare
+  anche le promozioni con `demo_key` (le campagne dello step 22): sull'istanza pubblica un visitatore può quindi spegnere una
+  campagna demo. Da decidere allo step 22 (ripristino dalle campagne a ogni `foodsy:cron`, o azioni negate sulle righe demo).
 
 - **2026-12-03 · totale zero (step 13)**: una promo `amount_off` è limitata al subtotale idoneo e un `special_price` può
   valere 0, quindi un ordine può arrivare a €0,00; il gateway fake lo accetta, Braintree no. Da chiudere allo step 17
