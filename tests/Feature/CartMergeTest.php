@@ -13,7 +13,7 @@ use Laravel\Socialite\Two\User as GoogleUser;
 use Tests\Feature\Concerns\SeededFixtures;
 use Tests\TestCase;
 
-/** Login after shopping as a guest: CartService::merge via the Login event (dev/PIANO_CARRELLO.md, step 5). */
+/** Login after shopping as a guest: CartService::merge via the Login event (.claude/plans/PIANO_CARRELLO.md, step 5). */
 class CartMergeTest extends TestCase
 {
     use RefreshDatabase;

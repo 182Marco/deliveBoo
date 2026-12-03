@@ -15,7 +15,7 @@ const plateLogic = {
     computed: {
         ...mapGetters(["lineQuantity", "cartRestaurant", "variantsOf"]),
         ...mapState(["cartMode"]),
-        // something to leave out or to add (dev/PIANO_PERSONALIZZAZIONE.md); the local cart has no customisation
+        // something to leave out or to add (.claude/plans/PIANO_PERSONALIZZAZIONE.md); the local cart has no customisation
         customizable() {
             return this.cartMode === "server" && isCustomizable(this.plate);
         },

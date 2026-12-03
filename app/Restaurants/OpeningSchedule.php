@@ -7,7 +7,7 @@ use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 
 /**
- * The opening hours of one restaurant as real intervals in time (dev/PIANO_PARTENZA_ORDINI.md).
+ * The opening hours of one restaurant as real intervals in time (.claude/plans/PIANO_PARTENZA_ORDINI.md).
  * Hours are local times of Zurich (Restaurant::TIMEZONE), weekday 0 = Monday, closes_at <= opens_at =
  * the service ends after midnight. Same rule as the scope Restaurant::openAt, on hours already loaded.
  * A restaurant without hours is treated as always open: nothing is declared, so nothing is closed.

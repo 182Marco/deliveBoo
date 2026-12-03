@@ -8,7 +8,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
-/** /login?back=: a customer goes back to the page of the site after the login (PIANO_PREFERITI.md). */
+/** /login?back=: a customer goes back to the page of the site after the login (.claude/plans/PIANO_PREFERITI.md). */
 class LoginBackTest extends TestCase
 {
     use RefreshDatabase;

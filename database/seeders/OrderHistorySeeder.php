@@ -137,7 +137,7 @@ class OrderHistorySeeder extends Seeder
         ];
     }
 
-    // share of the order lines of a customisable dish that were customised (dev/PIANO_PERSONALIZZAZIONE.md)
+    // share of the order lines of a customisable dish that were customised (.claude/plans/PIANO_PERSONALIZZAZIONE.md)
     public const CUSTOMISED_SHARE = 0.15;
 
     /**

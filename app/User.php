@@ -115,13 +115,13 @@ class User extends Authenticatable
         return $this->hasMany(Review::class);
     }
 
-    // the persistent cart of the account (dev/PIANO_CARRELLO.md); none until the first write
+    // the persistent cart of the account (.claude/plans/PIANO_CARRELLO.md); none until the first write
     public function cart(): HasOne
     {
         return $this->hasOne(Cart::class);
     }
 
-    // "Saved" restaurants of a customer account (PIANO_PREFERITI.md), newest heart first on the page
+    // "Saved" restaurants of a customer account (.claude/plans/PIANO_PREFERITI.md), newest heart first on the page
     public function savedRestaurants(): BelongsToMany
     {
         return $this->belongsToMany(Restaurant::class, 'saved_restaurants')->withTimestamps();

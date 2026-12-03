@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
-/** Demo accounts of the portfolio, config/demo.php (dev/PIANO_AUTH_CLIENTI.md, step 2.2). */
+/** Demo accounts of the portfolio, config/demo.php (.claude/plans/PIANO_AUTH_CLIENTI.md, step 2.2). */
 class DemoAccountsTest extends TestCase
 {
     use RefreshDatabase;

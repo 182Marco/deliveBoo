@@ -1,4 +1,4 @@
-// pure helpers of the customisation sheet (dev/PIANO_PERSONALIZZAZIONE.md)
+// pure helpers of the customisation sheet (.claude/plans/PIANO_PERSONALIZZAZIONE.md)
 
 // portions of one line of the bag (config/cart.php max_quantity)
 const MAX_QUANTITY = 20;

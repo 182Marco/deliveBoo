@@ -13,8 +13,8 @@ use App\User;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
-// The single place that reads and writes carts (dev/PIANO_CARRELLO.md).
-// A line is a plate with its options (dev/PIANO_PERSONALIZZAZIONE.md): the same plate customised
+// The single place that reads and writes carts (.claude/plans/PIANO_CARRELLO.md).
+// A line is a plate with its options (.claude/plans/PIANO_PERSONALIZZAZIONE.md): the same plate customised
 // differently is another line, identified by (plate_id, options_key).
 // Owner of a cart: the logged-in account, otherwise the guest token of the cookie (stored as SHA-256).
 // Every write runs in a transaction with the cart row locked, then recomputes restaurant and version:
@@ -191,7 +191,7 @@ class CartService
     }
 
     /**
-     * One-click reorder (dev/PIANO_RIORDINO.md): the cart becomes the dishes of a past order, at today's prices.
+     * One-click reorder (.claude/plans/PIANO_RIORDINO.md): the cart becomes the dishes of a past order, at today's prices.
      * Dishes no longer orderable are skipped (notice "removed"), changed prices give the notice "pricesChanged",
      * quantities are clamped to the limits. A cart with dishes is replaced only with $replace.
      * On an exception the transaction rolls back: the cart stays as it was.
@@ -266,7 +266,7 @@ class CartService
     }
 
     /**
-     * Login after shopping as a guest (dev/PIANO_CARRELLO.md, Fase 3): "the recent guest cart wins,
+     * Login after shopping as a guest (.claude/plans/PIANO_CARRELLO.md, Fase 3): "the recent guest cart wins,
      * the same restaurant merges". Idempotent: afterwards the guest cart no longer exists.
      *  - guest cart empty or missing   → the account keeps its cart
      *  - account cart empty or missing → the guest cart becomes the account's

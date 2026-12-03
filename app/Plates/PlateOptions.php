@@ -8,7 +8,7 @@ use App\PlateExtra;
 use Illuminate\Support\Str;
 
 /**
- * The single rule of dish customisation (dev/PIANO_PERSONALIZZAZIONE.md), used by the cart, the
+ * The single rule of dish customisation (.claude/plans/PIANO_PERSONALIZZAZIONE.md), used by the cart, the
  * order, the reorder and the menu API. Options = { remove: [ingredient ids], add: { extra id: portions } }:
  *  - removing an ingredient is free, and only ingredients marked removable on the plate can go;
  *  - every extra adds its price × portions (1..max_quantity, at most 3) to the unit price.

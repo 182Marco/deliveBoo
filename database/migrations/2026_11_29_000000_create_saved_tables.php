@@ -4,7 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-// "Saved" (PIANO_PREFERITI.md): the hearts of a customer account on restaurants and plates.
+// "Saved" (.claude/plans/PIANO_PREFERITI.md): the hearts of a customer account on restaurants and plates.
 // One row per pair (unique), removed with the account, the restaurant or the plate.
 // created_at orders the "Saved" page (newest first).
 return new class extends Migration

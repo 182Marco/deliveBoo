@@ -1,6 +1,6 @@
 import axios from "axios";
 
-// "Saved" of the logged-in customer (PIANO_PREFERITI.md). kind = "restaurant" | "plate"
+// "Saved" of the logged-in customer (.claude/plans/PIANO_PREFERITI.md). kind = "restaurant" | "plate"
 const savedPath = (kind, id) => `/api/me/saved/${kind === "plate" ? "plates" : "restaurants"}/${id}`;
 
 // { restaurants: [...], plates: [...] }, newest heart first; 401 for guests, 403 for partners and admins

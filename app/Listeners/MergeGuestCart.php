@@ -6,7 +6,7 @@ use App\Carts\CartService;
 use Illuminate\Auth\Events\Login;
 
 // Every login (password, Google, sign-up, remember-me) brings the cart of the guest cookie into the
-// account (rules in CartService::merge, dev/PIANO_CARRELLO.md). Registered by Laravel's event discovery.
+// account (rules in CartService::merge, .claude/plans/PIANO_CARRELLO.md). Registered by Laravel's event discovery.
 class MergeGuestCart
 {
     public function __construct(private CartService $carts)

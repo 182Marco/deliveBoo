@@ -18,7 +18,7 @@ use Illuminate\Testing\TestResponse;
 use Tests\Feature\Concerns\SeededFixtures;
 use Tests\TestCase;
 
-/** Dish customisation (dev/PIANO_PERSONALIZZAZIONE.md): free removals, paid extras, lines of the bag and of the order. */
+/** Dish customisation (.claude/plans/PIANO_PERSONALIZZAZIONE.md): free removals, paid extras, lines of the bag and of the order. */
 class CustomisationTest extends TestCase
 {
     use RefreshDatabase;

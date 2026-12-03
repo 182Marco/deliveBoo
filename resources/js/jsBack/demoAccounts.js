@@ -16,7 +16,7 @@ const cardInView = (scrollLeft, step) => (step > 0 ? Math.round(scrollLeft / ste
 // strict equality with one of the demo emails (no trimming, no case folding)
 const isDemoEmail = (value, emails) => emails.includes(value);
 
-// "/login?demo=1" (the "test user" links of the site, PIANO_PREFERITI.md) opens the dialog at once
+// "/login?demo=1" (the "test user" links of the site, .claude/plans/PIANO_PREFERITI.md) opens the dialog at once
 const shouldAutoOpen = search => new URLSearchParams(search).get("demo") === "1";
 
 // the native dialog when the browser has it (focus trap, Esc, inert page), otherwise the open attribute

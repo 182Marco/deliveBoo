@@ -8,7 +8,7 @@ use App\Demo\Invariants;
 use App\Demo\RunLog;
 use Illuminate\Console\Command;
 
-// Daily upkeep of the demo (PROMOTIONS_IMPLEMENTATION_PLAN.md §9.8, §9.12). Today: the invariants of what the demo
+// Daily upkeep of the demo (.claude/plans/PROMOTIONS_IMPLEMENTATION_PLAN.md §9.8, §9.12). Today: the invariants of what the demo
 // must always show (App\Demo\Invariants). Grows with the next steps: monthly aggregates and pruning beyond
 // 36 months (step 7), cleanup of the visitors' data (step 8), demo campaigns (step 22). --dry-run writes
 // nothing (not even the run record). Exit 1 when an invariant fails.

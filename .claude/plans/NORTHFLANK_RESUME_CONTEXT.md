@@ -3,7 +3,7 @@
 > File autosufficiente per riprendere in una nuova conversazione. Aggiornato il **2026-11-30**.
 > Stato al 2026-12-02: **risorse create e prova superata** su approvazione del proprietario (senza risposta del supporto).
 > Le risorse sono accese e consumano a listino (~11,5–11,9 $/mese, copertura dei 20 $ non confermata). Dettagli e misure:
-> `PROMOTIONS_IMPLEMENTATION_PLAN.md` §9.19 «Prova su Northflank».
+> `.claude/plans/PROMOTIONS_IMPLEMENTATION_PLAN.md` §9.19 «Prova su Northflank».
 >
 > - `foodsy-mysql` (addon), `foodsy-env` (secret group), `foodsy-web` (servizio combinato da GitHub, branch seguito
 >   **`feat/demo-data`**, CI disattivata: le build partono solo a mano con lo sha)
@@ -18,7 +18,7 @@
 - **Foodsy** (repository `deliveBoo`): Laravel 13 (PHP 8.4) + sito Vue 3 + area partner Blade, database **MySQL**. Progetto
   portfolio: deve restare pubblico e credibile per anni con costi minimi, idealmente **zero**.
 - È in corso un piano più ampio (promozioni + dati demo sempre attuali + pubblicazione gratuita) descritto in
-  `PROMOTIONS_IMPLEMENTATION_PLAN.md`. **Nessuno step di implementazione (2–28) è iniziato.** Il lavoro è fermo allo
+  `.claude/plans/PROMOTIONS_IMPLEMENTATION_PLAN.md`. **Nessuno step di implementazione (2–28) è iniziato.** Il lavoro è fermo allo
   **step 1b**: fattibilità dell'hosting gratuito.
 - Decisioni infrastrutturali già prese dal proprietario (dettagli in §9.8, §9.9, §9.16, §15 del piano):
   - database **solo MySQL** (niente PostgreSQL);
@@ -99,7 +99,7 @@ Persistenza da verificare dopo la creazione: conteggio righe prima/dopo `restart
    - costo zero confermato per la configurazione del §2 → proporre i comandi del §2 e **attendere l'approvazione esplicita**;
    - costo non zero o non chiaro → presentare le opzioni (accettare ~11,5 $/mese, ridurre le risorse, passare a Fly.io Free plan,
      Hetzner a pagamento) senza creare nulla;
-3. Aggiornare il registro «Stato» di `PROMOTIONS_IMPLEMENTATION_PLAN.md` (step 1b) e questo file.
+3. Aggiornare il registro «Stato» di `.claude/plans/PROMOTIONS_IMPLEMENTATION_PLAN.md` (step 1b) e questo file.
 
 ## 7. Vincoli di sicurezza e costi (inderogabili)
 - **Nessuna** creazione, modifica, eliminazione, riavvio o deploy di risorse cloud senza approvazione esplicita del proprietario,
@@ -113,7 +113,7 @@ Persistenza da verificare dopo la creazione: conteggio righe prima/dopo `restart
 - Per le operazioni distruttive su Northflank seguire la skill Northflank (conferma per singola risorsa).
 
 ## 8. Documenti da consultare (percorsi relativi alla root del repository)
-- `PROMOTIONS_IMPLEMENTATION_PLAN.md` — piano completo e **registro di avanzamento** (sezione «Stato»; prova hosting in §9.19;
+- `.claude/plans/PROMOTIONS_IMPLEMENTATION_PLAN.md` — piano completo e **registro di avanzamento** (sezione «Stato»; prova hosting in §9.19;
   architettura e decisioni in §9.8–§9.17 e §15; obbligo di documentazione in §16).
 - `AGENTS.md` — regole operative del progetto per i coding agent.
 - `README.md` — avvio locale e comandi.

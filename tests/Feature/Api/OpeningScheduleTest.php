@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 /**
- * Opening hours on the site (dev/PIANO_PARTENZA_ORDINI.md): Restaurant::openAt, App\Restaurants\OpeningSchedule,
+ * Opening hours on the site (.claude/plans/PIANO_PARTENZA_ORDINI.md): Restaurant::openAt, App\Restaurants\OpeningSchedule,
  * "closed" on the restaurant page, departure times of the bag and the departure saved on the order.
  */
 class OpeningScheduleTest extends TestCase

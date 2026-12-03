@@ -16,7 +16,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
-// The generator of the live days (PROMOTIONS_IMPLEMENTATION_PLAN.md §9.5): the history written at install
+// The generator of the live days (.claude/plans/PROMOTIONS_IMPLEMENTATION_PLAN.md §9.5): the history written at install
 // never changes; every run writes the orders, new customers, reviews and replies of the days missing up
 // to now, with the same demand as the seeders (segments, seasons, weekdays, opening hours, stories).
 //

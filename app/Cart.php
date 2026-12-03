@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 // The cart of an account (user_id) or of a guest (guest_token = SHA-256 of the cookie token).
 // Nothing is fillable: owner, restaurant, version and notice are written only by
-// App\Carts\CartService (dev/PIANO_CARRELLO.md), the single place that changes a cart.
+// App\Carts\CartService (.claude/plans/PIANO_CARRELLO.md), the single place that changes a cart.
 class Cart extends Model
 {
     use MassPrunable;

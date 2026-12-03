@@ -72,7 +72,7 @@ class CatalogDataTest extends TestCase
         foreach (Catalog::data('legacy_plates') as $key => [$course, $list]) {
             $check("legacy {$key}", $list, $course, 'pizza');
         }
-        // extras of the customisation (dev/PIANO_PERSONALIZZAZIONE.md): known ingredients, food courses, sane prices
+        // extras of the customisation (.claude/plans/PIANO_PERSONALIZZAZIONE.md): known ingredients, food courses, sane prices
         foreach (Catalog::data('extras') as $course => $extras) {
             in_array($course, Plate::COURSES, true) && ! in_array($course, self::DRINK_COURSES, true) || $errors[] = "extras: course {$course}";
             foreach ($extras as [$name, $price]) {

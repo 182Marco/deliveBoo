@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The one place where the metrics of the platform backoffice are defined (dev/PIANO_AUTH_CLIENTI.md,
+ * The one place where the metrics of the platform backoffice are defined (.claude/plans/PIANO_AUTH_CLIENTI.md,
  * "Metriche"). Everything is aggregated in SQL: the browser only receives the results.
  *
  * - completed orders   paid and delivered

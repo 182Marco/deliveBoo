@@ -11,7 +11,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Feature\Concerns\SeededFixtures;
 use Tests\TestCase;
 
-/** Schema and models of the persistent cart (dev/PIANO_CARRELLO.md, step 3). */
+/** Schema and models of the persistent cart (.claude/plans/PIANO_CARRELLO.md, step 3). */
 class CartModelTest extends TestCase
 {
     use RefreshDatabase;

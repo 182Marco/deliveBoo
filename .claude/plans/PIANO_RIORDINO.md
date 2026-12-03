@@ -6,7 +6,7 @@
 
 ## Stato
 
-- [x] 1. Creare `dev/PIANO_RIORDINO.md` + memoria — 2026-11-25
+- [x] 1. Creare `.claude/plans/PIANO_RIORDINO.md` + memoria — 2026-11-25
 - [x] 2. Server: `CartException` nuove costanti, `CartService::reorder`, `CartController@reorder`, rotta, stringhe `api.cart.*` — 2026-11-25. Note: `CartService::reorder` restituisce `{cart, notices}`; notices non salvate sul carrello; rotta nel gruppo `cart` con `auth:sanctum` in più.
 - [x] 3. Test PHP `ReorderTest` verdi — 2026-11-25. `tests/Feature/Api/ReorderTest.php`: 10 test verdi (401, 404 spento, 404 altrui, riempimento, removed, pricesChanged, 409+replace, nothing_left, bannato, limiti).
 - [x] 4. `/api/me` → `last_order` + test `MeTest`; `Payment` ricarica l'utente dopo il successo — 2026-11-25. `MeController::lastOrder` (ultimo ordine con ristorante esistente, solo clienti); 2 test nuovi in `MeTest` (9 verdi); `Payment` chiama `loadUser` dopo il successo se loggato.
@@ -16,7 +16,7 @@
 - [x] 8. `AccountMenu`: voce «Order again · ristorante» + animazione fade-in/fade-out 0,2 s — 2026-11-25. Voce `<button>` dopo «My orders» (icona nuova `repeat` in `icons.json`, sottotitolo col ristorante, stringhe `account.orderAgain*`); `summary @click.prevent="toggle"`, `close()` con `account-panel--leaving` + `afterAnimation`; CSS `ui-fade-in`/`ui-fade-out` con `--duration-overlay`.
 - [x] 9. `MenuMobile`: account prima dei link ospite, via «Add your restaurant», `drawer-foot` ultimo — 2026-11-25. Blocco `drawer-account` spostato prima di `drawer-nav`; voce «Order again» (`drawer-button`, ex `drawer-logout` nel CSS; la classe `drawer-logout` resta come aggancio dei test); `PAGE_LINKS` = solo «Log in» (stringa `nav.addRestaurant` resta: la usa il Footer).
 - [x] 10. Test JS (store, utils, MyOrders, AccountMenu, MenuMobile) verdi — 2026-11-25. 425 test Vitest verdi: nuovi in `cartServer.spec.js` (azione `reorder`), `myOrders.spec.js` (3 rami), `account.spec.js` (menu: fade, voce, conferma; drawer: ordine blocchi, niente «Add your restaurant»; `ReorderConfirm`); `reviews.spec.js` adeguato al nuovo bottone.
-- [x] 11. Documentazione: `AGENTS.md`, `dev/PIANO_CARRELLO.md`, `README.md`, `dev/mappa.html` (solo DATI) — 2026-11-25. AGENTS (riga Carrello + menu account/drawer), README (API + funzioni), riga R nel registro di `PIANO_CARRELLO.md`, 8 righe `F(...)` in `dev/mappa.html`.
+- [x] 11. Documentazione: `AGENTS.md`, `.claude/plans/PIANO_CARRELLO.md`, `README.md`, `dev/mappa.html` (solo DATI) — 2026-11-25. AGENTS (riga Carrello + menu account/drawer), README (API + funzioni), riga R nel registro di `.claude/plans/PIANO_CARRELLO.md`, 8 righe `F(...)` in `dev/mappa.html`.
 - [x] 12. Verifica finale: `php artisan test`, `npm run test:js`, `route:list`, `npm run build` — 2026-11-25. PHP 372 ✓ · Vitest 425 ✓ · `route:list` 89 rotte ✓ · `npm run build` ✓. Da fare a mano: prova nel browser con Mario Rossi (non ancora fatta).
 
 ## Problemi aperti / note di lavoro
@@ -88,7 +88,7 @@ Riusa: `write()`, `restaurantRefusesOrders()`, `Plate::isOrderable()`, `snapshot
 
 ## Documentazione
 - `AGENTS.md`, riga **Carrello**: `POST /api/cart/reorder/{order}` (`CartService::reorder`, conferma `ReorderConfirm` da «I miei ordini»).
-- `dev/PIANO_CARRELLO.md`: voce «Riordina» nello stato; `README.md` se elenca le funzioni; `dev/mappa.html` (solo blocco DATI): riga `F(...)` per `components/ReorderConfirm` e nota/arco MyOrders → cart.
+- `.claude/plans/PIANO_CARRELLO.md`: voce «Riordina» nello stato; `README.md` se elenca le funzioni; `dev/mappa.html` (solo blocco DATI): riga `F(...)` per `components/ReorderConfirm` e nota/arco MyOrders → cart.
 
 ## Verifica
 `php artisan test` · `npm run test:js` · `php artisan route:list` · `npm run build`. Manuale (cliente demo Mario Rossi): «I miei ordini» → «Ordina di nuovo» con borsa vuota → si apre la borsa con i piatti; con borsa piena → modale → Sostituisci; ordine con un piatto ritirato → notice.

@@ -1,4 +1,4 @@
-// Account of the Vue site (dev/PIANO_AUTH_CLIENTI.md, step 2.3): /api/me in the store, never in
+// Account of the Vue site (.claude/plans/PIANO_AUTH_CLIENTI.md, step 2.3): /api/me in the store, never in
 // localStorage, and the header AccountMenu (login link, avatar menu, area link, logout).
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { mount, flushPromises, RouterLinkStub } from "@vue/test-utils";
@@ -315,7 +315,7 @@ describe("MenuMobile account (under 600px the header has no avatar)", () => {
     });
 });
 
-describe("ReorderConfirm (dev/PIANO_RIORDINO.md)", () => {
+describe("ReorderConfirm (.claude/plans/PIANO_RIORDINO.md)", () => {
     const mountConfirm = () => {
         router.push.mockReset();
         wrapper = mount(ReorderConfirm, { global: { plugins: [store], mocks: { $router: router } }, attachTo: document.body });

@@ -5,7 +5,7 @@ namespace App\Demo;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-// Decides whether a demo command may write (PROMOTIONS_IMPLEMENTATION_PLAN.md §9.7 and §9.15).
+// Decides whether a demo command may write (.claude/plans/PROMOTIONS_IMPLEMENTATION_PLAN.md §9.7 and §9.15).
 // Layers: 1) switch DEMO_DATA_REFRESH; 2) marker "install" in demo_state; 3) with APP_ENV=production
 // also DEMO_INSTANCE=true. Every writing command asks denial() first and stops on a reason.
 //

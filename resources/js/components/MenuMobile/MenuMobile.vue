@@ -41,7 +41,7 @@
                     {{ t("account.orders") }}
                     <Icon class="drawer-link-arrow" name="chevron-right" :size="18" />
                 </router-link>
-                <!-- one click: the bag becomes the last order (dev/PIANO_RIORDINO.md) -->
+                <!-- one click: the bag becomes the last order (.claude/plans/PIANO_RIORDINO.md) -->
                 <button
                     v-if="lastOrder"
                     type="button"

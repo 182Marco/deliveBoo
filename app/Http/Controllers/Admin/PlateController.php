@@ -18,7 +18,7 @@ use Illuminate\Validation\Rule;
 
 class PlateController extends Controller
 {
-    // extras a dish can offer (dev/PIANO_PERSONALIZZAZIONE.md)
+    // extras a dish can offer (.claude/plans/PIANO_PERSONALIZZAZIONE.md)
     public const MAX_EXTRAS = 15;
 
     // highest surcharge of one portion of an extra
@@ -174,7 +174,7 @@ class PlateController extends Controller
             'diet.*' => ['nullable', Rule::in(DietaryTag::STATUSES)],
             'allergens' => ['nullable', 'array'],
             'allergens.*' => ['nullable', Rule::in([Allergen::CONTAINS, Allergen::MAY_CONTAIN])],
-            // customisation (dev/PIANO_PERSONALIZZAZIONE.md): empty rows of the form are ignored
+            // customisation (.claude/plans/PIANO_PERSONALIZZAZIONE.md): empty rows of the form are ignored
             'removable' => ['nullable', 'array'],
             'removable.*' => ['string', 'max:80'],
             'removable_shown' => ['nullable', 'array'],

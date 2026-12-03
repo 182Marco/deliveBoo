@@ -9,7 +9,7 @@ use App\Demo\Timeline;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Artisan;
 
-// First population of a NEW demo database (PROMOTIONS_IMPLEMENTATION_PLAN.md §9.15). Only explicit: the
+// First population of a NEW demo database (.claude/plans/PROMOTIONS_IMPLEMENTATION_PLAN.md §9.15). Only explicit: the
 // cron never installs. Allowed on an empty database (or to resume an interrupted install), refused on
 // a database with data and no demo marker. Writes the marker "installing" with epoch and install day,
 // runs the idempotent seeders, then marks it "installed". Run again on an installed demo: nothing to do.

@@ -14,7 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\View\View;
 
-// Partner statistics (dev/PIANO_STATISTICHE.md): all the restaurants of the logged owner (index) or one
+// Partner statistics (.claude/plans/PIANO_STATISTICHE.md): all the restaurants of the logged owner (index) or one
 // of them (show), over a period chosen by the owner. Same metric engine as the platform backoffice
 // (App\Analytics), scoped by Period::forPartner after the ownership check: the page receives only
 // aggregates, never the orders nor the contacts of the customers.

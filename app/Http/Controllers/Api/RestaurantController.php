@@ -85,7 +85,7 @@ class RestaurantController extends Controller
             ->through(fn (Plate $p) => $p->setAttribute('restaurant_slug', $rest->slug)
                 ->setAttribute('orderable', $p->isOrderable())
                 ->setAttribute('ingredient_list', $p->ingredientList->pluck('name'))
-                // what the customer can leave out (free) and add (with a surcharge): dev/PIANO_PERSONALIZZAZIONE.md
+                // what the customer can leave out (free) and add (with a surcharge): .claude/plans/PIANO_PERSONALIZZAZIONE.md
                 // (the relations are dropped after use: the "extras" attribute is the payload, not the models)
                 ->forceFill(PlateOptions::menu($p))
                 ->unsetRelation('ingredientList')
@@ -100,7 +100,7 @@ class RestaurantController extends Controller
         ]);
     }
 
-    // departure times of the bag (dev/PIANO_PARTENZA_ORDINI.md): open now, next opening and the
+    // departure times of the bag (.claude/plans/PIANO_PARTENZA_ORDINI.md): open now, next opening and the
     // bookable quarters of an hour from now to 7 days ahead, grouped by local day (Zurich)
     public function departures(string $slug): JsonResponse
     {

@@ -9,7 +9,7 @@
 // Only the standard 'photo-' ids are used: Unsplash+ photos ('premium_photo-', plus.unsplash.com)
 // have a different licence and are excluded.
 //
-// How each id was checked (2026-11-22, see dev/PIANO_DATASET.md):
+// How each id was checked (2026-11-22, see .claude/plans/PIANO_DATASET.md):
 // 1. a 160x120 thumbnail answered 200 with an image/* content type;
 // 2. every thumbnail was looked at in contact sheets and assigned to the category it shows;
 //    off-topic pictures and pictures with a recognisable brand (bottles, cans, signs) were dropped.

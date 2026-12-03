@@ -2,7 +2,7 @@
 
 Stato: **v2 approvata il 2026-11-23 · **piano completato** (F0–F8 chiuse il 2026-11-25); restano solo le prove manuali elencate in fondo · branch `feat/auth-platform`**.
 Fonte di verità del lavoro: dopo ogni step aggiornare il **Registro di avanzamento** in fondo (stato, modifiche, file, test, problemi aperti, prossimo step). Per riprendere a contesto azzerato: leggere questo file, poi `git log` e `git status`.
-Avatar: progetto indipendente (`AVATAR_IMPLEMENTATION_PLAN.md`); qui si consuma solo il pacchetto pubblico (`svg-avatar`, `svg-avatar/vue`, `<x-avatar>`), senza duplicare la generazione SVG né portarla nel backoffice.
+Avatar: progetto indipendente (`.claude/plans/AVATAR_IMPLEMENTATION_PLAN.md`); qui si consuma solo il pacchetto pubblico (`svg-avatar`, `svg-avatar/vue`, `<x-avatar>`), senza duplicare la generazione SVG né portarla nel backoffice.
 
 ## Decisioni della v1 confermate
 - Laravel Sanctum, autenticazione SPA via cookie (SPA e API sullo stesso dominio).
@@ -210,7 +210,7 @@ Vincoli: niente servizi a pagamento, niente tile self-hosted o salvate dal backe
 
 ## Mario Rossi: dataset ricco (nuovo `CustomerProfilesSeeder`, deterministico con `Rng`)
 - **Periodo e volumi**: storico dal 2025-01 al 2026-11, circa **250 ordini** su 30–40 ristoranti di Zurigo e dintorni.
-- **Profilo coerente, da documentare in `dev/PIANO_DATASET.md`**:
+- **Profilo coerente, da documentare in `.claude/plans/PIANO_DATASET.md`**:
   - casa a Zürich Kreis 4, ufficio a Oerlikon;
   - pranzi nei giorni feriali vicino all'ufficio, cene nel weekend;
   - cucine preferite: giapponese e pizza, con altre che cambiano con le stagioni;
@@ -223,7 +223,7 @@ Vincoli: niente servizi a pagamento, niente tile self-hosted o salvate dal backe
 
 ## Fasi e step (ogni step = commit, test verdi, aggiornamento del documento)
 **F0 — Documento**
-- 0.1 Riscrittura di `dev/PIANO_AUTH_CLIENTI.md` (v2 e changelog).
+- 0.1 Riscrittura di `.claude/plans/PIANO_AUTH_CLIENTI.md` (v2 e changelog).
 
 **F1 — Sicurezza e ruoli**
 - 1.1 Fix SEC-1..4 con le Policy (test da skip a verde).
@@ -257,7 +257,7 @@ Vincoli: niente servizi a pagamento, niente tile self-hosted o salvate dal backe
 **F7 — Ordini clienti e dataset**
 - 7.1 `orders.user_id` (FK nullable, set null); il checkout da loggato collega l'ordine e precompila i dati; l'ospite resta com'è.
 - 7.2 Pagina SPA «I miei ordini» (`/api/me/orders` paginato).
-- 7.3 `CustomerProfilesSeeder` (Mario e clienti registrati), aggiornamento di `PIANO_DATASET.md`.
+- 7.3 `CustomerProfilesSeeder` (Mario e clienti registrati), aggiornamento di `.claude/plans/PIANO_DATASET.md`.
 
 **F8 — Rifinitura e regressione**
 - 8.1 UI/UX: stati vuoti, caricamento, responsive a 600/900/1200.
@@ -313,7 +313,7 @@ Stima indicativa: circa 14–18 giorni (v1: 5–6,5).
 - Stato: completato.
 - Modifiche: piano v2 (backoffice, ban, audit, account demo, Mario Rossi, Google più rigido, fasi riordinate).
 - Analisi eseguita in sola lettura: migration, seeder (`UsersTableSeeder`, `OwnersSeeder`, `OrderHistorySeeder`, `config/seeding.php`), DB MySQL di sviluppo (conteggi riportati in «Fatti verificati»), rotte, `bootstrap/app.php`, `User`, controller auth.
-- File: `dev/PIANO_AUTH_CLIENTI.md`.
+- File: `.claude/plans/PIANO_AUTH_CLIENTI.md`.
 - Test: nessuno (solo documentazione).
 - Problemi aperti: solo 7 (2FA admin, rinviata) e 8 (commissione reale, futura). D1–D6 decise dall'utente e integrate nelle fasi.
 - Aggiornamento dello stesso giorno: integrate D1 (Leaflet + OSM con i 4 vincoli e le verifiche di peso), D4 (ban → niente ordini) e D5 (commissione simulata 25%: stima su dati attuali €99,152.05 su tutto lo storico).
@@ -322,7 +322,7 @@ Stima indicativa: circa 14–18 giorni (v1: 5–6,5).
 ### 1.1 — Fix SEC-1..SEC-4 (2026-11-23) ✅
 - Stato: completato (branch `feat/auth-platform`).
 - Modifiche: Policy `manage` per ristoranti e piatti. SEC-1: `PlateController@store` richiede `restaurant_id` e verifica che il ristorante sia dell'utente, poi lo imposta lato server. SEC-2: `StatsController@show` → `admin.notYours.orders` per i non proprietari (404 se il ristorante non esiste). SEC-3: `RestaurantController@update/destroy`. SEC-4: `PlateController@update/destroy`. Il controllo avviene **prima** della validazione e di qualsiasi scrittura.
-- File: `app/Policies/RestaurantPolicy.php`, `app/Policies/PlatePolicy.php`, `app/Providers/AppServiceProvider.php`, `app/Http/Controllers/Admin/{PlateController,RestaurantController,StatsController}.php`, `tests/Feature/Admin/OwnershipTest.php`, `AGENTS.md`, `README.md`, `dev/PIANO_MIGRAZIONE_L13.md`.
+- File: `app/Policies/RestaurantPolicy.php`, `app/Policies/PlatePolicy.php`, `app/Providers/AppServiceProvider.php`, `app/Http/Controllers/Admin/{PlateController,RestaurantController,StatsController}.php`, `tests/Feature/Admin/OwnershipTest.php`, `AGENTS.md`, `README.md`, `.claude/plans/PIANO_MIGRAZIONE_L13.md`.
 - Test: rimossi i 4 test `_CurrentBehaviour` delle vulnerabilità, attivati i 4 `testOtherUserCannot…`, aggiunti store senza ristorante o con ristorante inesistente e i casi positivi del proprietario (update ristorante, update/delete piatto). `php artisan test`: **118 passati, 0 skip** (21.831 asserzioni).
 - Problemi aperti: nessuno.
 - Prossimo step: 1.2.
@@ -574,18 +574,18 @@ Stima indicativa: circa 14–18 giorni (v1: 5–6,5).
 - Test: `CustomerOrdersTest` +4 (ospite 401; solo ordini propri, dal più recente, righe e totale coerenti, nessun dato di pagamento o cliente; paginazione e ordini di ristoranti/piatti eliminati; bannato 403 e sessione web chiusa). Vitest: `myOrders.spec.js` (13), menu account (link solo ai clienti, chiusura), smoke di `/my-orders`. `php artisan test` **231 passati** · `npm run test:js` **293** · `route:list` e `npm run build` ok.
 - Nota: con `auth:sanctum` la guard di default della richiesta diventa `sanctum`; `EnsureActive` chiude comunque la guard `web` (nei test: `assertGuest('web')`).
 - Problemi aperti: verifica visiva nel browser da fare (nessun browser disponibile in questa sessione); diventa significativa dopo il 7.3, quando Mario avrà uno storico.
-- Prossimo step: **7.3** `CustomerProfilesSeeder` (Mario ~250 ordini 2025-01 → 2026-11 e ~300 clienti sintetici registrati con i loro ordini collegati), aggiornamento di `dev/PIANO_DATASET.md`; poi `migrate:fresh --seed` sul DB di sviluppo **solo dopo conferma**.
+- Prossimo step: **7.3** `CustomerProfilesSeeder` (Mario ~250 ordini 2025-01 → 2026-11 e ~300 clienti sintetici registrati con i loro ordini collegati), aggiornamento di `.claude/plans/PIANO_DATASET.md`; poi `migrate:fresh --seed` sul DB di sviluppo **solo dopo conferma**.
 
 ### 7.3 — `CustomerProfilesSeeder`: clienti registrati e storico di Mario (2026-11-25) ✅ — **fase F7 chiusa**
 - Stato: completato. Applicato al DB MySQL di sviluppo con `php artisan db:seed --class=CustomerProfilesSeeder` nel container `app`: **non è servito `migrate:fresh`**, il seeder è idempotente e aggiunge soltanto (rilanciato: nessuna differenza).
 - Modifiche:
-  - `CustomerProfilesSeeder` (in `DatabaseSeeder` dopo `OrderHistorySeeder`): A) i clienti sintetici più frequenti diventano account `customer` (`created_at` al primo ordine) e i loro ordini ricevono `user_id`; B) storico di Mario Rossi secondo il profilo in `dev/PIANO_DATASET.md`.
+  - `CustomerProfilesSeeder` (in `DatabaseSeeder` dopo `OrderHistorySeeder`): A) i clienti sintetici più frequenti diventano account `customer` (`created_at` al primo ordine) e i loro ordini ricevono `user_id`; B) storico di Mario Rossi secondo il profilo in `.claude/plans/PIANO_DATASET.md`.
   - **Cambio rispetto al piano**: l'abitudine alimentare di Mario è **vegetariano**, non «senza lattosio». Il piano lo citava solo come esempio; i locali di pizza e giapponesi di Zurigo non dichiarano quasi mai piatti senza lattosio, quindi l'abitudine non sarebbe stata leggibile dai dati.
   - `OrderHistorySeeder`: `FROM`/`TO`, `DRINK_COURSES` e `insert()` pubblici, condivisi con il nuovo seeder (dati prodotti identici).
   - `config/seeding.php`: `customer_password`, `registered_customers` (full 300, test 5), `mario_scale` (full 1.0, test 0.15).
   - Backoffice, tab Tabelle → Ordini: una ricerca di sole cifre mette **prima l'ordine con quell'ID esatto**, poi i Transaction ID che contengono le stesse cifre (prima, con gli ordini di Mario, l'ID cercato poteva finire oltre la prima pagina).
 - Numeri sul DB dev: 301 clienti (300 sintetici + Mario), 8.930 ordini su 11.805 collegati a un account; Mario 271 ordini (2025-01-16 → 2026-11-21) su 33 ristoranti, 125 pranzi, 258 consegnati, 5 annullati, 5 falliti, 3 in preparazione; 92% di piatti vegetariani (41% nei menu degli stessi locali). `/api/me/orders` di Mario: 271 ordini su 55 pagine; nel backoffice risulta «Registered».
-- File: `database/seeders/CustomerProfilesSeeder.php` (nuovo), `database/seeders/{DatabaseSeeder,OrderHistorySeeder}.php`, `config/seeding.php`, `app/Analytics/Tables.php`, `tests/Feature/CustomerProfilesSeederTest.php` (nuovo), `tests/Feature/{DatabaseSeederTest,UserRolesTest}.php`, `tests/Feature/Platform/TablesTabTest.php`, `dev/PIANO_DATASET.md`, `README.md`, `AGENTS.md`, `dev/mappa.html`.
+- File: `database/seeders/CustomerProfilesSeeder.php` (nuovo), `database/seeders/{DatabaseSeeder,OrderHistorySeeder}.php`, `config/seeding.php`, `app/Analytics/Tables.php`, `tests/Feature/CustomerProfilesSeederTest.php` (nuovo), `tests/Feature/{DatabaseSeederTest,UserRolesTest}.php`, `tests/Feature/Platform/TablesTabTest.php`, `.claude/plans/PIANO_DATASET.md`, `README.md`, `AGENTS.md`, `dev/mappa.html`.
 - Test: `CustomerProfilesSeederTest` (6: storico coerente con indirizzo per pasto, pranzi solo feriali, totali, niente stellati, account creato prima del primo ordine; locali abituali; abitudine leggibile dai tag, oltre 20 punti sopra i menu; clienti registrati senza ordini da ospite rimasti; solo clienti con ordini e stessa email; rilancio senza modifiche). `DatabaseSeederTest` include il nuovo seeder (doppio seed, ogni seeder da solo due volte). `UserRolesTest`: l'unico admin è quello demo, i clienti sono Mario più i sintetici registrati. `TablesTabTest`: l'ID esatto è il primo risultato. `php artisan test` **237 passati** (20 s) · `npm run test:js` **293**.
 - Problemi aperti: verifica visiva nel browser di «I miei ordini» con lo storico di Mario (nessun browser in questa sessione).
 - Prossimo step: **8.1** rifinitura UI/UX (stati vuoti, caricamento, responsive a 600/900/1200) e **8.2** aggiornamento finale di mappa, README e AGENTS con suite completa.

@@ -27,7 +27,7 @@
                         <FoodImage class="bag-photo" :src="line.plate.img" :alt="line.plate.name" />
                         <div class="bag-info">
                             <h2 class="bag-name">{{ line.plate.name }}</h2>
-                            <!-- what was left out and added (dev/PIANO_PERSONALIZZAZIONE.md) -->
+                            <!-- what was left out and added (.claude/plans/PIANO_PERSONALIZZAZIONE.md) -->
                             <p v-if="labels(line).length" class="bag-options">{{ labels(line).join(" · ") }}</p>
                             <p class="bag-unit">{{ t("summary.each", { price: formatPrice(line.unitPrice) }) }}</p>
                             <button

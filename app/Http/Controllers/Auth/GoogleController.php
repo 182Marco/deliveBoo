@@ -12,7 +12,7 @@ use Laravel\Socialite\Two\InvalidStateException;
 use Throwable;
 
 /**
- * "Continue with Google" (dev/PIANO_AUTH_CLIENTI.md, step 6.1). Rules:
+ * "Continue with Google" (.claude/plans/PIANO_AUTH_CLIENTI.md, step 6.1). Rules:
  * - the OAuth state lives in the session (never stateless): a forged or replayed callback fails;
  * - the Google email must be verified; the stable key is the Google id ("sub"), never the email;
  * - an email that already has an account is NOT linked automatically: the owner logs in with the

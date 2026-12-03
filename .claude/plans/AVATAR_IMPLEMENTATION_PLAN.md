@@ -26,7 +26,7 @@ Uno step pianificato o discusso **non** è completato.
 ## Stato
 | Step | Stato | Note |
 |---|---|---|
-| 1.1 Analisi auth salvata | ✅ fatto | `dev/PIANO_AUTH_CLIENTI.md` |
+| 1.1 Analisi auth salvata | ✅ fatto | `.claude/plans/PIANO_AUTH_CLIENTI.md` |
 | 1.2 Questo piano | ✅ fatto | creato in root |
 | 2.1 Parti prototipo | ✅ fatto | era `dev/avatar-prototype.html`, rimosso alla Fase 8 (resta l'artifact della 2.4) |
 | 2.2 6 avatar composti | ✅ fatto | Luca, Giulia, Samuel, Amara, Nora, Elena |
@@ -43,7 +43,7 @@ Uno step pianificato o discusso **non** è completato.
 | 4.5 Alias Vite + `boundaries.spec.js` | ✅ fatto | 111 test del pacchetto, 167 JS totali, build ok |
 | 5.1 Componente Vue + entry `vue.js` + test | ✅ fatto | 118 test del pacchetto |
 | 5.2 `<x-avatar>` + `jsBack/avatar.js` nell'header partner | ✅ fatto | test PHP 2 + JS 1, verifica visiva |
-| 5.3 Aggancio SPA documentato | ✅ fatto | in `dev/PIANO_AUTH_CLIENTI.md` |
+| 5.3 Aggancio SPA documentato | ✅ fatto | in `.claude/plans/PIANO_AUTH_CLIENTI.md` |
 | 6.1 Migration `users.avatar` + modello (`avatarSeed`, `avatarOverrides`) | ✅ fatto | |
 | 6.2 `AvatarCatalog` (whitelist da `parts.json`) + rotta "Nuovo avatar" + voce di menu + test | ✅ fatto | 6 test PHP |
 | 7 Test completi, build e misure | ✅ fatto | PHP 94 + 4 skip preesistenti, JS 175, build ok |
@@ -63,7 +63,7 @@ Uno step pianificato o discusso **non** è completato.
   - aprire «Personalizza avatar», provare ogni gruppo, il look, Sorprendimi, Ripristina e Salva;
   - provare la pagina con un lettore di schermo reale.
 - Lavori futuri:
-  - wrapper Vue dell'editor e avatar nella SPA con il login clienti (`dev/PIANO_AUTH_CLIENTI.md`);
+  - wrapper Vue dell'editor e avatar nella SPA con il login clienti (`.claude/plans/PIANO_AUTH_CLIENTI.md`);
   - sovrapposizione logo/badge nell'header partner a 390 px (preesistente).
 
 ## Fase 9: pagina «Personalizza avatar» (piano approvato rev. 3, 2026-11-23)
@@ -83,7 +83,7 @@ Uno step pianificato o discusso **non** è completato.
 - **Livelli:** 5 `editor/state`, `groups`, `labels` → 6 `editor/ui` → 7 `editor/mount` → 8 entry.
 
 ## Registro step
-- **1.1 (2026-11-23)**: salvata l'analisi login clienti / Google già approvata in `dev/PIANO_AUTH_CLIENTI.md`. È solo documentazione: nessun test necessario.
+- **1.1 (2026-11-23)**: salvata l'analisi login clienti / Google già approvata in `.claude/plans/PIANO_AUTH_CLIENTI.md`. È solo documentazione: nessun test necessario.
 - **1.2 (2026-11-23)**: creato questo file con l'architettura rev. 3, già approvata.
   - Lo stato del repo è stato verificato: `packages/` non esisteva e nessun avatar era presente, a parte l'iniziale `.adm-avatar` in `resources/views/layouts/app.blade.php:40`.
   - Scostamenti motivati da AGENTS.md: CSS puro invece di SCSS, JavaScript + JSDoc invece di TypeScript.
@@ -231,7 +231,7 @@ Uno step pianificato o discusso **non** è completato.
     - Tutti verdi.
   - Peso del chunk `avatar-*.js` nella build: **18,46 kB (6,80 kB gzip)**. Comprende generatore, `parts.json`, palette e regole; viene caricato solo dalle pagine partner autenticate.
   - Verifica visiva: HTML della pagina partner ottenuto da un test temporaneo (in scratchpad, non nel repo) + asset buildati, servito con `php -S` e screenshot a 2x. L'avatar appare nel trigger del menu. File temporanei rimossi da `public/`.
-- **5.3 (2026-11-23)**: aggancio SPA documentato in `dev/PIANO_AUTH_CLIENTI.md` (punto 7).
+- **5.3 (2026-11-23)**: aggancio SPA documentato in `.claude/plans/PIANO_AUTH_CLIENTI.md` (punto 7).
   - Header Vue: `import { Avatar } from "svg-avatar/vue"` e `<Avatar :seed="user.avatar_seed" :overrides="user.avatar_overrides" :size="34" :label="user.name" />` quando non c'è `avatar_url` di Google.
   - I dati arriveranno da `GET /api/me`, che esporrà `avatar_seed`/`avatar_overrides` dal modello (6.1).
   - Nessun codice SPA finché non esiste il login clienti.
@@ -278,7 +278,7 @@ Uno step pianificato o discusso **non** è completato.
     - regola su `packages/` nella sezione mappa: indipendenza, nessun nome del prodotto, solo entry pubblici, Dockerfile, rigenerazione consapevole della fixture.
   - `README.md`: paragrafo **Avatar** in *Stile*, voce nelle funzionalità del ristoratore, `packages/` nella struttura cartelle, nota sul Dockerfile.
   - `dev/mappa.html`, solo blocco DATI:
-    - 33 nuove righe `F(...)`: `packages/` e il pacchetto, `app/Avatar`, `AvatarController`, `jsBack/avatar.js`, `<x-avatar>`, migration, test, `dev/PIANO_AUTH_CLIENTI.md`, `dev/avatar-grid.html`, questo piano;
+    - 33 nuove righe `F(...)`: `packages/` e il pacchetto, `app/Avatar`, `AvatarController`, `jsBack/avatar.js`, `<x-avatar>`, migration, test, `.claude/plans/PIANO_AUTH_CLIENTI.md`, `dev/avatar-grid.html`, questo piano;
     - blocco "Avatar degli utenti" in `STYLE_PAGE`;
     - tutti i `rel`/`go` verificati come presenti in `FILES`; la mappa si apre in Chromium headless senza errori.
   - Pulizia:
@@ -585,10 +585,10 @@ Avatar   // props: seed (String), overrides (Object), palette (Object), size (Nu
 - **Vue**: `import { Avatar } from "svg-avatar/vue"`, aggancio nell'header SPA quando esisterà il login clienti.
 - **Blade**: `<x-avatar>` emette `<span class="adm-avatar" data-avatar-seed="…" data-avatar-overrides="…">` con l'iniziale; `jsBack/avatar.js` lo sostituisce con `renderAvatarSvg`.
 
-## Fasi e step (copiati in `AVATAR_IMPLEMENTATION_PLAN.md` con stato, file, test, prossimo step)
+## Fasi e step (copiati in `.claude/plans/AVATAR_IMPLEMENTATION_PLAN.md` con stato, file, test, prossimo step)
 **Fase 1 – Analisi e progettazione** (invariata nei contenuti)
-- 1.1 Salvare l'analisi auth clienti già approvata in `dev/PIANO_AUTH_CLIENTI.md`.
-- 1.2 Creare `AVATAR_IMPLEMENTATION_PLAN.md`:
+- 1.1 Salvare l'analisi auth clienti già approvata in `.claude/plans/PIANO_AUTH_CLIENTI.md`.
+- 1.2 Creare `.claude/plans/AVATAR_IMPLEMENTATION_PLAN.md`:
   - questa architettura;
   - direzione artistica: mezzo busto, viewBox 120×120, testa ~46% dell'altezza, tratti spessi leggibili a 32 px, colori morbidi;
   - varianti target: viso 4, capelli 12, occhi 5, sopracciglia 4, bocche 5, vestiti 8, accessori 6 incluso "nessuno";
@@ -642,4 +642,4 @@ Avatar   // props: seed (String), overrides (Object), palette (Object), size (Nu
 ## Verifica delle Fasi 1–2
 - Il prototipo si apre senza errori ed è stato riletto da screenshot alle 3 dimensioni.
 - Pesi misurati con `wc -c` e `gzip -c | wc -c`.
-- `git status` mostra solo `AVATAR_IMPLEMENTATION_PLAN.md`, `dev/PIANO_AUTH_CLIENTI.md` e `dev/avatar-prototype.html`.
+- `git status` mostra solo `.claude/plans/AVATAR_IMPLEMENTATION_PLAN.md`, `.claude/plans/PIANO_AUTH_CLIENTI.md` e `dev/avatar-prototype.html`.

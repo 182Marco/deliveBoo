@@ -1,4 +1,4 @@
-// Extras of the dish form (admin/plates/partials/customization, dev/PIANO_PERSONALIZZAZIONE.md):
+// Extras of the dish form (admin/plates/partials/customization, .claude/plans/PIANO_PERSONALIZZAZIONE.md):
 // "Add an extra" clones the row template, the bin takes a row away. Without this script the form
 // still works with the rows the server rendered (one empty row is always there).
 const setup = root => {

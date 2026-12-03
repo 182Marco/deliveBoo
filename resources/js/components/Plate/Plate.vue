@@ -4,7 +4,7 @@
             <FoodImage class="dish-photo" :src="plate.img" :alt="plate.name" />
             <span v-if="!orderable" class="dish-flag">{{ unavailableLabel }}</span>
             <SaveButton class="dish-save" kind="plate" :id="plate.id" :name="plate.name" />
-            <!-- customisation, top right (dev/PIANO_PERSONALIZZAZIONE.md): the pencil for a new version stays on top,
+            <!-- customisation, top right (.claude/plans/PIANO_PERSONALIZZAZIONE.md): the pencil for a new version stays on top,
                  the versions in the bag come down below it, each with its pencil (change it) and a white stepper -->
             <div v-if="customizable || variants.length" class="dish-custom" :class="{ 'dish-custom--compact': compact }">
                 <button

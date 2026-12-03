@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Schema;
 
 // "First order of every customer" (App\Analytics\OrderMetrics::customers, new vs returning):
 // WHERE status = 'paid' GROUP BY customer_email with MIN(created_at) is read from this index alone
-// instead of a temporary table over all the orders (dev/PIANO_STATISTICHE.md, step A.5).
+// instead of a temporary table over all the orders (.claude/plans/PIANO_STATISTICHE.md, step A.5).
 return new class extends Migration
 {
     public function up(): void

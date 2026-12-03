@@ -4,7 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-// Audit log of the platform backoffice (dev/PIANO_AUTH_CLIENTI.md): who did what to which account.
+// Audit log of the platform backoffice (.claude/plans/PIANO_AUTH_CLIENTI.md): who did what to which account.
 // Rows are only appended (App\AuditLog::record), never updated.
 return new class extends Migration
 {

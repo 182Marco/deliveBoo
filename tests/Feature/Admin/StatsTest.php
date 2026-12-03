@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
- * Partner statistics (/admin/stats, dev/PIANO_STATISTICHE.md) on a small dataset with known numbers in
+ * Partner statistics (/admin/stats, .claude/plans/PIANO_STATISTICHE.md) on a small dataset with known numbers in
  * January 2030, far from the seed. "Today" is 15 February 2030.
  *
  *   owner A: R1 completed 10 (alice), 30 (bob), cancelled 50 (bob), failed 99 (carol), drinks excluded from dishes

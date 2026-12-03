@@ -4,7 +4,7 @@ import { Icon } from "../Icon";
 import { loginUrl } from "../DemoHint/DemoHint.utils.js";
 import { FOCUSABLE, afterAnimation, t, trapTarget } from "../../utils";
 
-// invite to log in after a heart touched by a guest (store loginPrompt, PIANO_PREFERITI.md): "Log in"
+// invite to log in after a heart touched by a guest (store loginPrompt, .claude/plans/PIANO_PREFERITI.md): "Log in"
 // and, while the demo is on, the test users (DemoHint). Both come back to this page after the login.
 // Mounted once by App; Esc, the close button and a click outside close it, focus goes back to the heart
 const loginPromptLogic = {

@@ -11,7 +11,7 @@ use App\Demo\RunLog;
 use App\Demo\Timeline;
 use Illuminate\Console\Command;
 
-// The health of the demo data, read only (PROMOTIONS_IMPLEMENTATION_PLAN.md §9.4): install, horizon, last runs,
+// The health of the demo data, read only (.claude/plans/PROMOTIONS_IMPLEMENTATION_PLAN.md §9.4): install, horizon, last runs,
 // delay of the generation, invariants. Exit 1 when something needs attention: not an installed demo,
 // generation older than demo_data.stale_after_days, last run of a task failed, an invariant failing.
 // Used by hand and as the last step of the daily workflow. Counts only, never rows.

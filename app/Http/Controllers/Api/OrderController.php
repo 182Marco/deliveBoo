@@ -35,7 +35,7 @@ class OrderController extends Controller
             'customer_phone' => 'required|string|max:20',
             'customer_address' => 'required|string|max:255',
             'restaurant_id' => 'required|integer|exists:restaurants,id',
-            // the bag: lines with their options (dev/PIANO_PERSONALIZZAZIONE.md), or the older
+            // the bag: lines with their options (.claude/plans/PIANO_PERSONALIZZAZIONE.md), or the older
             // format with one plate id per portion (the plates as on the menu)
             'lines' => 'required_without:plates|array|min:1|max:100',
             'lines.*.plate_id' => 'required|integer',
@@ -56,7 +56,7 @@ class OrderController extends Controller
             return response()->json(['errors' => $validator->errors()]);
         }
 
-        // D4 (dev/PIANO_AUTH_CLIENTI.md): the restaurants of a banned restaurateur stay visible but take no orders
+        // D4 (.claude/plans/PIANO_AUTH_CLIENTI.md): the restaurants of a banned restaurateur stay visible but take no orders
         if (Restaurant::whereKey($r->restaurant_id)->whereHas('user', fn ($u) => $u->whereNotNull('banned_at'))->exists()) {
             return response()->json(['errors' => ['restaurant_id' => [__('api.order.notAccepting')]]]);
         }
@@ -139,7 +139,7 @@ class OrderController extends Controller
 
         $order->forceFill(['status' => Order::PAID, 'transaction_id' => $result->transactionId, 'fulfillment_status' => Order::RECEIVED])->save();
 
-        // the server cart (dev/PIANO_CARRELLO.md) is emptied only once the payment went through;
+        // the server cart (.claude/plans/PIANO_CARRELLO.md) is emptied only once the payment went through;
         // like the mail, a failure here must not turn a paid order into an error
         if (config('cart.server')) {
             try {
@@ -183,7 +183,7 @@ class OrderController extends Controller
     }
 
     /**
-     * When the order leaves (dev/PIANO_PARTENZA_ORDINI.md): null = at once (the restaurant is open),
+     * When the order leaves (.claude/plans/PIANO_PARTENZA_ORDINI.md): null = at once (the restaurant is open),
      * the next opening when it is closed, or the time chosen by the customer: within 7 days and while
      * the restaurant is open (false = refused). A chosen time already gone while paying = the default.
      */

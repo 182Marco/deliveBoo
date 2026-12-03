@@ -81,7 +81,7 @@ class Plate extends Model
         return $this->belongsToMany(Ingredient::class, 'plate_ingredient')->withPivot('is_main', 'removable', 'position')->orderByPivot('position');
     }
 
-    // the extras a customer can add, with their surcharge (dev/PIANO_PERSONALIZZAZIONE.md)
+    // the extras a customer can add, with their surcharge (.claude/plans/PIANO_PERSONALIZZAZIONE.md)
     public function extras(): HasMany
     {
         return $this->hasMany(PlateExtra::class)->orderBy('position')->orderBy('id');

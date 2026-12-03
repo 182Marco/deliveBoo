@@ -32,7 +32,7 @@ class Order extends Model
             // DECIMAL on MySQL is read as a string
             'price' => 'float',
             'delivered_at' => 'datetime',
-            // null = leaves as soon as it is paid (dev/PIANO_PARTENZA_ORDINI.md)
+            // null = leaves as soon as it is paid (.claude/plans/PIANO_PARTENZA_ORDINI.md)
             'scheduled_for' => 'datetime',
         ];
     }

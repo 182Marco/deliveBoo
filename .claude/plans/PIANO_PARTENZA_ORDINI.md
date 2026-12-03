@@ -29,4 +29,4 @@
 - ✅ 5 Area partner: partenza nel dettaglio e nell'elenco ordini.
 - ✅ 6 Test: `OpeningScheduleTest` (8), `departure.spec.js` (10), aggiornati `cart.spec.js` e `payment.spec.js`. `php artisan test` 384 verdi, `npm run test:js` 435 verdi, `npm run build` ok, `route:list` ok, migration applicata al DB di sviluppo.
 - ✅ 7 Verifica visiva (Playwright, 1280 e 390 px) su un locale chiuso: hero con «Closed · Opens today at 19:00», borsa, foglio, checkout; nessun errore in console.
-- ✅ 8 Documentazione: AGENTS, README, mappa (blocco DATI), questo file, `PIANO_ORARI_NOTTE.md`.
+- ✅ 8 Documentazione: AGENTS, README, mappa (blocco DATI), questo file, `.claude/plans/PIANO_ORARI_NOTTE.md`.

@@ -8,7 +8,7 @@ import { REVIEW_WINDOW_DAYS, toOrderView, withReview } from "./MyOrders.utils.js
 // how long the "review published" notice stays
 const NOTICE_MS = 4000;
 
-// "My orders" (dev/PIANO_AUTH_CLIENTI.md, step 7.2): the orders of the logged-in account.
+// "My orders" (.claude/plans/PIANO_AUTH_CLIENTI.md, step 7.2): the orders of the logged-in account.
 // The server decides who is logged in (session cookie): a 401 shows the login prompt,
 // so the page works even before /api/me has filled the store.
 const myOrdersLogic = {
@@ -57,7 +57,7 @@ const myOrdersLogic = {
         clearTimeout(this.noticeTimer);
     },
     methods: {
-        // what was left out and added (dev/PIANO_PERSONALIZZAZIONE.md)
+        // what was left out and added (.claude/plans/PIANO_PERSONALIZZAZIONE.md)
         optionsText(options) {
             return optionsLabels(options, t).join(" · ");
         },
@@ -98,7 +98,7 @@ const myOrdersLogic = {
             clearTimeout(this.noticeTimer);
             this.noticeTimer = setTimeout(() => (this.notice = ""), NOTICE_MS);
         },
-        // one click: the bag becomes this order (dev/PIANO_RIORDINO.md); a full bag asks first (ReorderConfirm)
+        // one click: the bag becomes this order (.claude/plans/PIANO_RIORDINO.md); a full bag asks first (ReorderConfirm)
         async orderAgain(order) {
             this.reordering = order.id;
             try {

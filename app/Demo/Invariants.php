@@ -6,7 +6,7 @@ use App\Order;
 use Database\Seeders\Support\ReviewWriter;
 use Illuminate\Support\Facades\DB;
 
-// What the demo must always show (PROMOTIONS_IMPLEMENTATION_PLAN.md §9.5), checked by foodsy:demo:maintain and
+// What the demo must always show (.claude/plans/PROMOTIONS_IMPLEMENTATION_PLAN.md §9.5), checked by foodsy:demo:maintain and
 // reported by foodsy:demo:status. Each check gives counts only. Checks of later steps (customer segments,
 // demo campaigns) are added with them. Thresholds are robust to the randomness of a quiet day:
 //   recent_orders     the demo owner's group sold on each of the last 3 days

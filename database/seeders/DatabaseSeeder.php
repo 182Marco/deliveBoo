@@ -36,7 +36,7 @@ class DatabaseSeeder extends Seeder
             OwnersSeeder::class,
             CatalogRestaurantsSeeder::class,
             MenusSeeder::class,
-            // extras and removable ingredients of the dishes (dev/PIANO_PERSONALIZZAZIONE.md)
+            // extras and removable ingredients of the dishes (.claude/plans/PIANO_PERSONALIZZAZIONE.md)
             PlateExtrasSeeder::class,
             // commerce: historic, then generated orders
             OrdersTableSeeder::class,

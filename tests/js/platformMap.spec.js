@@ -1,5 +1,5 @@
 // Maps tab of the backoffice: pure helpers, Leaflet loaded only when the map is visible, and the
-// build keeping Leaflet out of every other bundle (dev/PIANO_AUTH_CLIENTI.md, step 4.3).
+// build keeping Leaflet out of every other bundle (.claude/plans/PIANO_AUTH_CLIENTI.md, step 4.3).
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";

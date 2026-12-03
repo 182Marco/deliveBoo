@@ -1,4 +1,4 @@
-// Server cart on the site (dev/PIANO_CARRELLO.md, step 6): sync queue, optimistic changes,
+// Server cart on the site (.claude/plans/PIANO_CARRELLO.md, step 6): sync queue, optimistic changes,
 // answers out of order, errors, import of the old localStorage cart, expired session.
 // axios is mocked: no request leaves the test.
 import { describe, it, expect, beforeEach, vi } from "vitest";
@@ -355,7 +355,7 @@ describe("CartNotice", () => {
     });
 });
 
-describe("reorder (dev/PIANO_RIORDINO.md)", () => {
+describe("reorder (.claude/plans/PIANO_RIORDINO.md)", () => {
     it("asks the server for the order and shows its cart and notices", async () => {
         await serverStore();
         axios.post.mockResolvedValueOnce(answer([[FRIES, 2], [BURGER, 1]], { version: 2, notices: [{ code: "pricesChanged", params: {} }] }));

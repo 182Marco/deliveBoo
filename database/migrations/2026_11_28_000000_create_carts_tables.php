@@ -4,7 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-// Step 3 of dev/PIANO_CARRELLO.md: the cart lives in the database, for accounts and for guests.
+// Step 3 of .claude/plans/PIANO_CARRELLO.md: the cart lives in the database, for accounts and for guests.
 // A cart belongs to exactly one of user_id or guest_token (checked by App\Carts\CartService):
 // guest_token is the SHA-256 of the random token kept in the guest's cookie, never the token itself.
 // No prices here: they are always read from plates (the price paid stays in order_plate.unit_price).

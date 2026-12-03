@@ -22,7 +22,7 @@ const cartLogic = {
         labels(line) {
             return optionsLabels(line.details, t);
         },
-        // "Edit" reopens the customisation sheet on this line (dev/PIANO_PERSONALIZZAZIONE.md)
+        // "Edit" reopens the customisation sheet on this line (.claude/plans/PIANO_PERSONALIZZAZIONE.md)
         canEdit(line) {
             return this.cartMode === "server" && line.plate.orderable !== false && isCustomizable(line.plate);
         },

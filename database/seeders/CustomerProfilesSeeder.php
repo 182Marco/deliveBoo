@@ -13,10 +13,10 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
-// Registered customers (dev/PIANO_AUTH_CLIENTI.md, step 7.3, decision D3):
+// Registered customers (.claude/plans/PIANO_AUTH_CLIENTI.md, step 7.3, decision D3):
 // A. the most frequent synthetic customers of OrderHistorySeeder get an account, created on the day of
 //    their first order, and their orders are linked through orders.user_id;
-// B. the demo customer Mario Rossi gets a rich, coherent history (profile in dev/PIANO_DATASET.md):
+// B. the demo customer Mario Rossi gets a rich, coherent history (profile in .claude/plans/PIANO_DATASET.md):
 //    home in Zürich Kreis 4, office in Oerlikon, weekday lunches near the office, dinners at the
 //    weekend near home, Japanese and pizza first, seasonal cuisines, vegetarian dishes, regular
 //    places and dishes ordered again, a few cancelled orders and failed payments.

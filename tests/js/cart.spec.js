@@ -1,4 +1,4 @@
-// Characterization of the cart as the customer sees it (dev/PIANO_CARRELLO.md, step 0):
+// Characterization of the cart as the customer sees it (.claude/plans/PIANO_CARRELLO.md, step 0):
 // add, remove, one restaurant per order, totals in header/summary/bag, order payload.
 // The helpers at the top are the only place that knows how the cart is stored:
 // later steps change them, the expectations below must keep passing.

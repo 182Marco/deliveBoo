@@ -7,7 +7,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Feature\Concerns\SeededFixtures;
 use Tests\TestCase;
 
-/** Roles and bans enforced on the server (dev/PIANO_AUTH_CLIENTI.md, step 1.3). */
+/** Roles and bans enforced on the server (.claude/plans/PIANO_AUTH_CLIENTI.md, step 1.3). */
 class AccessControlTest extends TestCase
 {
     use RefreshDatabase, SeededFixtures;

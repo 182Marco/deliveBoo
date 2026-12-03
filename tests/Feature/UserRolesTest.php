@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Tests\TestCase;
 
-/** Roles, ban columns and Google id on the single users table (dev/PIANO_AUTH_CLIENTI.md, step 1.2). */
+/** Roles, ban columns and Google id on the single users table (.claude/plans/PIANO_AUTH_CLIENTI.md, step 1.2). */
 class UserRolesTest extends TestCase
 {
     use RefreshDatabase;

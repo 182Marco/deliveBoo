@@ -2,7 +2,7 @@ import { mapActions, mapGetters } from "vuex";
 import { Icon } from "../Icon";
 import { t } from "../../utils";
 
-// heart of "Saved" (PIANO_PREFERITI.md) on a restaurant or a plate. Customers save at once (the store
+// heart of "Saved" (.claude/plans/PIANO_PREFERITI.md) on a restaurant or a plate. Customers save at once (the store
 // sends it), guests get the login invite (LoginPrompt), partners and admins never see it.
 // The parent places it (class on the root, e.g. over a photo): never inside a <router-link>
 const saveButtonLogic = {

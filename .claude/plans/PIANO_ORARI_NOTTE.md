@@ -5,7 +5,7 @@
 > Regola operativa: uno step non è ✅ finché il suo controllo non è stato eseguito. Questo file si aggiorna **dopo ogni step** (stato, modifiche, verifiche, problemi, punto di ripresa).
 
 ## Stato / punto di ripresa
-- ⚠️ **2026-11-28: la sezione «Open now» della home è stata rimossa su richiesta dell'utente** (con `?open=now`, `Home.utils.js`, props di `TopRated`, `openNow.spec.js`, `OpenNowTest.php` → `OpeningScheduleTest.php`). Restano dati notturni, scope `Restaurant::openAt` e test di copertura. Il sito ora usa gli orari per l'etichetta «Closed» e la partenza dell'ordine: `dev/PIANO_PARTENZA_ORDINI.md`. Le parti sotto su «Aperti adesso» sono storiche.
+- ⚠️ **2026-11-28: la sezione «Open now» della home è stata rimossa su richiesta dell'utente** (con `?open=now`, `Home.utils.js`, props di `TopRated`, `openNow.spec.js`, `OpenNowTest.php` → `OpeningScheduleTest.php`). Restano dati notturni, scope `Restaurant::openAt` e test di copertura. Il sito ora usa gli orari per l'etichetta «Closed» e la partenza dell'ordine: `.claude/plans/PIANO_PARTENZA_ORDINI.md`. Le parti sotto su «Aperti adesso» sono storiche.
 - **Ultimo aggiornamento**: 2026-11-25 — **lavoro completato** (v1 dati + v2 sezione «Aperti adesso»): tutti gli step ✅ tranne 5.5 (commit, solo se richiesto).
 - **Fatto**: dati e seed (v1), test di copertura ≥ 4%, `Restaurant::openAt` + `?open=now`, `TopRated` con props, «Open now» in cima alla home, test PHP/JS, verifica visiva, documentazione.
 - **Prossimo step**: nessuno. Se si riprende: eventuale commit (5.5) su richiesta; possibili sviluppi futuri (non richiesti): orario di chiusura sulle card di «Open now», rivalutare la sezione se la pagina resta aperta a cavallo della soglia.
@@ -106,14 +106,14 @@ Assegnazione globale e deterministica dei locali notturni (`assignNight()`), dop
 - ✅ 4.5 Codice di statistiche e backoffice non toccato; `php artisan test --filter='Platform|Stats'` 66 verdi. Ore degli ordini salvati sul DB dev: 07–10 ≈ 630 (colazioni già esistenti), 11–22 il resto, **1 alle 05 e 1 alle 23** (uguale a v1): nessun ordine notturno artificiale, struttura della heatmap invariata.
 
 ### 5. Documentazione
-- ✅ 5.1 `dev/PIANO_DATASET.md`: orari notturni documentati, riga obsoleta sugli storici senza orari risolta, conteggio righe orari ricontrollato (2371) e uso nel sito («Open now»).
+- ✅ 5.1 `.claude/plans/PIANO_DATASET.md`: orari notturni documentati, riga obsoleta sugli storici senza orari risolta, conteggio righe orari ricontrollato (2371) e uso nel sito («Open now»).
 - ✅ 5.2 `dev/mappa.html` (solo blocco DATI): nuove righe `F` per `pages/Home/Home.utils.js`, `tests/Feature/Api/OpenNowTest.php`, `tests/js/openNow.spec.js`; aggiornate `Api/RestaurantController`, `app/Restaurant.php`, `api/catalog.js`, `TopRated/`, `TopRated.logic.js`, `pages/Home/`, `Home.logic.js`, `OpeningHoursCoverageTest`, questo piano. Script verificato (`node --check`) e pagina aperta in Chromium: 767 file, nessun errore né avviso in console.
 - ✅ 5.3 `AGENTS.md` (trappola «Orari di apertura»): weekday 0 = lunedì, quote notturne in `CatalogPlan`, ora di Zurigo (`Restaurant::TIMEZONE`, scope `openAt`), sezione «Open now» con riuso di `TopRated` e soglia del 30%.
 - ✅ 5.4 `README.md` (tabella API: `?open=now`), memoria `night-hours-plan.md` e riga di `MEMORY.md` aggiornate.
 - ⬜ 5.5 Commit solo se richiesto (non richiesto finora).
 
 ## File critici
-`database/seeders/Support/CatalogPlan.php` · `database/seeders/CatalogRestaurantsSeeder.php` · `database/seeders/DemoOwnerHistorySeeder.php` · `tests/Feature/Seeders/DemoOwnerHistorySeederTest.php` · `tests/Feature/Seeders/OpeningHoursCoverageTest.php` · componente di raccolta ristoranti della home (template/logic/css) · pagina Home · `resources/js/utils/strings.json` · `dev/PIANO_ORARI_NOTTE.md` · `dev/PIANO_DATASET.md` · `dev/mappa.html` · `AGENTS.md`.
+`database/seeders/Support/CatalogPlan.php` · `database/seeders/CatalogRestaurantsSeeder.php` · `database/seeders/DemoOwnerHistorySeeder.php` · `tests/Feature/Seeders/DemoOwnerHistorySeederTest.php` · `tests/Feature/Seeders/OpeningHoursCoverageTest.php` · componente di raccolta ristoranti della home (template/logic/css) · pagina Home · `resources/js/utils/strings.json` · `.claude/plans/PIANO_ORARI_NOTTE.md` · `.claude/plans/PIANO_DATASET.md` · `dev/mappa.html` · `AGENTS.md`.
 
 ## Verifica finale (il lavoro è concluso solo quando)
 - [x] Ogni giorno e ogni mezz'ora: ≥ 1 locale aperto e ≥ 4% del catalogo (test sul profilo test; DB full minimo 6,9%).

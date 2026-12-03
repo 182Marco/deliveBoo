@@ -7,7 +7,7 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
-// "Saved" of the demo customer Mario Rossi (PIANO_PREFERITI.md): the hearts follow his history, so the
+// "Saved" of the demo customer Mario Rossi (.claude/plans/PIANO_PREFERITI.md): the hearts follow his history, so the
 // "Saved" page is full and coherent in every demo: the restaurants he orders from most and the dishes
 // he orders again. Natural keys only (his email, never ids); idempotent: nothing is written when he
 // already has a saved restaurant or plate (a heart removed in the demo is never put back).

@@ -1,4 +1,4 @@
-// Departure of an order (dev/PIANO_PARTENZA_ORDINI.md). Opening hours are local times of Zurich:
+// Departure of an order (.claude/plans/PIANO_PARTENZA_ORDINI.md). Opening hours are local times of Zurich:
 // days and times are always shown on that clock, whatever the time zone of the browser.
 const TIMEZONE = "Europe/Zurich";
 

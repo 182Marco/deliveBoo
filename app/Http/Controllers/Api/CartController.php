@@ -13,7 +13,7 @@ use App\Plates\PlateOptions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
-// The cart of the site (dev/PIANO_CARRELLO.md): of the logged-in account, otherwise of the guest cookie.
+// The cart of the site (.claude/plans/PIANO_CARRELLO.md): of the logged-in account, otherwise of the guest cookie.
 // Every answer carries the whole cart ({ cart, notices }), errors included, so the site can always
 // realign. Unlike POST /api/orders this API uses the real HTTP statuses (404, 409, 422).
 class CartController extends Controller
@@ -111,7 +111,7 @@ class CartController extends Controller
     }
 
     // POST /api/cart/reorder/{order} { replace? }: the bag becomes a past order of the account
-    // (dev/PIANO_RIORDINO.md). Someone else's order is a 404: its existence is not revealed.
+    // (.claude/plans/PIANO_RIORDINO.md). Someone else's order is a 404: its existence is not revealed.
     public function reorder(Request $request, int $order): JsonResponse
     {
         $data = $request->validate(['replace' => ['sometimes', 'boolean']]);

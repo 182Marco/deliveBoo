@@ -1,5 +1,5 @@
 {{--
-    Customisation of a dish (dev/PIANO_PERSONALIZZAZIONE.md), shared by create and edit:
+    Customisation of a dish (.claude/plans/PIANO_PERSONALIZZAZIONE.md), shared by create and edit:
     - what the customer may leave out (always free): the ingredients of the dish, on edit only
       (on create every ingredient can be left out; it can be changed once the dish is saved);
     - the extras the customer may add: ingredient, surcharge per portion, at most 1–3 portions.

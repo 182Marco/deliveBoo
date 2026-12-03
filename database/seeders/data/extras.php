@@ -1,6 +1,6 @@
 <?php
 
-// Extras of the demo catalog (dev/PIANO_PERSONALIZZAZIONE.md), by course: ingredient of the registry
+// Extras of the demo catalog (.claude/plans/PIANO_PERSONALIZZAZIONE.md), by course: ingredient of the registry
 // (data/ingredients.php, checked by CatalogDataTest) and surcharge of one portion in euro.
 // PlateExtrasSeeder offers a few of them on a share of the dishes (all of the demo owner's),
 // leaving out the ones the dish already contains. Courses not listed here get no extras.

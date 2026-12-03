@@ -5,7 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-// Dish customisation (dev/PIANO_PERSONALIZZAZIONE.md): the extras a restaurateur offers on a plate,
+// Dish customisation (.claude/plans/PIANO_PERSONALIZZAZIONE.md): the extras a restaurateur offers on a plate,
 // each one an ingredient of the shared registry with its surcharge and the most portions a line can take.
 // Removing an ingredient is always free: what can be removed is plate_ingredient.removable.
 return new class extends Migration

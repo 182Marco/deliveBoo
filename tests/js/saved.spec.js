@@ -1,4 +1,4 @@
-// "Saved" (PIANO_PREFERITI.md): hearts in the store, login invite for guests, DemoHint, SaveButton,
+// "Saved" (.claude/plans/PIANO_PREFERITI.md): hearts in the store, login invite for guests, DemoHint, SaveButton,
 // LoginPrompt and the "Saved" page.
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";

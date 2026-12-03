@@ -112,7 +112,7 @@ const cardErrors = error => {
 };
 
 // the cart lines ({ plate, quantity, options }) hold plates of one restaurant only: the first one gives the restaurant.
-// No price: the server computes the amount from the plates and their options (dev/PIANO_PERSONALIZZAZIONE.md).
+// No price: the server computes the amount from the plates and their options (.claude/plans/PIANO_PERSONALIZZAZIONE.md).
 // scheduledFor: departure chosen in the bag (ISO) or null = the server decides (at once / at the opening)
 const buildOrder = (lines, customer, nonce, scheduledFor = null) => ({
     restaurant_id: lines[0].plate.restaurant_id,

@@ -170,7 +170,7 @@ const paymentLogic = {
                 Object.assign(this.$data, emptyCustomer());
                 this.clearCart();
                 this.setDeparture(null);
-                // the account menu offers "Order again" for this new order (dev/PIANO_RIORDINO.md)
+                // the account menu offers "Order again" for this new order (.claude/plans/PIANO_RIORDINO.md)
                 if (this.user) this.loadUser();
                 this.$router.push({ name: "success", query: paymentReceipt(response, this.driver, this.testMode) });
             } catch (error) {

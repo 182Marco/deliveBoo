@@ -44,5 +44,5 @@
 ### DA FARE (chiusura)
 - [x] Verifica finale: `php artisan test` 289 verdi, `npm run test:js` 336 verdi, `npm run build` ok, `php artisan route:list` ok.
 - [x] Verifica nell'app reale con screenshot headless (playwright-core nello scratchpad, non nel progetto): pagina ristorante, recensioni, Guest favourites, I miei ordini + modale (desktop e mobile), area partner, /platform. Nessun errore in console.
-- [x] Documentazione: AGENTS.md (riga «Dove mettere cosa» + trappola sulle medie), README.md, dev/mappa.html (file nuovi, tabella `reviews`, relazione 1─1 ordine → recensione), dev/PIANO_DATASET.md.
+- [x] Documentazione: AGENTS.md (riga «Dove mettere cosa» + trappola sulle medie), README.md, dev/mappa.html (file nuovi, tabella `reviews`, relazione 1─1 ordine → recensione), .claude/plans/PIANO_DATASET.md.
 - [ ] Prova manuale dell'utente nel browser (consigliata): Mario Rossi → I miei ordini → Recensisci; partner risponde; admin nasconde da Tabelle > Recensioni (cercare per esempio "idiot").

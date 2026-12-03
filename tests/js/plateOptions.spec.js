@@ -1,4 +1,4 @@
-// Dish customisation on the site (dev/PIANO_PERSONALIZZAZIONE.md): the options key (same text as the server),
+// Dish customisation on the site (.claude/plans/PIANO_PERSONALIZZAZIONE.md): the options key (same text as the server),
 // the price preview, lines of the bag by plate + options, the customisation sheet. axios is mocked.
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { readFileSync } from "node:fs";

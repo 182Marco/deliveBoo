@@ -1,6 +1,6 @@
 <?php
 
-// Demo data that stays current (PROMOTIONS_IMPLEMENTATION_PLAN.md §9): the history written at install
+// Demo data that stays current (.claude/plans/PROMOTIONS_IMPLEMENTATION_PLAN.md §9): the history written at install
 // never changes, the daily foodsy:cron generates the missing days and prunes beyond the retention.
 // Every writing command also needs the marker in the database (demo_state "install"): App\Demo\DemoGuard.
 return [

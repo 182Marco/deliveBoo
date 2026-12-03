@@ -5,7 +5,7 @@ namespace App\Listeners;
 use Illuminate\Auth\Events\Login;
 
 // Every login (password, Google, sign-up, remember-me) stores users.last_login_at: one of the activity
-// signals of the visitor cleanup of the public demo (PROMOTIONS_IMPLEMENTATION_PLAN.md §9.14).
+// signals of the visitor cleanup of the public demo (.claude/plans/PROMOTIONS_IMPLEMENTATION_PLAN.md §9.14).
 // Written without touching updated_at. Registered by Laravel's event discovery.
 class RecordLastLogin
 {

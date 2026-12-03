@@ -12,7 +12,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
-/** Registered customers and Mario Rossi's history (dev/PIANO_AUTH_CLIENTI.md, step 7.3), on the shared test seed. */
+/** Registered customers and Mario Rossi's history (.claude/plans/PIANO_AUTH_CLIENTI.md, step 7.3), on the shared test seed. */
 class CustomerProfilesSeederTest extends TestCase
 {
     use RefreshDatabase;

@@ -4,7 +4,7 @@ import { Icon } from "../Icon";
 import { fetchDepartures } from "../../api";
 import { currentLocale, departurePlan, isBookable, t, whenLabel } from "../../utils";
 
-// when the order of the bag leaves (dev/PIANO_PARTENZA_ORDINI.md): at once, at the opening of a closed
+// when the order of the bag leaves (.claude/plans/PIANO_PARTENZA_ORDINI.md): at once, at the opening of a closed
 // restaurant, or at the time chosen with "Schedule" (store: departure = { slug, at }).
 // readonly (checkout): the same line without the button
 const departureBoxLogic = {

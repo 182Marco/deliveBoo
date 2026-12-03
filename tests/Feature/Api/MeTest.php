@@ -6,7 +6,7 @@ use App\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-/** GET /api/me for the Vue site, Sanctum SPA mode (dev/PIANO_AUTH_CLIENTI.md, step 2.3). */
+/** GET /api/me for the Vue site, Sanctum SPA mode (.claude/plans/PIANO_AUTH_CLIENTI.md, step 2.3). */
 class MeTest extends TestCase
 {
     use RefreshDatabase;

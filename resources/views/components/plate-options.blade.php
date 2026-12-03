@@ -1,4 +1,4 @@
-{{-- what was left out and added on an order line (order_plate.options, dev/PIANO_PERSONALIZZAZIONE.md) --}}
+{{-- what was left out and added on an order line (order_plate.options, .claude/plans/PIANO_PERSONALIZZAZIONE.md) --}}
 @props(['options' => null])
 @if ($options)
     <span {{ $attributes->merge(['class' => 'adm-line-options']) }}>{{ collect($options['removed'] ?? [])->map(fn ($e) => __('site.customize.without', ['name' => $e['name']]))

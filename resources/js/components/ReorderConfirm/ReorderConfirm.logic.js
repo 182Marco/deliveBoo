@@ -2,7 +2,7 @@ import { mapMutations, mapState } from "vuex";
 import { Icon } from "../Icon";
 import { afterAnimation, t } from "../../utils";
 
-// "Replace your bag with this order?" (dev/PIANO_RIORDINO.md): opened by the store (reorderAsk) when
+// "Replace your bag with this order?" (.claude/plans/PIANO_RIORDINO.md): opened by the store (reorderAsk) when
 // "Order again" finds dishes in the bag, from "My orders", the account menu or the mobile menu.
 // Mounted once in App. Confirm = the bag becomes the order, then the bag page.
 const reorderConfirmLogic = {

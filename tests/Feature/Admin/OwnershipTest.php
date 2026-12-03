@@ -11,7 +11,7 @@ use Tests\TestCase;
 /**
  * Who can see / change what in the admin area.
  *
- * SEC-1..SEC-4 (dev/PIANO_MIGRAZIONE_L13.md) are fixed by App\Policies\RestaurantPolicy and
+ * SEC-1..SEC-4 (.claude/plans/PIANO_MIGRAZIONE_L13.md) are fixed by App\Policies\RestaurantPolicy and
  * PlatePolicy: the testOtherUserCannot* tests pin down the secure behaviour.
  */
 class OwnershipTest extends TestCase

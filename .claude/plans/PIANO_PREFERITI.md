@@ -19,7 +19,7 @@ Tutti gli step COMPLETATI (branch `feat/saved`, non ancora committato)
 ## Step
 
 ### 0. File di avanzamento — COMPLETATO
-- Creare `PIANO_PREFERITI.md` nella root con questo contenuto.
+- Creare `.claude/plans/PIANO_PREFERITI.md` nella root con questo contenuto.
 - Verifica: il file esiste ed elenca tutti gli step.
 
 ### 1. Database — COMPLETATO

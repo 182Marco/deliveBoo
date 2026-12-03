@@ -32,7 +32,7 @@ return [
             // restaurant in the city pools
             'owner_history' => ['months' => 35, 'min_monthly' => 100, 'scale' => 1.0, 'pool_per_restaurant' => 1100],
         ],
-        // the public demo on a free plan (PROMOTIONS_IMPLEMENTATION_PLAN.md §9.16): the same story as "full"
+        // the public demo on a free plan (.claude/plans/PROMOTIONS_IMPLEMENTATION_PLAN.md §9.16): the same story as "full"
         // (all of Romiti's restaurants, Mario, segments) with smaller volumes and customer pools
         'public' => [
             'new_owners' => 16,

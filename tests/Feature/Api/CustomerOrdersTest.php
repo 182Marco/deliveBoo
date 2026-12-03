@@ -12,7 +12,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
-/** Orders of logged-in customers: orders.user_id (step 7.1) and GET /api/me/orders (step 7.2), dev/PIANO_AUTH_CLIENTI.md. */
+/** Orders of logged-in customers: orders.user_id (step 7.1) and GET /api/me/orders (step 7.2), .claude/plans/PIANO_AUTH_CLIENTI.md. */
 class CustomerOrdersTest extends TestCase
 {
     use RefreshDatabase;
@@ -192,7 +192,7 @@ class CustomerOrdersTest extends TestCase
         $this->assertGuest('web');
     }
 
-    // --- server cart (dev/PIANO_CARRELLO.md, step 5): emptied only by a paid order ---
+    // --- server cart (.claude/plans/PIANO_CARRELLO.md, step 5): emptied only by a paid order ---
 
     private const CART_TOKEN = 'guest-token-0123456789-0123456789-012345';
 

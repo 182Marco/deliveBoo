@@ -8,7 +8,7 @@ use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Response;
 
-// Routes /api/cart* (dev/PIANO_CARRELLO.md): 404 while the server cart is switched off (config cart.server),
+// Routes /api/cart* (.claude/plans/PIANO_CARRELLO.md): 404 while the server cart is switched off (config cart.server),
 // otherwise makes sure the browser has its anonymous cart id. The token is random, read by the
 // controller from the request attributes, and sent back at every answer so its 400 days restart.
 // The cookie is HttpOnly (the site never reads it) and encrypted by EncryptCookies like the session.

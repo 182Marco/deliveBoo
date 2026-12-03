@@ -5,7 +5,7 @@ import { fetchSaved } from "../../api";
 import { formatPrice, t } from "../../utils";
 import { savedIds, stillSaved } from "./MyFavourites.utils.js";
 
-// "Saved" (PIANO_PREFERITI.md): restaurants and dishes of the logged-in customer, newest heart first.
+// "Saved" (.claude/plans/PIANO_PREFERITI.md): restaurants and dishes of the logged-in customer, newest heart first.
 // The server decides who is logged in: a 401 shows the login invite with the test users (DemoHint),
 // so the page works even before /api/me has filled the store
 const myFavouritesLogic = {

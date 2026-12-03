@@ -9,7 +9,7 @@ use App\Plates\PlateOptions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
-// "My orders" of the Vue site (dev/PIANO_AUTH_CLIENTI.md, step 7.2): only the orders of the logged-in
+// "My orders" of the Vue site (.claude/plans/PIANO_AUTH_CLIENTI.md, step 7.2): only the orders of the logged-in
 // account, found through orders.user_id (never by email), newest first, paginated.
 // Guests get 401 (auth:sanctum), banned accounts are logged out (active).
 class MyOrdersController extends Controller

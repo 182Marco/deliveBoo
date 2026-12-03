@@ -1,6 +1,6 @@
 <?php
 
-// Demo accounts of the portfolio (dev/PIANO_AUTH_CLIENTI.md, "Account demo").
+// Demo accounts of the portfolio (.claude/plans/PIANO_AUTH_CLIENTI.md, "Account demo").
 // Shown on the login page and protected from edits, bans and password resets while enabled.
 // The defaults are development values only: a public deploy sets its own DEMO_* in the environment.
 return [

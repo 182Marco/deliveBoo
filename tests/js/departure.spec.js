@@ -1,4 +1,4 @@
-// Departure of an order (dev/PIANO_PARTENZA_ORDINI.md): pure helpers, the line of the bag with its
+// Departure of an order (.claude/plans/PIANO_PARTENZA_ORDINI.md): pure helpers, the line of the bag with its
 // "Schedule" sheet, and the departure sent with the order. axios is mocked: no request leaves the test.
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { mount, flushPromises } from "@vue/test-utils";

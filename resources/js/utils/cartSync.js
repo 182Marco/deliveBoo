@@ -1,4 +1,4 @@
-// Serial queue of the cart writes sent to the server (dev/PIANO_CARRELLO.md): one request at a time,
+// Serial queue of the cart writes sent to the server (.claude/plans/PIANO_CARRELLO.md): one request at a time,
 // in order. A job pushed with the key of a job still waiting replaces it, so a burst of clicks on the
 // same plate sends only the last quantity. A reset job (empty the cart) drops every waiting job:
 // it supersedes them. Jobs handle their own errors; the queue only runs them.
@@ -31,7 +31,7 @@ const createCartQueue = () => {
 };
 
 // lines of a server snapshot, in the shape of cartLines: { line, plate, quantity, options, details, unitPrice }.
-// A line is a plate with its options (dev/PIANO_PERSONALIZZAZIONE.md)
+// A line is a plate with its options (.claude/plans/PIANO_PERSONALIZZAZIONE.md)
 const snapshotLines = snapshot =>
     (snapshot?.items ?? []).map(({ line, plate, quantity, options, details, unit_price }) => ({
         line: line ?? `${plate.id}:`,

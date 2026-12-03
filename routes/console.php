@@ -9,5 +9,5 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-// abandoned carts (Cart::prunable, dev/PIANO_CARRELLO.md): needs the scheduler (`php artisan schedule:run` every minute)
+// abandoned carts (Cart::prunable, .claude/plans/PIANO_CARRELLO.md): needs the scheduler (`php artisan schedule:run` every minute)
 Schedule::command('model:prune', ['--model' => [Cart::class]])->daily();

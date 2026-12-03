@@ -9,7 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
-/** "Saved": hearts of a customer account on restaurants and plates (PIANO_PREFERITI.md). */
+/** "Saved": hearts of a customer account on restaurants and plates (.claude/plans/PIANO_PREFERITI.md). */
 class SavedTest extends TestCase
 {
     use RefreshDatabase;

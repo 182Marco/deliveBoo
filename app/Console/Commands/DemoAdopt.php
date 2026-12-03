@@ -10,7 +10,7 @@ use App\Demo\Timeline;
 use Illuminate\Console\Command;
 
 // Turns an EXISTING database populated by the seeders (before demo_key existed) into a demo
-// (PROMOTIONS_IMPLEMENTATION_PLAN.md §9.15): sets the demo_key of the rows it recognises (App\Demo\Adoption)
+// (.claude/plans/PROMOTIONS_IMPLEMENTATION_PLAN.md §9.15): sets the demo_key of the rows it recognises (App\Demo\Adoption)
 // and writes the marker. Never deletes nor changes anything else; never in production. The install day
 // must be given: it is the day the seeded history ends on (2026-11-23 for the development database).
 class DemoAdopt extends Command

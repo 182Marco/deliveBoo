@@ -11,7 +11,7 @@ use Illuminate\Testing\TestResponse;
 use Tests\Feature\Concerns\SeededFixtures;
 use Tests\TestCase;
 
-/** POST /api/cart/reorder/{order}: one-click reorder of a past order (dev/PIANO_RIORDINO.md). */
+/** POST /api/cart/reorder/{order}: one-click reorder of a past order (.claude/plans/PIANO_RIORDINO.md). */
 class ReorderTest extends TestCase
 {
     use RefreshDatabase;

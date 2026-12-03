@@ -38,7 +38,7 @@ import {
     withOverrides
 } from "./utils";
 
-// other tabs of the same browser get every new cart at once (dev/PIANO_CARRELLO.md)
+// other tabs of the same browser get every new cart at once (.claude/plans/PIANO_CARRELLO.md)
 const CART_CHANNEL = "foodsy-cart";
 // portions of one line (config/cart.php max_quantity)
 const MAX_LINE_QUANTITY = 20;
@@ -73,15 +73,15 @@ const state = () => ({
     user: null,
     // the login invites offer the demo accounts (/api/me demo_login)
     demoLogin: false,
-    // "Saved" of a customer (PIANO_PREFERITI.md): ids with a heart, by kind ("restaurant" | "plate")
+    // "Saved" of a customer (.claude/plans/PIANO_PREFERITI.md): ids with a heart, by kind ("restaurant" | "plate")
     saved: { restaurant: [], plate: [] },
     // invite to log in after a heart touched by a guest: { name } of what they wanted to save
     loginPrompt: null,
-    // "replace the bag with this order?" (ReorderConfirm, dev/PIANO_RIORDINO.md): { orderId, restaurant } or null
+    // "replace the bag with this order?" (ReorderConfirm, .claude/plans/PIANO_RIORDINO.md): { orderId, restaurant } or null
     reorderAsk: null,
-    // departure chosen in the bag (dev/PIANO_PARTENZA_ORDINI.md): { slug, at } or null = as soon as possible
+    // departure chosen in the bag (.claude/plans/PIANO_PARTENZA_ORDINI.md): { slug, at } or null = as soon as possible
     departure: null,
-    // dish customisation sheet (PlateCustomizer, dev/PIANO_PERSONALIZZAZIONE.md): { plate, line } or null;
+    // dish customisation sheet (PlateCustomizer, .claude/plans/PIANO_PERSONALIZZAZIONE.md): { plate, line } or null;
     // line = the bag line being edited, null = a new line
     customizing: null
 });
@@ -224,7 +224,7 @@ const mutations = {
     }
 };
 
-// --- "Saved" (PIANO_PREFERITI.md): a heart shows at once, then goes to the server. Clicks on the same
+// --- "Saved" (.claude/plans/PIANO_PREFERITI.md): a heart shows at once, then goes to the server. Clicks on the same
 // item are sent one after the other (never a DELETE overtaken by its PUT); after an error the ids
 // come again from the server, which is always right. Guests get the login invite, nothing is sent.
 const createSavedActions = () => {
@@ -271,7 +271,7 @@ const createSavedActions = () => {
     };
 };
 
-// --- cart: the only way components change it (dev/PIANO_CARRELLO.md) ---
+// --- cart: the only way components change it (.claude/plans/PIANO_CARRELLO.md) ---
 // Server mode: a change shows at once (override), then goes to the server through a serial queue;
 // every answer brings the whole cart, which replaces the confirmed one. Local mode (server cart off,
 // GET /api/cart = 404): the local array, kept in localStorage. One set per store (queue, counters, channel).
@@ -410,7 +410,7 @@ const createCartActions = () => {
             if (loading) await loading;
             await dispatch("setQuantity", { plate, quantity: getters.lineQuantity(lineKey(plate.id)) - 1 });
         },
-        // the customisation sheet adds portions of a plate with its options (dev/PIANO_PERSONALIZZAZIONE.md);
+        // the customisation sheet adds portions of a plate with its options (.claude/plans/PIANO_PERSONALIZZAZIONE.md);
         // another restaurant opens the warning instead (false = not added)
         addConfigured: async ({ getters, commit, dispatch }, { plate, options = null, quantity = 1 }) => {
             if (loading) await loading;
@@ -473,7 +473,7 @@ const createCartActions = () => {
                 reset: true
             });
         },
-        // one-click reorder (dev/PIANO_RIORDINO.md): the bag becomes a past order. It waits for the changes
+        // one-click reorder (.claude/plans/PIANO_RIORDINO.md): the bag becomes a past order. It waits for the changes
         // already on their way (same queue, no reset). { ok } or { ok: false, code: "local" | "cart_not_empty" | … }
         reorder: async (context, { orderId, replace = false }) => {
             if (loading) await loading;

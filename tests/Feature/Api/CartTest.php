@@ -11,7 +11,7 @@ use Illuminate\Testing\TestResponse;
 use Tests\Feature\Concerns\SeededFixtures;
 use Tests\TestCase;
 
-/** /api/cart for the Vue site, accounts and guests (dev/PIANO_CARRELLO.md, step 4). */
+/** /api/cart for the Vue site, accounts and guests (.claude/plans/PIANO_CARRELLO.md, step 4). */
 class CartTest extends TestCase
 {
     use RefreshDatabase;

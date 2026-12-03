@@ -9,7 +9,7 @@ use Database\Seeders\Support\Rng;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
-// Customisation of the demo dishes (dev/PIANO_PERSONALIZZAZIONE.md): a few extras with their surcharge
+// Customisation of the demo dishes (.claude/plans/PIANO_PERSONALIZZAZIONE.md): a few extras with their surcharge
 // (data/extras.php, by course) on a share of the dishes and on every dish of the demo owner; on those
 // dishes the main ingredients can no longer be left out. Deterministic (Rng by plate slug) and idempotent:
 // a dish that already has extras is skipped, so a restaurateur's own choices are never overwritten.

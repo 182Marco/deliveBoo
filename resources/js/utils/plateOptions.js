@@ -1,10 +1,10 @@
-// Dish customisation (dev/PIANO_PERSONALIZZAZIONE.md). Options = { remove: [ingredient ids], add: { extra id: portions } }:
+// Dish customisation (.claude/plans/PIANO_PERSONALIZZAZIONE.md). Options = { remove: [ingredient ids], add: { extra id: portions } }:
 // removing is free, every extra adds price × portions. The key is the canonical text of the options,
 // built exactly like App\Plates\PlateOptions::key() on the server ('' = the plate as on the menu):
 // "r3.7|a12x2.15x1". The server always recomputes prices: here they are only shown.
 
 // different customised versions of one dish in the bag (config/cart.php max_variants): the dish card
-// stacks them on the photo under the pencil, the + stays at the bottom (dev/PIANO_PERSONALIZZAZIONE.md)
+// stacks them on the photo under the pencil, the + stays at the bottom (.claude/plans/PIANO_PERSONALIZZAZIONE.md)
 const MAX_VARIANTS = 3;
 
 const emptyOptions = () => ({ remove: [], add: {} });

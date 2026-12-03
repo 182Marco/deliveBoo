@@ -7,7 +7,7 @@ use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use InvalidArgumentException;
 
-// The single time reference of the demo data (PROMOTIONS_IMPLEMENTATION_PLAN.md §9.2). The seeders and the
+// The single time reference of the demo data (.claude/plans/PROMOTIONS_IMPLEMENTATION_PLAN.md §9.2). The seeders and the
 // generators never write absolute dates: they ask for offsets from the epoch or from the install date.
 // Days are always days of Zurich (Restaurant::TIMEZONE); the database stays in UTC.
 //   epoch = first day of the first of history_months months (install month included), written once, never changed

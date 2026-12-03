@@ -1,6 +1,6 @@
 # Piano dataset Foodsy — file di avanzamento
 
-> File solo di sviluppo (come `PIANO_MIGRAZIONE_L13.md`). Per riprendere il lavoro con un contesto vuoto basta leggere **Stato** e poi la sezione del passo corrente.
+> File solo di sviluppo (come `.claude/plans/PIANO_MIGRAZIONE_L13.md`). Per riprendere il lavoro con un contesto vuoto basta leggere **Stato** e poi la sezione del passo corrente.
 
 ## Stato
 - **Storico del ristoratore demo (2026-11-24):** ✅ `DemoOwnerHistorySeeder` (dopo `CustomerProfilesSeeder`, prima di `ReviewsSeeder`), deterministico e idempotente (salta un ristorante che ha già ordini con transazione `hub-…`). DB dev rigenerato con `migrate:fresh --seed` (~85 s).
@@ -16,8 +16,8 @@
     - *Trattoria da Nives Enge*: rincaro del 14% da marzo 2026 (scontrino medio da ~€28 a ~€35), ordini −15%, testi sul rapporto qualità/prezzo;
     - *Sakura Sushi Express Gfenn*: un piatto molto venduto (il terzo per popolarità) delude: stelle basse e testi su quel piatto.
   - **Recensioni**: stelle dalla qualità del locale in quel periodo, dal ritardo della consegna e dai piatti (best seller +, piatto debole −); il testo parte dalla causa vera (`ReviewWriter::comment(..., $prefer)`); risposte del ristoratore al 95/85/60% (basse/medie/alte), meno negli ultimi 10 giorni; una recensione inappropriata recente in un ristorante ogni cinque (demo moderazione).
-  - **Nota prestazioni** (chiusa in `dev/PIANO_STATISTICHE.md`): `/platform/charts` a cache vuota da ~11,5 s a ~4 s; statistiche partner rifatte (solo aggregati, ~100 KB invece di ~3 MB, periodo a scelta su più anni): locale singolo < 0,5 s, gruppo di 33 locali ~6 s al primo caricamento e poi in cache.
-- **Clienti registrati e Mario Rossi (step 7.3 di `dev/PIANO_AUTH_CLIENTI.md`, 2026-11-25):** ✅ `CustomerProfilesSeeder` (dopo `OrderHistorySeeder`), deterministico (`Rng`, mai ID) e idempotente. Applicato al DB dev **senza** `migrate:fresh` (aggiunge solo): 301 clienti, 8.930 ordini su 11.805 con `user_id`.
+  - **Nota prestazioni** (chiusa in `.claude/plans/PIANO_STATISTICHE.md`): `/platform/charts` a cache vuota da ~11,5 s a ~4 s; statistiche partner rifatte (solo aggregati, ~100 KB invece di ~3 MB, periodo a scelta su più anni): locale singolo < 0,5 s, gruppo di 33 locali ~6 s al primo caricamento e poi in cache.
+- **Clienti registrati e Mario Rossi (step 7.3 di `.claude/plans/PIANO_AUTH_CLIENTI.md`, 2026-11-25):** ✅ `CustomerProfilesSeeder` (dopo `OrderHistorySeeder`), deterministico (`Rng`, mai ID) e idempotente. Applicato al DB dev **senza** `migrate:fresh` (aggiunge solo): 301 clienti, 8.930 ordini su 11.805 con `user_id`.
   - **Clienti sintetici registrati**: i 300 più frequenti di `OrderHistorySeeder::customers()` (ordinati per numero di ordini, poi email; profilo `test`: 5). Account `customer` senza P. IVA, password `config('seeding.customer_password')` (`foodsy-demo`, un solo hash), `created_at` = 5 minuti prima del primo ordine, telefono del cliente sintetico. Gli ordini con la loro email e senza account ricevono `user_id`. I clienti più frequenti fanno la maggior parte degli ordini (la distribuzione di `OrderHistorySeeder` è molto sbilanciata): ~76% degli ordini risulta di clienti registrati.
   - **Profilo di Mario Rossi** (`customer@foodsy.test`):
     - casa `Dienerstrasse 21` (Zürich Kreis 4), ufficio `Thurgauerstrasse 40` (Oerlikon), telefono `079 412 58 33` (scritto solo se vuoto);
@@ -34,7 +34,7 @@
   - ristoranti storici con segmento, descrizione, posizione e orari (`695cf11`);
   - docs: mappa e README (`f41e951`);
   - riseed: il DB conteneva solo dati seminati (conteggi identici, 0 ordini non demo), quindi `migrate:fresh --seed` e poi `db:seed` di controllo (idempotente). Ora: 6516 piatti, 2371 righe di orari, 712 ingredienti.
-  - Orari notturni (2026-11-25, `dev/PIANO_ORARI_NOTTE.md`): `CatalogPlan::assignNight()` apre tutta la notte (11:00–07:00) il 18% dei formati casual e fino alle 02:00/03:00 il 25%; dopo il riseed nessuna mezz'ora della settimana ha meno di 18 locali aperti (6,9%). Corretto anche il giorno degli orari in `DemoOwnerHistorySeeder` (weekday 0 = lunedì). Righe di orari dopo il riseed: 2371 (verificato). Il sito li usa per l'etichetta «Closed» della pagina ristorante e per la partenza degli ordini (`App\Restaurants\OpeningSchedule`, ora di Zurigo; `dev/PIANO_PARTENZA_ORDINI.md`).
+  - Orari notturni (2026-11-25, `.claude/plans/PIANO_ORARI_NOTTE.md`): `CatalogPlan::assignNight()` apre tutta la notte (11:00–07:00) il 18% dei formati casual e fino alle 02:00/03:00 il 25%; dopo il riseed nessuna mezz'ora della settimana ha meno di 18 locali aperti (6,9%). Corretto anche il giorno degli orari in `DemoOwnerHistorySeeder` (weekday 0 = lunedì). Righe di orari dopo il riseed: 2371 (verificato). Il sito li usa per l'etichetta «Closed» della pagina ristorante e per la partenza degli ordini (`App\Restaurants\OpeningSchedule`, ora di Zurigo; `.claude/plans/PIANO_PARTENZA_ORDINI.md`).
   - Nota: il ristorante storico Hyack (sushi) mantiene il suo menu scritto a mano di 21 piatti.
 - **Report di verifica (MySQL dev, dopo `migrate:fresh --seed`):**
   - integrità: 0 violazioni (proprietari, slug, tipi, piatti senza ingredienti, prezzi, quantità, righe di altri ristoranti, totali);
@@ -109,7 +109,7 @@ Vincoli trovati nel codice e da rispettare:
 - La forma delle API è fissata da `tests/Feature/Api/PublicApiTest.php`: si aggiungono solo campi, nessuno viene rimosso.
 
 ## 0. Tracciamento avanzamento (primo passo dopo l'approvazione)
-- Copio questo piano in **`dev/PIANO_DATASET.md`**, file solo di sviluppo come `dev/PIANO_MIGRAZIONE_L13.md`, mai referenziato dall'app. In testa c'è una sezione **Stato** con: passo corrente, passi fatti (con hash del commit), findings, problemi aperti e decisioni prese.
+- Copio questo piano in **`.claude/plans/PIANO_DATASET.md`**, file solo di sviluppo come `.claude/plans/PIANO_MIGRAZIONE_L13.md`, mai referenziato dall'app. In testa c'è una sezione **Stato** con: passo corrente, passi fatti (con hash del commit), findings, problemi aperti e decisioni prese.
 - Lo aggiorno **a ogni passo completato** e prima di ogni commit, così il lavoro si può riprendere con un contesto vuoto leggendo solo quel file.
 - Aggiungo alla memoria un puntatore al file.
 
@@ -217,7 +217,7 @@ Mantengo i nomi di classe attuali (`UsersTableSeeder`…), quindi `db:seed --cla
   - Pool per categoria (pizza, sushi, ramen, burger, pasta, insalata, dessert, vino rosso, champagne…), con circa 250-350 URL. Ogni URL passa tre controlli, con uno script nello scratchpad:
     - risposta 200 con `Content-Type: image/*`;
     - **controllo visivo della pertinenza**: scarico le miniature (w=160) in una cartella dedicata dello scratchpad, le unisco in fogli di contatto per categoria e le guardo. Le foto fuori tema si scartano;
-    - esito registrato in `dev/PIANO_DATASET.md`.
+    - esito registrato in `.claude/plans/PIANO_DATASET.md`.
   - **Fonte e condizioni**: in testa a `images.php` e nel piano documento la fonte (Unsplash, servizio `images.unsplash.com`) e la licenza ([Unsplash License](https://unsplash.com/license): uso gratuito, attribuzione non obbligatoria ma gradita, vietato rivendere le foto o compilarle in un servizio concorrente). Per ogni URL salvo l'ID della foto per poter risalire alla pagina e all'autore.
   - Una risposta 200 **non è una prova di licenza**: nel report finale segnalo come limite che la licenza delle singole foto non è stata verificata una per una.
   - Il seeder sceglie a rotazione nel pool della categoria, per evitare la stessa foto ovunque. Se manca un'immagine resta `null` (fallback `FoodImage`/`<x-photo>`).
@@ -283,5 +283,5 @@ Mantengo i nomi di classe attuali (`UsersTableSeeder`…), quindi `db:seed --cla
 5. Report finale con i 12 punti richiesti, i problemi rimasti (SEC-1..4, `restaurants.address` a 50 caratteri contro `max:80` della validazione, P.IVA come bigint) e i limiti (descrizioni da template con varianti, nichel indicativo e non medico, immagini per categoria e non per singolo piatto, marchi reali storici lasciati per scelta).
 
 ## Recensioni (2026-11-24)
-I voti anonimi (`rates`, ~19.300 righe tutte con la stessa data) sono diventati la tabella `reviews` legata agli ordini: `ReviewsSeeder` al posto di `RatesTableSeeder` e `RatingsSeeder`. Dataset full: 3.734 recensioni (1★ 100, 2★ 312, 3★ 1.120, 4★ 1.468, 5★ 734), 1.496 con testo, ~250 risposte, 248 ristoranti con voto (i 10 storici senza ordini di clienti registrati restano «New on Foodsy»), 28 recensioni inappropriate (7 per categoria, 28 ristoranti diversi, 4 sui locali del ristoratore demo), tutte visibili. Il cliente demo ha l'ordine consegnato più recente senza recensione e il secondo con recensione e risposta. Dettagli e stato: `dev/PIANO_RECENSIONI.md`.
+I voti anonimi (`rates`, ~19.300 righe tutte con la stessa data) sono diventati la tabella `reviews` legata agli ordini: `ReviewsSeeder` al posto di `RatesTableSeeder` e `RatingsSeeder`. Dataset full: 3.734 recensioni (1★ 100, 2★ 312, 3★ 1.120, 4★ 1.468, 5★ 734), 1.496 con testo, ~250 risposte, 248 ristoranti con voto (i 10 storici senza ordini di clienti registrati restano «New on Foodsy»), 28 recensioni inappropriate (7 per categoria, 28 ristoranti diversi, 4 sui locali del ristoratore demo), tutte visibili. Il cliente demo ha l'ordine consegnato più recente senza recensione e il secondo con recensione e risposta. Dettagli e stato: `.claude/plans/PIANO_RECENSIONI.md`.
 

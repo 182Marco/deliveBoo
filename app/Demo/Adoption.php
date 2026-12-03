@@ -11,7 +11,7 @@ use Database\Seeders\Support\MenuPlan;
 use Database\Seeders\UsersTableSeeder;
 use Illuminate\Support\Facades\DB;
 
-// foodsy:demo:adopt (PROMOTIONS_IMPLEMENTATION_PLAN.md §9.15): gives their demo_key to the rows of an
+// foodsy:demo:adopt (.claude/plans/PROMOTIONS_IMPLEMENTATION_PLAN.md §9.15): gives their demo_key to the rows of an
 // existing database that the seeders wrote before demo_key existed. It only SETS demo_key where it is
 // null on rows it recognises with certainty, never deletes nor changes anything else.
 //   users        email of a seeded account (historic, demo, generated owners, synthetic customer pools)

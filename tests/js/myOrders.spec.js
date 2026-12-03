@@ -1,4 +1,4 @@
-// "My orders" (dev/PIANO_AUTH_CLIENTI.md, step 7.2): helpers, page states and the local pagination.
+// "My orders" (.claude/plans/PIANO_AUTH_CLIENTI.md, step 7.2): helpers, page states and the local pagination.
 // axios is mocked: no request leaves the test.
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { mount, flushPromises, RouterLinkStub } from "@vue/test-utils";
@@ -153,7 +153,7 @@ describe("My orders page", () => {
         await mountPage();
 
         expect(wrapper.text()).toContain("Log in to see your orders");
-        // back to "My orders" after the login (PIANO_PREFERITI.md)
+        // back to "My orders" after the login (.claude/plans/PIANO_PREFERITI.md)
         expect(wrapper.find('a[href="/login?back=%2Fmy-orders"]').exists()).toBe(true);
         expect(console.error).not.toHaveBeenCalled();
     });

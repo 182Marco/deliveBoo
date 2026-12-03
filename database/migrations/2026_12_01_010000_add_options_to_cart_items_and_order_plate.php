@@ -4,7 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-// Dish customisation (dev/PIANO_PERSONALIZZAZIONE.md): the same plate with different options is a
+// Dish customisation (.claude/plans/PIANO_PERSONALIZZAZIONE.md): the same plate with different options is a
 // different line of the bag and of the order. options_key is the canonical text of the options
 // (App\Plates\PlateOptions::key(), '' = the plate as on the menu), part of the unique line key.
 // cart_items.options keeps only ids (prices are always read from the db); order_plate.options is the

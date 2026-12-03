@@ -1,4 +1,4 @@
-// One-click reorder (dev/PIANO_RIORDINO.md), the same from "My orders", the account menu and the mobile menu.
+// One-click reorder (.claude/plans/PIANO_RIORDINO.md), the same from "My orders", the account menu and the mobile menu.
 // Empty bag: filled at once, then the bag page. Bag with dishes: the store opens ReorderConfirm (App).
 // Server cart off (local mode): the restaurant menu, as before.
 // order = { orderId, restaurant: { name, slug } }

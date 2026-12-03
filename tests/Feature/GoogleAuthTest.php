@@ -9,7 +9,7 @@ use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as GoogleUser;
 use Tests\TestCase;
 
-/** "Continue with Google" and account linking (dev/PIANO_AUTH_CLIENTI.md, step 6.1). */
+/** "Continue with Google" and account linking (.claude/plans/PIANO_AUTH_CLIENTI.md, step 6.1). */
 class GoogleAuthTest extends TestCase
 {
     use RefreshDatabase;

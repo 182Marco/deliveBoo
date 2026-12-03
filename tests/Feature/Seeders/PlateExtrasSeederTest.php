@@ -12,7 +12,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
-/** Extras of the demo dishes and the customised order lines of the history (dev/PIANO_PERSONALIZZAZIONE.md). */
+/** Extras of the demo dishes and the customised order lines of the history (.claude/plans/PIANO_PERSONALIZZAZIONE.md). */
 class PlateExtrasSeederTest extends TestCase
 {
     use RefreshDatabase;

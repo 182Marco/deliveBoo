@@ -5,7 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-// Customer accounts, Google sign-in and the platform backoffice (dev/PIANO_AUTH_CLIENTI.md, step 1.2):
+// Customer accounts, Google sign-in and the platform backoffice (.claude/plans/PIANO_AUTH_CLIENTI.md, step 1.2):
 // one users table with a role, nullable VAT number (customers have none) and password (Google-only
 // accounts), the stable Google id, and the ban written by an admin.
 return new class extends Migration

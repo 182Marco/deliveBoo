@@ -24,7 +24,7 @@ class LoginController extends Controller
 
     use AuthenticatesUsers;
 
-    // session key of the page of the site a customer came from (?back=, PIANO_PREFERITI.md)
+    // session key of the page of the site a customer came from (?back=, .claude/plans/PIANO_PREFERITI.md)
     public const BACK = 'login.back';
 
     // the login form; ?back=/path (a heart touched as a guest, "My orders"...) is kept for after the login.

@@ -30,7 +30,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'cart.token' => App\Http\Middleware\EnsureCartToken::class,
         ]);
         // Sanctum SPA mode: requests of the Vue site (same host) to /api get the session cookie and CSRF
-        // check of the web group, so /api/me knows the logged-in user (dev/PIANO_AUTH_CLIENTI.md, 2.3)
+        // check of the web group, so /api/me knows the logged-in user (.claude/plans/PIANO_AUTH_CLIENTI.md, 2.3)
         $middleware->statefulApi();
         $middleware->api(append: App\Http\Middleware\SetLocale::class);
     })

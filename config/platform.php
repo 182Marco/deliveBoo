@@ -1,6 +1,6 @@
 <?php
 
-// Platform backoffice (/platform) settings. See dev/PIANO_AUTH_CLIENTI.md, decision D5.
+// Platform backoffice (/platform) settings. See .claude/plans/PIANO_AUTH_CLIENTI.md, decision D5.
 return [
     // SIMULATED commission of the platform on the value of every completed order. Orders store no
     // commission, so the platform revenue is an estimate computed in the queries (never saved) and

@@ -254,7 +254,7 @@ class ReviewTextsTest extends TestCase
         // inappropriate reviews: visible, without reply, at most one per restaurant, never by the demo customer
         $flagged = $comments->filter(fn ($r) => in_array($r->comment, $flaggedTexts, true));
         $demo = DB::table('users')->where('email', config('demo.accounts.customer.email'))->value('id');
-        // the small test profile may have no comment of another customer; the full dataset has 28 (dev/PIANO_DATASET.md)
+        // the small test profile may have no comment of another customer; the full dataset has 28 (.claude/plans/PIANO_DATASET.md)
         if ($comments->where('user_id', '!=', $demo)->isNotEmpty()) {
             $this->assertNotEmpty($flagged);
         }

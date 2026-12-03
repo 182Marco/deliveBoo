@@ -5,7 +5,7 @@ import { QuantityStepper } from "../QuantityStepper";
 import { FOCUSABLE, MAX_VARIANTS, afterAnimation, formatPrice, t, trapTarget, unitPrice } from "../../utils";
 import { MAX_QUANTITY, startingState, toggleId, withExtra } from "./PlateCustomizer.utils.js";
 
-// Customisation of a dish (dev/PIANO_PERSONALIZZAZIONE.md): what to leave out (free) and which extras to add
+// Customisation of a dish (.claude/plans/PIANO_PERSONALIZZAZIONE.md): what to leave out (free) and which extras to add
 // (price × portions, up to the limit of each extra), then the portions and one primary button with the price.
 // Opened by the store (customizing = { plate, line }): from the + of a dish (new line) or from "Edit" in the bag
 // (that line). Mounted once in App; sheet on phones, centred modal from 600px. The price shown is a preview:

@@ -36,7 +36,7 @@ class MeController extends Controller
             'last_address' => $user->hasRole(User::CUSTOMER)
                 ? $user->orders()->latest()->latest('id')->value('customer_address')
                 : null,
-            // "Order again" of the account menu (dev/PIANO_RIORDINO.md): the last order of a restaurant that still exists
+            // "Order again" of the account menu (.claude/plans/PIANO_RIORDINO.md): the last order of a restaurant that still exists
             'last_order' => $user->hasRole(User::CUSTOMER) ? self::lastOrder($user) : null,
             'role' => $user->role,
             // where the account menu sends partners and admins (the site is the customers' home)

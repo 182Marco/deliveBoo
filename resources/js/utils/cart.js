@@ -1,6 +1,6 @@
 // Pure helpers on the cart. Storage today: an array with one entry per portion.
 // Components never read that array: they use the store getters built on cartLines,
-// so the storage can change (dev/PIANO_CARRELLO.md) without touching them.
+// so the storage can change (.claude/plans/PIANO_CARRELLO.md) without touching them.
 const countPortions = (cart, plate) => cart.filter(e => e.id == plate.id).length;
 
 // first portion of every plate, in cart order
@@ -28,7 +28,7 @@ const linesCount = lines => lines.reduce((acc, { quantity }) => acc + quantity, 
 const linesRestaurant = lines =>
     lines.length ? { id: lines[0].plate.restaurant_id, slug: lines[0].plate.restaurant_slug } : null;
 
-// the lines of the same dish always together (dev/PIANO_PERSONALIZZAZIONE.md): every dish where it first
+// the lines of the same dish always together (.claude/plans/PIANO_PERSONALIZZAZIONE.md): every dish where it first
 // entered the bag, its plain line first, then its customised versions in the order they were added
 const groupLines = lines => {
     const order = [];

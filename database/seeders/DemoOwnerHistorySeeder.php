@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\Hash;
 // The long, rich history of the demo restaurateur (Federico Romiti, config/demo.php): every restaurant
 // he owns gets orders month by month for the last 35 months (at least 100 a month in the full profile),
 // almost all of them reviewed, so the partner hub shows statistics, reviews and trends, and a future
-// AI assistant finds real patterns in his data. Profile and stories in dev/PIANO_DATASET.md.
+// AI assistant finds real patterns in his data. Profile and stories in .claude/plans/PIANO_DATASET.md.
 //
 // - customers: a pool for every city of the group, almost all registered (accounts created before
 //   their first order); a restaurant wins new customers every month, keeps the loyal ones and loses

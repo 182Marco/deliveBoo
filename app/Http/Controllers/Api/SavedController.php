@@ -9,7 +9,7 @@ use App\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
-// "Saved" of the Vue site (PIANO_PREFERITI.md): the hearts of a customer account on restaurants and plates.
+// "Saved" of the Vue site (.claude/plans/PIANO_PREFERITI.md): the hearts of a customer account on restaurants and plates.
 // Guests get 401 (auth:sanctum: the site shows the login invite before asking), banned accounts are
 // logged out (active), partners and admins get 403 (like "My orders", the site is the customers' side).
 // Writes are idempotent: a double click or two tabs never make two rows (unique pair + syncWithoutDetaching).

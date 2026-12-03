@@ -4,7 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-// Step 7.1 of dev/PIANO_AUTH_CLIENTI.md: an order placed by a logged-in customer belongs to the account.
+// Step 7.1 of .claude/plans/PIANO_AUTH_CLIENTI.md: an order placed by a logged-in customer belongs to the account.
 // Nullable: guest checkout stays as it is. Deleting the account keeps the order (the restaurant's history).
 return new class extends Migration
 {

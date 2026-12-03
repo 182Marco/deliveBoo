@@ -19,7 +19,7 @@
 > Step corrente: **7 — conservazione: aggregati, verifica e congelamento, potatura ordinata, spazio MySQL** (fase A). Il 2026-12-02 il proprietario ha approvato la
 > prova su Northflank senza attendere la risposta del supporto: risorse create e prova superata (1b-northflank-prova). Le
 > risorse **restano accese e generano costi a listino** (~11,5–11,9 $/mese, copertura dei 20 $ non confermata). Riepilogo
-> cloud e comandi: `NORTHFLANK_RESUME_CONTEXT.md`.
+> cloud e comandi: `.claude/plans/NORTHFLANK_RESUME_CONTEXT.md`.
 
 **Analisi e piano**
 - [x] 0a. Analisi del codice e prima stesura — 2026-11-30
@@ -73,7 +73,7 @@
   Mario 271, 144.000 recensioni, 261 ristoranti, 6.528 piatti, 0 righe senza `demo_key`, 208 MB, 466 s con Xdebug attivo);
   **`public`** 60.999 ordini, 10.617 clienti, Romiti 57.847 (minimo 35 ordini al mese per locale), Mario 250, 47.652
   recensioni, 208 ristoranti, 5.389 piatti, 76 MB. Doc: mappa (SeedTime, DemoKeys, test, seeder e config), AGENTS (regole
-  seeder e `SEED_AS_OF`), README (profilo `public`, date relative) aggiornati; `dev/PIANO_DATASET.md` da allineare allo step 25.
+  seeder e `SEED_AS_OF`), README (profilo `public`, date relative) aggiornati; `.claude/plans/PIANO_DATASET.md` da allineare allo step 25.
 - [x] 4. `foodsy:demo:install` (esplicito, protetto, idempotente) e `foodsy:demo:adopt` (DB esistente, non distruttivo)
   — 2026-12-02. `DemoInstall` (marcatore installing → seeder → installed, lock, ripresa con profilo e giorno del marcatore,
   rifiuti di §9.15), `DemoAdopt` + `App\Demo\Adoption` (riconosce le righe seminate con le stesse chiavi di `DemoKeys`, scrive
@@ -215,7 +215,7 @@ carrello server espone `unit_price`/`line_total`/`total` in `CartService::snapsh
 `Payment`. Non esistono costi di consegna né commissioni sull'ordine (la commissione è solo una stima in
 `OrderMetrics`). `POST /api/orders` risponde **200 + `{errors}`**.
 
-**Ordini programmati (comportamento reale, verificato)**: `dev/PIANO_PARTENZA_ORDINI.md` + `Api\OrderController::departure()`.
+**Ordini programmati (comportamento reale, verificato)**: `.claude/plans/PIANO_PARTENZA_ORDINI.md` + `Api\OrderController::departure()`.
 - La scelta della partenza vive **solo nello store del sito** (`departure = { slug, at }`, localStorage), non nel
   carrello server; arriva al server soltanto con `POST /api/orders` come `scheduled_for`.
 - Il pagamento avviene **sempre subito**, al checkout; `orders.created_at` = momento del pagamento.
@@ -278,7 +278,7 @@ file SQLite nello scratchpad (40 s), **senza toccare** il DB di sviluppo. Numeri
 
 Test che usano le costanti: `CustomerProfilesSeederTest` (FROM/TO), `Seeders/DemoOwnerHistorySeederTest` (TO),
 `Seeders/ReviewsSeederTest` e `UserRolesTest` (prefissi e liste di email). Documenti che citano le date: `AGENTS.md`
-(«da gennaio 2024»), `dev/PIANO_DATASET.md`, `dev/mappa.html`.
+(«da gennaio 2024»), `.claude/plans/PIANO_DATASET.md`, `dev/mappa.html`.
 
 Marcatori già esistenti utili a riconoscere i dati generati: `transaction_id` con prefisso `demo_` (OrderHistory) e
 `hub-` (DemoOwnerHistory), email dei clienti sintetici calcolabili (`OrderHistorySeeder::customers()`,
@@ -602,7 +602,7 @@ partendo dall'hub del locale:
 Criteri da verificare oltre ai numeri: nessun campo obbligatorio nel livello 2; ogni sezione chiusa mostra il valore
 corrente; il riepilogo cambia a ogni interazione; nessuna funzione raggiungibile solo da un'altra pagina; da tastiera
 tutto raggiungibile (chip = `button` con `aria-pressed`). Strumenti: test Feature (POST minimo valido, preset → valori
-attesi), prova manuale cronometrata con Playwright o a mano (già usato per `PIANO_PARTENZA_ORDINI.md`), e il **copione
+attesi), prova manuale cronometrata con Playwright o a mano (già usato per `.claude/plans/PIANO_PARTENZA_ORDINI.md`), e il **copione
 della demo** in §13 step 27. Se un obiettivo non è raggiunto si rivede il form prima di passare allo step 19.
 
 
@@ -930,7 +930,7 @@ fonti di variazione sono volute: ordini reali e modifiche dei ristoratori al men
   `config/cors.php` per `/api/ping` (§9.17); nuovi `.github/workflows/demo-cron.yml`, `deploy.yml`, `demo-install.yml`.
 - Test da adeguare: `CustomerProfilesSeederTest`, `Seeders/DemoOwnerHistorySeederTest`, `Seeders/ReviewsSeederTest`,
   `UserRolesTest`, `DatabaseSeederTest`.
-- Documentazione: `AGENTS.md`, `README.md`, `dev/PIANO_DATASET.md`, `dev/mappa.html`, nuovo `dev/DATI_DEMO.md`.
+- Documentazione: `AGENTS.md`, `README.md`, `.claude/plans/PIANO_DATASET.md`, `dev/mappa.html`, nuovo `dev/DATI_DEMO.md`.
 
 ### 9.12 Conservazione, aggregati e pulizia automatica
 

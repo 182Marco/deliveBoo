@@ -56,7 +56,7 @@
 }
 
 /* narrow dish card (the photo is under 210px): 28px high, so pencil + 3 versions and the + fit the photo
-   (dev/PIANO_PERSONALIZZAZIONE.md). The container "dish" is the article of components/Plate */
+   (.claude/plans/PIANO_PERSONALIZZAZIONE.md). The container "dish" is the article of components/Plate */
 @container dish (max-width: 279px) {
     .stepper--fit {
         padding: 2px;

@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-// An extra offered on a plate (dev/PIANO_PERSONALIZZAZIONE.md): an ingredient of the registry with
+// An extra offered on a plate (.claude/plans/PIANO_PERSONALIZZAZIONE.md): an ingredient of the registry with
 // its surcharge per portion and the most portions (1..3) one line of the bag can take.
 #[Fillable(['plate_id', 'ingredient_id', 'price', 'max_quantity', 'position'])]
 class PlateExtra extends Model
