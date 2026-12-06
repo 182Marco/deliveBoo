@@ -22,7 +22,7 @@ Il server non riceve connessioni dalla CI (nessun SSH). Nessuna migrazione, seed
 | Pezzo | Dove | Verificato |
 |---|---|---|
 | CI su branch | `.github/workflows/ci.yml` | vedi esito in fondo al runbook |
-| Script di pull e rollback | `deploy/scripts/pull_release.sh` | 9 test con `docker` finto (`deploy/scripts/tests/`), shellcheck |
+| Script di pull e rollback | `deploy/scripts/pull_release.sh` | 10 test con `docker` finto (`deploy/scripts/tests/`), shellcheck |
 | Manifest | `deploy/scripts/release_manifest.py` | 8 test (solo digest, solo commit SHA) |
 | Compose di produzione | `docker-compose.prod.yml` | `docker compose config` con un file `.env` segnaposto |
 | Units systemd | `deploy/host/foodsy-release.{service,timer}` | solo sintassi, non installate |
