@@ -20,3 +20,18 @@ storage/framework/views/*
 !storage/framework/views/.gitignore
 storage/framework/testing/
 tests/
+
+# aggiunte in step 2 (2026-12-06): non servono né all'app né agli asset
+.github/
+docker/
+docker-compose.yml
+build.sh
+*.md
+.styleci.yml
+.editorconfig
+.gitattributes
+.gitignore
+.env.example
+phpunit.xml
+db structure.webp
+**/.DS_Store

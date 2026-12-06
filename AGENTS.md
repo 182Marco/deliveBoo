@@ -117,6 +117,12 @@ php artisan route:list             # verifica le rotte
 - **Personalizzazione** (`.claude/plans/PIANO_PERSONALIZZAZIONE.md`): la chiave `options_key` deve restare **identica** in PHP (`PlateOptions::key()`) e JS (`optionsKey()`), verificata dalla fixture `tests/fixtures/plate-options.json`; `cart_items` e `order_plate` sono UNIQUE per (`…`, `plate_id`, `options_key`), quindi lo stesso piatto può comparire in più righe (`Order::plates()` restituisce un piatto per riga, con `pivot->options` in JSON: leggerlo con `PlateOptions::ofPivot()`). Nei componenti le righe si identificano con `line.line`, mai con `plate.id`; il prezzo di riga è `line.unitPrice`. Togliere un ingrediente non rende mai un piatto «senza X».
 - La vista della mail è `mails/orderedMessage` (`O` maiuscola): su filesystem case-sensitive (Linux/Docker) il nome deve combaciare esattamente.
 
+## CI e deploy (Hetzner, in preparazione)
+- `.github/workflows/ci.yml` gira su ogni push e pull request: PHPUnit, Vitest, audit, gitleaks, build dell'immagine con smoke test, test degli script di deploy. Nessun segreto, nessuna connessione al server.
+- `cd-release.yml` pubblica su GHCR (per digest) solo se la CI di `main` è verde, con `CD_ENABLED=true` e dopo l'approvazione dell'environment `production`. La VM legge la release da sola (`deploy/scripts/pull_release.sh`, timer systemd): il runner non fa SSH.
+- Runbook e stato: `deploy/README.md`. Il deploy non esegue mai migrazioni, seeder o `down -v`; i dati stanno sul Volume e non si cancellano.
+- Finché `CD_ENABLED` non è `true`, la release è disattivata: non modificare il workflow senza riverificare i test di `deploy/scripts/tests/`.
+
 ## Non toccare / non committare
 `vendor/`, `node_modules/`, `.env`, file in `storage/` (tranne i `.gitignore`), lock file se non cambi dipendenze.
 
