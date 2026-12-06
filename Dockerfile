@@ -2,7 +2,7 @@
 # All'avvio parte solo Apache: niente migration, seed o comandi demo (li lancia deploy.yml / demo-cron.yml).
 
 # 1) asset front-end con Vite (richiede Node >= 20.19)
-FROM node:22-bookworm-slim AS assets
+FROM node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS assets
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
@@ -13,7 +13,7 @@ COPY packages ./packages
 RUN npm run build
 
 # 2) applicazione Laravel 13 (PHP >= 8.3)
-FROM php:8.4-apache
+FROM php:8.4-apache@sha256:95c1a1dfaaffef4bcfee563838c50620457a3c00196c4bf5ddb66934d707fea2
 
 RUN apt-get update \
     && apt-get install -y git unzip libpng-dev libjpeg-dev libfreetype6-dev libonig-dev libxml2-dev \
@@ -28,7 +28,7 @@ RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-av
     && a2enmod rewrite
 
 WORKDIR /var/www/html
-COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+COPY --from=composer:2@sha256:5b2137f112f939a92788ceb5e55f54859d9dbf467a44037cf7760bdda949f365 /usr/bin/composer /usr/bin/composer
 ENV COMPOSER_ALLOW_SUPERUSER=1
 
 # dipendenze PHP in un layer a parte: si riscaricano solo se cambiano composer.json o composer.lock.
