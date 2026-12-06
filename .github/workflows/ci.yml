@@ -47,6 +47,12 @@ jobs:
           npm ci
           npm run build
 
+      - name: Ambiente di test (.env di prova e chiave, mai nel repository)
+        # il checkout non ha .env: senza APP_KEY i test cifrati falliscono con MissingAppKeyException
+        run: |
+          cp .env.example .env
+          php artisan key:generate --ansi
+
       - name: PHPUnit
         # phpunit.xml imposta DB_CONNECTION=sqlite e DB_DATABASE=:memory: e tiene fuori Braintree (PAYMENT_DRIVER=fake)
         run: vendor/bin/phpunit --no-coverage
