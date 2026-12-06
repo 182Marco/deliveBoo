@@ -68,6 +68,10 @@ jobs:
       - run: npm ci
 
       - name: Vitest
+        # con CI=true il plugin Laravel-Vite rifiuta il server HMR (che qui non parte: i test usano jsdom).
+        # Il bypass vale solo per questo step; il build di produzione non lo usa.
+        env:
+          LARAVEL_BYPASS_ENV_CHECK: '1'
         run: npm run test:js
 
   security:
@@ -141,3 +145,30 @@ jobs:
           done
           docker logs foodsy-smoke | tail -n 20 || true
           docker rm -f foodsy-smoke >/dev/null
+
+  deploy-scripts:
+    name: Script di deploy (test, shellcheck, compose)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Test del manifest e dello script di pull (docker finto)
+        run: python3 -m unittest discover -s deploy/scripts/tests -v
+
+      - name: shellcheck
+        run: shellcheck deploy/scripts/pull_release.sh
+
+      - name: docker compose config (solo interpolazione, nessun servizio avviato)
+        run: |
+          set -euo pipefail
+          # compose legge il file di sistema del VM: qui un segnaposto vuoto, solo per validare la sintassi
+          sudo mkdir -p /srv/foodsy && sudo touch /srv/foodsy/.env
+          APP_IMAGE="ghcr.io/182marco/foodsy@sha256:$(printf '0%.0s' $(seq 1 64))" \
+            docker compose -f docker-compose.prod.yml config --quiet

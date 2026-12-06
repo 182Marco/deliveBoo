@@ -1,0 +1,82 @@
+# Release of Foodsy to the Hetzner VM (DEPLOYMENT_HETZNER_PLAN.md, sections 16.3 to 16.5).
+#
+# Runs ONLY when the CI of main is green, only with the repository variable CD_ENABLED=true, and waits for the
+# approval of the owner in the GitHub environment "production" before it pushes anything.
+# It publishes two images to GHCR: the application (by digest) and the release bundle (manifest, compose file,
+# deploy scripts). The VM pulls the bundle every 5 minutes (deploy/scripts/pull_release.sh). The CI never connects
+# to the VM: no SSH, no VM secret here.
+#
+# Without CD_ENABLED=true this workflow is skipped: nothing is built or pushed.
+name: cd-release
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: foodsy-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      vars.CD_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: production
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push the application image
+        id: app
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: ghcr.io/182marco/foodsy:sha-${{ github.event.workflow_run.head_sha }}
+
+      - name: Write the release bundle
+        env:
+          DIGEST: ${{ steps.app.outputs.digest }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          test -n "$DIGEST"
+          rm -rf release && mkdir release
+          python3 deploy/scripts/release_manifest.py create --commit "$SHA" \
+            --app "ghcr.io/182marco/foodsy@$DIGEST" --out release/release.json
+          cp docker-compose.prod.yml deploy/scripts/pull_release.sh deploy/scripts/release_manifest.py release/
+          python3 deploy/scripts/release_manifest.py validate release/release.json
+
+      - name: Build and push the release image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/release/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ghcr.io/182marco/foodsy-release:prod
+            ghcr.io/182marco/foodsy-release:sha-${{ github.event.workflow_run.head_sha }}

@@ -1,0 +1,46 @@
+# Foodsy in production on the Hetzner VM (DEPLOYMENT_HETZNER_PLAN.md, sections 2 to 4 and 16).
+# Started ONLY by deploy/scripts/pull_release.sh (pull-based), never by the CI and never by hand in normal use.
+#
+# - Image from GHCR, pinned BY DIGEST: APP_IMAGE in /srv/foodsy/deploy.env. No `build:` here: nothing is compiled on the VM.
+# - No published ports. The public entry point is the shared reverse proxy (deploy/edge/ of NetflixScout, its own
+#   Compose project), which reaches this service through the external network `edge` as `foodsy-app`.
+# - Data are host paths on the Volume /srv/data (mounted by the host, see deploy/README.md):
+#     /srv/data/foodsy/database   SQLite file (database.sqlite), must be writable by www-data (uid 33)
+#     /srv/data/foodsy/storage    uploaded images (storage/app/public)
+#   Secrets are NOT on the Volume: /srv/foodsy/.env (system disk, 600), read at start.
+# - Nothing is a named volume. Deploy with `up -d` only; never `down -v`.
+# - No migrations, seeders or demo commands here: they run as separate, manual steps after a backup (deploy/README.md).
+# - The healthcheck is the one of the image (HEALTHCHECK in Dockerfile); `up --wait` waits for it.
+
+name: foodsy
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  app:
+    image: ${APP_IMAGE:?set APP_IMAGE (ghcr.io/182marco/foodsy@sha256:...) in /srv/foodsy/deploy.env}
+    restart: unless-stopped
+    mem_limit: 512m
+    logging: *logging
+    env_file:
+      - /srv/foodsy/.env
+    environment:
+      DB_CONNECTION: sqlite
+      DB_DATABASE: /var/www/html/database/database.sqlite
+      APP_ENV: production
+      APP_DEBUG: "false"
+    volumes:
+      - /srv/data/foodsy/database:/var/www/html/database
+      - /srv/data/foodsy/storage:/var/www/html/storage/app/public
+    networks:
+      edge:
+        aliases: [foodsy-app]
+
+networks:
+  edge:
+    external: true
+    name: edge

@@ -1,0 +1,14 @@
+# Foodsy on the Hetzner VM: one pull-based deploy attempt (deploy/scripts/pull_release.sh). Installed by deploy/README.md.
+# Not enabled until the owner has approved the first release and CD_ENABLED is true in GitHub.
+[Unit]
+Description=Foodsy: pull-based release from GHCR
+After=docker.service network-online.target
+Requires=docker.service
+RequiresMountsFor=/srv/data
+
+[Service]
+Type=oneshot
+Environment=FOODSY_STATE_DIR=/srv/foodsy
+ExecStart=/srv/foodsy/pull_release.sh
+# a release waits for the health checks (up to 3 minutes each) and may roll back: give it room
+TimeoutStartSec=900

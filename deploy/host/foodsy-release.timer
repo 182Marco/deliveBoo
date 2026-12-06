@@ -1,0 +1,12 @@
+# Checks for a new release every 5 minutes (pull, never push from the CI).
+[Unit]
+Description=Foodsy: check for a new release every 5 minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=5min
+Persistent=true
+Unit=foodsy-release.service
+
+[Install]
+WantedBy=timers.target
