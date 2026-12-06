@@ -1,0 +1,143 @@
+# Controlli obbligatori prima di qualunque deploy di Foodsy (CI1, CI3 di DEPLOYMENT_HETZNER_PLAN.md §0.3).
+# Non pubblica nulla e non usa segreti: GITHUB_TOKEN di sola lettura, nessuna chiave di servizi esterni.
+# Il deploy (Northflank oggi, Hetzner dopo l'approvazione) resta in deploy.yml, demo-cron.yml, demo-install.yml
+# e nei workflow di release: questo file non li duplica né li sostituisce.
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  php-tests:
+    name: PHPUnit (SQLite in memoria)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_sqlite, mbstring, exif, pcntl, bcmath, gd, xml, curl, zip
+          coverage: none
+
+      - name: Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Front-end dependencies and asset build
+        # le viste Blade chiamano @vite: senza public/build i test di rotta fallirebbero per il manifest mancante
+        run: |
+          npm ci
+          npm run build
+
+      - name: PHPUnit
+        # phpunit.xml imposta DB_CONNECTION=sqlite e DB_DATABASE=:memory: e tiene fuori Braintree (PAYMENT_DRIVER=fake)
+        run: vendor/bin/phpunit --no-coverage
+
+  js-tests:
+    name: Vitest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - run: npm ci
+
+      - name: Vitest
+        run: npm run test:js
+
+  security:
+    name: Audit dipendenze e segreti
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+
+      - name: Composer audit (solo runtime)
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress --no-dev --no-scripts
+          composer audit --no-dev
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: npm audit (solo runtime, severità alta)
+        run: |
+          npm ci
+          npm audit --omit=dev --audit-level=high
+
+      - name: gitleaks sulla storia del repository
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  docker-image:
+    name: Build dell'immagine e smoke test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Build
+        run: docker build -t foodsy:ci .
+
+      - name: Smoke test (Apache, PHP e avvio di Laravel)
+        run: |
+          set -euo pipefail
+          # APP_KEY di prova, generata qui: non è un segreto e non entra nell'immagine
+          key="base64:$(head -c 32 /dev/urandom | base64)"
+          docker run -d --name foodsy-smoke -p 8080:80 \
+            -e APP_KEY="$key" -e APP_ENV=production -e APP_DEBUG=false \
+            -e DB_CONNECTION=sqlite -e DB_DATABASE=/tmp/ci.sqlite \
+            foodsy:ci
+          for _ in $(seq 1 30); do
+            code="$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/ || true)"
+            [ "$code" = "200" ] && break
+            sleep 2
+          done
+          echo "HTTP / -> $code"
+          [ "$code" = "200" ]
+          # l'immagine non deve contenere file sensibili né le cartelle di sviluppo
+          for p in .env .git tests docker dev; do
+            if docker run --rm --entrypoint sh foodsy:ci -c "test -e /var/www/html/$p"; then
+              echo "::error::$p presente nell'immagine"; exit 1
+            fi
+          done
+          docker logs foodsy-smoke | tail -n 20 || true
+          docker rm -f foodsy-smoke >/dev/null
