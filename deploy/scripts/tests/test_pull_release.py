@@ -172,6 +172,13 @@ class PullReleaseTest(unittest.TestCase):
         self.assertEqual(again.returncode, 0)
         self.assertEqual(len(self.up_calls()), 1)
 
+    def test_release_container_is_created_with_a_command(self):
+        # FROM scratch images have no command: `docker create IMAGE` alone fails on a real Docker
+        self.run_pull()
+        creates = [line for line in self.log.read_text().splitlines() if line.startswith("create ")]
+        self.assertEqual(len(creates), 1)
+        self.assertEqual(len(creates[0].split()), 3, creates[0])
+
     def test_no_destructive_docker_command_is_ever_issued(self):
         self.run_pull(fail_calls="1")
         text = self.log.read_text()

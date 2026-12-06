@@ -65,7 +65,8 @@ trap 'rm -rf "$work"' EXIT
 
 log "pulling $RELEASE_IMAGE"
 docker pull -q "$RELEASE_IMAGE" >/dev/null
-container="$(docker create "$RELEASE_IMAGE")"
+# the image is FROM scratch and has no command: docker create needs one, it is never run
+container="$(docker create "$RELEASE_IMAGE" /release)"
 docker cp "$container:/release/." "$work" >/dev/null
 docker rm "$container" >/dev/null
 
