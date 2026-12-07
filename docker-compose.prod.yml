@@ -1,16 +1,24 @@
-# Foodsy in production on the Hetzner VM (DEPLOYMENT_HETZNER_PLAN.md, sections 2 to 4 and 16).
-# Started ONLY by deploy/scripts/pull_release.sh (pull-based), never by the CI and never by hand in normal use.
+# Foodsy in production on the Hetzner VM (DEPLOYMENT_HETZNER_PLAN.md, sections 2 to 4 and 16; database: MySQL 8.4).
+# Started ONLY by deploy/scripts/pull_release.sh (pull-based) or by hand after an approved release, never by the CI.
 #
-# - Image from GHCR, pinned BY DIGEST: APP_IMAGE in /srv/foodsy/deploy.env. No `build:` here: nothing is compiled on the VM.
-# - No published ports. The public entry point is the shared reverse proxy (deploy/edge/ of NetflixScout, its own
-#   Compose project), which reaches this service through the external network `edge` as `foodsy-app`.
-# - Data are host paths on the Volume /srv/data (mounted by the host, see deploy/README.md):
-#     /srv/data/foodsy/database   SQLite file (database.sqlite), must be writable by www-data (uid 33)
-#     /srv/data/foodsy/storage    uploaded images (storage/app/public)
-#   Secrets are NOT on the Volume: /srv/foodsy/.env (system disk, 600), read at start.
+# - Application image from GHCR, pinned BY DIGEST: APP_IMAGE in /srv/foodsy/deploy.env (written by the script).
+#   No `build:` here: nothing is compiled on the VM.
+# - Database: MySQL 8.4 (same major as Northflank), pinned by digest, on the private network foodsy_net only.
+#   No port is published; the edge proxy never reaches it. Data: bind mount /srv/data/foodsy/mysql on the Volume.
+# - No published ports for the application. The public entry point is the shared reverse proxy (deploy/edge/ of
+#   NetflixScout, its own Compose project), which reaches this service through the external network `edge` as `foodsy-app`.
+# - Secrets are NOT on the Volume and NOT in this file:
+#     /srv/foodsy/.env      Laravel configuration (APP_KEY, APP_URL, mail, payment driver). 600, system disk.
+#     /srv/foodsy/db.env    MYSQL_ROOT_PASSWORD and MYSQL_PASSWORD, read by the database container only. 600.
+#     /srv/foodsy/deploy.env APP_IMAGE (written by the script) and DB_PASSWORD (= MYSQL_PASSWORD, for the application,
+#                           interpolated by compose). 600. deploy/scripts/preflight.sh checks all of it without printing values.
+# - Persistent data are bind mounts under /srv/data/foodsy (the Volume, mounted by the host before Docker starts):
+#     /srv/data/foodsy/mysql      MySQL datadir (initialised by the MySQL image itself at first start)
+#     /srv/data/foodsy/storage    uploaded images, mounted at storage/app/public (owned by uid 33 = www-data)
+#     /srv/data/foodsy/backups    dumps written by deploy/scripts/mysql_backup.sh
 # - Nothing is a named volume. Deploy with `up -d` only; never `down -v`.
-# - No migrations, seeders or demo commands here: they run as separate, manual steps after a backup (deploy/README.md).
-# - The healthcheck is the one of the image (HEALTHCHECK in Dockerfile); `up --wait` waits for it.
+# - No migrations, seeders or demo commands at start: they are separate, manual steps after a backup (deploy/README.md).
+# - No scheduler here: the Laravel schedule, if ever enabled, is a systemd timer on the host, never a container.
 
 name: foodsy
 
@@ -21,26 +29,83 @@ x-logging: &logging
     max-file: "5"
 
 services:
+  db:
+    # MySQL 8.4, digest checked against the registry (sha256:dda33f32…): the same image the local Foodsy stack runs
+    image: mysql:8.4@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5
+    restart: unless-stopped
+    mem_limit: 1g
+    # buffer pool 512 MiB: the RSS of the same database measured locally was 581 MiB; the limit leaves room for connections
+    command:
+      - --innodb-buffer-pool-size=512M
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    logging: *logging
+    env_file:
+      - /srv/foodsy/db.env
+    environment:
+      MYSQL_DATABASE: foodsy
+      MYSQL_USER: foodsy
+    volumes:
+      - type: bind
+        source: /srv/data/foodsy/mysql
+        target: /var/lib/mysql
+    networks:
+      - foodsy_net
+    healthcheck:
+      # CMD-SHELL: the exec form would not expand the root password variable
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
   app:
     image: ${APP_IMAGE:?set APP_IMAGE (ghcr.io/182marco/foodsy@sha256:...) in /srv/foodsy/deploy.env}
     restart: unless-stopped
     mem_limit: 512m
     logging: *logging
+    depends_on:
+      db:
+        condition: service_healthy
     env_file:
       - /srv/foodsy/.env
     environment:
-      DB_CONNECTION: sqlite
-      DB_DATABASE: /var/www/html/database/database.sqlite
       APP_ENV: production
       APP_DEBUG: "false"
+      DB_CONNECTION: mysql
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_DATABASE: foodsy
+      DB_USERNAME: foodsy
+      # the application password only, from deploy.env (interpolated by compose; the root password never reaches this container)
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in /srv/foodsy/deploy.env (same value as MYSQL_PASSWORD in db.env)}
     volumes:
-      - /srv/data/foodsy/database:/var/www/html/database
-      - /srv/data/foodsy/storage:/var/www/html/storage/app/public
+      # uploaded images only: persistent, outside the image. Only this directory belongs to uid 33.
+      - type: bind
+        source: /srv/data/foodsy/storage
+        target: /var/www/html/storage/app/public
+    configs:
+      - source: apache_mpm
+        target: /etc/apache2/conf-enabled/zz-foodsy-mpm.conf
     networks:
+      foodsy_net: {}
       edge:
         aliases: [foodsy-app]
+    # the HEALTHCHECK of the image (home page, see Dockerfile) is used; it is not repeated here
+
+# Apache worker cap for the 512 MiB limit of the app. The image default is prefork with MaxRequestWorkers 150: measured
+# locally (2026-12-06) with 120 concurrent requests the container went over 512 MiB and was OOM-killed; with 40 workers
+# the peak was 229 MiB at 150 concurrent requests, 0 failed requests. Kept here, not in the Dockerfile, so that the build
+# Northflank uses does not change.
+configs:
+  apache_mpm:
+    content: |
+      MaxRequestWorkers 40
+      MaxConnectionsPerChild 500
 
 networks:
+  foodsy_net:
+    driver: bridge
   edge:
     external: true
     name: edge
