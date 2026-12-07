@@ -122,6 +122,9 @@ php artisan route:list             # verifica le rotte
 - `cd-release.yml` pubblica su GHCR (per digest) solo se la CI di `main` è verde, con `CD_ENABLED=true` e dopo l'approvazione dell'environment `production`. La VM legge la release da sola (`deploy/scripts/pull_release.sh`, timer systemd): il runner non fa SSH.
 - Runbook e stato: `deploy/README.md`. Il deploy non esegue mai migrazioni, seeder o `down -v`; i dati stanno sul Volume e non si cancellano.
 - Finché `CD_ENABLED` non è `true`, la release è disattivata: non modificare il workflow senza riverificare i test di `deploy/scripts/tests/`.
+- **Database di produzione: MySQL 8.4** (come Northflank). Il servizio `db` del compose è pinnato per digest, sulla rete privata `foodsy_net`, senza porte pubbliche. SQLite resta solo nei test del codice. Le credenziali stanno in `/srv/foodsy/db.env` (root e applicazione) e in `DB_PASSWORD` di `deploy.env`; il container dell'applicazione non riceve mai `MYSQL_ROOT_PASSWORD`.
+- Script del database: `deploy/scripts/preflight.sh` (controlli senza stampare valori), `prepare_dirs.sh` (dry run di default), `mysql_backup.sh` (dump con checksum, da fare prima di ogni migrazione, non cancella nulla). Non sono installati dalla release: si copiano a mano in `/srv/foodsy/scripts/`.
+- Test: `python3 -m unittest discover -s deploy/scripts/tests -v` (su Linux; su Mac con bash 3.2 falliscono 8 test di `test_pull_release`, già su `main`).
 
 ## Non toccare / non committare
 `vendor/`, `node_modules/`, `.env`, file in `storage/` (tranne i `.gitignore`), lock file se non cambi dipendenze.

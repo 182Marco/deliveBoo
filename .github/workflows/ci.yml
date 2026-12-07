@@ -165,16 +165,20 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Test del manifest e dello script di pull (docker finto)
+      - name: PyYAML per i test del compose (versione fissata)
+        run: python3 -m pip install --quiet pyyaml==6.0.2
+
+      - name: Test del manifest, dello script di pull, del compose MySQL, del preflight e del backup
         run: python3 -m unittest discover -s deploy/scripts/tests -v
 
       - name: shellcheck
-        run: shellcheck deploy/scripts/pull_release.sh
+        run: shellcheck deploy/scripts/pull_release.sh deploy/scripts/preflight.sh deploy/scripts/prepare_dirs.sh deploy/scripts/mysql_backup.sh
 
       - name: docker compose config (solo interpolazione, nessun servizio avviato)
         run: |
           set -euo pipefail
-          # compose legge il file di sistema del VM: qui un segnaposto vuoto, solo per validare la sintassi
-          sudo mkdir -p /srv/foodsy && sudo touch /srv/foodsy/.env
+          # compose legge i file di sistema del VM: qui segnaposto vuoti, solo per validare la sintassi (mai segreti)
+          sudo mkdir -p /srv/foodsy && sudo touch /srv/foodsy/.env /srv/foodsy/db.env
           APP_IMAGE="ghcr.io/182marco/foodsy@sha256:$(printf '0%.0s' $(seq 1 64))" \
+          DB_PASSWORD="placeholder-for-syntax-only" \
             docker compose -f docker-compose.prod.yml config --quiet
