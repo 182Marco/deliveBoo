@@ -119,7 +119,7 @@ php artisan route:list             # verifica le rotte
 
 ## CI e deploy (Hetzner, in preparazione)
 - `.github/workflows/ci.yml` gira su ogni push e pull request: PHPUnit, Vitest, audit, gitleaks, build dell'immagine con smoke test, test degli script di deploy. Nessun segreto, nessuna connessione al server.
-- `cd-release.yml` pubblica su GHCR (per digest) solo se la CI di `main` è verde, con `CD_ENABLED=true` e dopo l'approvazione dell'environment `production`. La VM legge la release da sola (`deploy/scripts/pull_release.sh`, timer systemd): il runner non fa SSH.
+- `cd-release.yml` pubblica su GHCR (per digest) solo se la CI di `main` è verde, con `CD_ENABLED=true` e dopo l'approvazione dell'environment `production`. Il rilascio manuale (`workflow_dispatch`) è accettato solo dal branch `main`: ogni altro branch termina nel job `refuse-branch` prima di build, login o push. La VM legge la release da sola (`deploy/scripts/pull_release.sh`, timer systemd): il runner non fa SSH.
 - Runbook e stato: `deploy/README.md`. Il deploy non esegue mai migrazioni, seeder o `down -v`; i dati stanno sul Volume e non si cancellano.
 - Finché `CD_ENABLED` non è `true`, la release è disattivata: non modificare il workflow senza riverificare i test di `deploy/scripts/tests/`.
 - **Database di produzione: MySQL 8.4** (come Northflank). Il servizio `db` del compose è pinnato per digest, sulla rete privata `foodsy_net`, senza porte pubbliche. SQLite resta solo nei test del codice. Le credenziali stanno in `/srv/foodsy/db.env` (root e applicazione) e in `DB_PASSWORD` di `deploy.env`; il container dell'applicazione non riceve mai `MYSQL_ROOT_PASSWORD`.

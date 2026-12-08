@@ -9,8 +9,10 @@
 # Without CD_ENABLED=true this workflow is skipped: nothing is built or pushed.
 name: cd-release
 
-# Manual release (workflow_dispatch): only for a commit whose CI run is green, and still held by the approval
-# of the environment "production". Used to release a commit without a push to main.
+# Manual release (workflow_dispatch): ONLY from the branch main (github.ref == refs/heads/main), only for a commit
+# whose CI run is green, and still held by the approval of the environment "production". A dispatch from any other
+# branch ends in the job "refuse-branch", which has no environment and runs before any build, login or push.
+# The release job itself checks the ref: a release is never published from a working branch.
 on:
   workflow_dispatch:
   workflow_run:
@@ -27,11 +29,27 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # A manual dispatch from a branch other than main: visible failure, no environment (so no approval is asked),
+  # no permission to write packages, nothing built, nothing logged in, nothing pushed.
+  refuse-branch:
+    if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Refuse the release from a branch other than main
+        run: |
+          echo "cd-release is released only from refs/heads/main (this run: $GITHUB_REF). Nothing was built or pushed." >&2
+          exit 1
+
   release:
     if: >-
       vars.CD_ENABLED == 'true' &&
-      (github.event_name == 'workflow_dispatch' ||
-       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+       (github.event_name == 'workflow_run' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_branch == 'main'))
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     environment: production

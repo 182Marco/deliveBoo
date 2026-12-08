@@ -17,7 +17,7 @@ Data: 2026-12-08. Ambito: Foodsy su Hetzner (MySQL 8.4), release pull-based da G
 
 - Foodsy resta su Hetzner come produzione; Northflank resta fallback, non dismesso, non cancellato.
 - Il cron demo di Northflank è disabilitato perché scrive sui dati demo dell'istanza Northflank, che deve restare ferma per evitare divergenze.
-- `CD_ENABLED` di Foodsy resta spento finché il server non scarica le release (il `cd-release` parte solo su push a `main`, non ha `workflow_dispatch`).
+- `CD_ENABLED` di Foodsy resta spento finché il server non scarica le release. Il `cd-release` si lancia **solo da `main`**: con `workflow_dispatch` dal branch `main` (`refs/heads/main`) oppure con il trigger automatico dopo una CI verde su `main`. Ogni dispatch da un altro branch termina nel job `refuse-branch` prima di build, login GHCR o push. Procedura: `deploy/README.md`, «Release da `main`».
 - Il server scarica il bundle di release ogni 5 minuti con `deploy/scripts/pull_release.sh` (già nel repo, da installare sul server). Il MySQL non viene mai ricreato né il suo volume cancellato.
 
 ## Test eseguiti
@@ -42,7 +42,7 @@ Data: 2026-12-08. Ambito: Foodsy su Hetzner (MySQL 8.4), release pull-based da G
 
 1. Con SSH disponibile: `ssh root@37.27.199.103`; verificare `docker ps` (`foodsy-app-1`, `foodsy-db-1` healthy) e la presenza del backup in `/srv/data/foodsy/backups`.
 2. Installare il timer di `deploy/scripts/pull_release.sh` e le credenziali GHCR di sola lettura (file 600).
-3. Impostare `CD_ENABLED=true` e fare un push di prova su `main` (o attendere il prossimo): approvare la run di `cd-release` in `production`, poi verificare che il server installi il digest pubblicato.
+3. Dopo il merge della PR su `main` (con l'ok del proprietario): impostare `CD_ENABLED=true`, lanciare `cd-release` dal branch `main`, approvare la run in `production` dopo aver controllato lo SHA, poi `systemctl start foodsy-release.service` sul server (procedura in `deploy/README.md`).
 
 ## Foodsy — sessione 2026-12-08 (stato reale e stop)
 
