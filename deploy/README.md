@@ -1,95 +1,122 @@
 # Deploy di Foodsy sul server Hetzner (runbook)
 
-Stato: **pronto, non attivato**. La CD resta spenta finché il proprietario non approva la prima release e non imposta
-`CD_ENABLED=true`. Fonte del piano: `DEPLOYMENT_HETZNER_PLAN.md` (sezioni 2–4, 16) e `DEPLOYMENT_HETZNER_NEXT_SESSION.md`.
+Stato al 2026-12-06 (branch `hetzner-mysql`, nessun commit, nessun deploy, CD spenta). Database: **MySQL 8.4** su Hetzner,
+come su Northflank (decisione del proprietario). SQLite non è più la proposta: resta solo nei test del codice.
+Fonte del piano: `DEPLOYMENT_HETZNER_PLAN.md` (sezioni 2–4, 16, 17); audit e stato: `DEPLOYMENT_HETZNER_AUDIT_2026-12-06.md`.
 
 ## Come funziona
 
 1. **CI** (`.github/workflows/ci.yml`): PHPUnit, Vitest, audit delle dipendenze, gitleaks, build dell'immagine con smoke
-   test, test degli script di deploy. Non usa segreti e non si collega al server.
+   test, test degli script di deploy e del compose MySQL. Non usa segreti e non si collega al server.
 2. **Release** (`.github/workflows/cd-release.yml`): parte solo se la CI di `main` è verde, `CD_ENABLED=true`, e dopo
-   l'approvazione nell'environment `production`. Pubblica su GHCR l'immagine dell'applicazione (per digest) e l'immagine
-   di rilascio, che contiene solo `release.json` (commit + digest), il compose di produzione e gli script.
-3. **VM** (`deploy/scripts/pull_release.sh`, lanciato ogni 5 minuti dal timer `foodsy-release.timer`): scarica l'immagine
-   di rilascio **in sola lettura**, legge il digest, se è nuovo avvia il compose con quel digest e aspetta il
-   controllo di salute dell'immagine (`up --wait`). Se fallisce torna al digest precedente (solo il **codice**) e segna
-   il digest fallito, che non viene ritentato finché non arriva una release nuova.
+   l'approvazione dell'environment `production` (revisori obbligatori, da creare su GitHub). Pubblica su GHCR l'immagine
+   dell'applicazione per digest e l'immagine di rilascio (manifest, compose, script).
+3. **VM** (`deploy/scripts/pull_release.sh`): legge la release in sola lettura, avvia il compose con il digest, aspetta
+   il controllo di salute. Se fallisce torna al digest precedente (solo il codice, mai i dati). Il server non riceve
+   connessioni dalla CI.
 
-Il server non riceve connessioni dalla CI (nessun SSH). Nessuna migrazione, seed o `migrate:fresh` parte in automatico.
+**Decisione da prendere (proposta):** il timer `foodsy-release.timer` esegue un deploy ogni volta che compare una release
+nuova. Con la regola «nessun deploy automatico senza approvazione» propongo di **non abilitarlo** e di lanciare
+`pull_release.sh` a mano dopo aver approvato la release. Oggi il timer non è installato sul server.
 
-## Stato di ogni pezzo
+## Stato dei pezzi
 
 | Pezzo | Dove | Verificato |
 |---|---|---|
-| CI su branch | `.github/workflows/ci.yml` | vedi esito in fondo al runbook |
-| Script di pull e rollback | `deploy/scripts/pull_release.sh` | 10 test con `docker` finto (`deploy/scripts/tests/`), shellcheck |
-| Manifest | `deploy/scripts/release_manifest.py` | 8 test (solo digest, solo commit SHA) |
-| Compose di produzione | `docker-compose.prod.yml` | `docker compose config` con un file `.env` segnaposto |
-| Units systemd | `deploy/host/foodsy-release.{service,timer}` | solo sintassi, non installate |
+| Compose di produzione (MySQL 8.4, digest, tetto dei worker Apache) | `docker-compose.prod.yml` | 36 test (`deploy/scripts/tests/test_foodsy_mysql.py`); stack di prova con questo compose: migrazioni, backup, ripristino, carico (vedi `DEPLOYMENT_HETZNER_RESOURCES_2026-12-06.md`) |
+| Immagine MySQL 8.4 | `mysql:8.4@sha256:dda33f32…` | digest verificato nel registro, uguale all'immagine locale dello stack di prova |
+| Preflight (sola lettura, nessun valore stampato) | `deploy/scripts/preflight.sh` | test con directory temporanee |
+| Directory del Volume (dry run di default) | `deploy/scripts/prepare_dirs.sh` | test |
+| Backup logico prima delle migrazioni | `deploy/scripts/mysql_backup.sh` | test con `docker` finto |
+| Script di pull e rollback | `deploy/scripts/pull_release.sh` | su Linux (CI) 18/18; su Mac con bash 3.2 falliscono 8 test già su `main` (non è il codice) |
 | Release | `.github/workflows/cd-release.yml` | **non eseguita** (serve approvazione e `CD_ENABLED`) |
+| Lint degli script | shellcheck in CI | **non eseguito in locale** (shellcheck non installato) |
+
+## Memoria dell'app Foodsy (misurata)
+
+Apache gira in `prefork`. Con il default (150 worker) il container da 512 MiB è andato in OOM con 120 richieste
+concorrenti. Il compose imposta `MaxRequestWorkers 40` e `MaxConnectionsPerChild 500` con un `config` inline (non nel
+`Dockerfile`, per non cambiare la build che usa Northflank). Con questa impostazione, 3000 richieste a concorrenza 150
+sulla home (con query) danno 0 errori, picco osservato di circa 230 MiB. Dettagli e numeri: rapporto risorse.
 
 ## Decisioni ancora aperte (proprietario)
 
-- **P3, SQLite come database**: il compose lo usa perché è la proposta del piano, non decisa. Con SQLite il file deve
-  stare sul Volume e l'utente `www-data` (uid 33) deve poterlo scrivere.
-- **P1, dominio**: serve un nome host per Foodsy (`EDGE_FOODSY_HOST`), diverso da quello di NetflixScout.
-- **Visibilità dei pacchetti GHCR**: vedi sotto, passo 2.
-- **Approvazione**: l'environment `production` deve richiedere il proprietario come revisore.
+- **Revisore dell'environment `production`** (GitHub, repository `deliveBoo`): oggi non ha regole di protezione.
+- **Timer automatico** (vedi sopra): proposta di non abilitarlo.
+- **Dominio** per Foodsy (`EDGE_FOODSY_HOST`): serve un nome diverso da quello di NetflixScout.
+- **Visibilità GHCR pubblica** di `foodsy` e `foodsy-release`: dopo il primo push, Package settings → Public.
+- **Variabili di Northflank**: il confronto con Northflank richiede il token o l'output dei comandi di inventario (piano
+  sezione 26); qui è fatto solo sul repository. Restano da decidere: `PAYMENT_DRIVER`, `GOOGLE_CLIENT_*` (il redirect
+  deve puntare al nuovo dominio), `DEMO_*` (su Hetzner `DEMO_DATA_REFRESH` resta spento finché il cron non è deciso).
+- **TLS verso MySQL**: su Northflank l'addon ha TLS; qui il traffico MySQL resta nella rete Docker privata `foodsy_net`,
+  senza porte pubblicate. Accettabile per questo progetto, da confermare.
+
+## Layout sul server
+
+- `/srv/foodsy/.env` (600): configurazione Laravel (`APP_KEY`, `APP_URL`, mail, `PAYMENT_DRIVER`). Non contiene
+  credenziali di database: quelle sono in `db.env` e `deploy.env`.
+- `/srv/foodsy/db.env` (600): `MYSQL_ROOT_PASSWORD` e `MYSQL_PASSWORD`, letti solo dal container `db`.
+- `/srv/foodsy/deploy.env` (600): `APP_IMAGE` (la scrive lo script, con il digest) e `DB_PASSWORD` (uguale a
+  `MYSQL_PASSWORD`, interpolata da compose: la password root non arriva mai al container dell'applicazione).
+- `/srv/foodsy/docker-compose.prod.yml`, `pull_release.sh`, `release_manifest.py`: copiati dalla release.
+- `/srv/data/foodsy/mysql` (datadir MySQL, inizializzata dall'immagine al primo avvio), `/srv/data/foodsy/storage`
+  (immagini caricate, uid 33), `/srv/data/foodsy/backups` (dump e checksum). Sono sul Volume, montato dall'host prima di Docker.
 
 ## Passi manuali, in ordine
 
-Questi passi non li fa nessuna automazione. Ogni passo richiede il tuo ok esplicito.
+Nessuna automazione li fa. Ogni passo richiede il tuo ok.
 
-1. **GitHub, repository `deliveBoo`**
-   - Settings → Environments → `production`: aggiungi te stesso come *required reviewer*.
-   - Settings → Variables: `CD_ENABLED` resta assente finché il server non è pronto (poi `true`).
-   - Dopo il primo push di `foodsy` e `foodsy-release`: Packages → imposta la visibilità **public** per entrambi.
-     Il server scarica senza token, come deciso. Se preferisci i pacchetti privati, serve un token GitHub di sola lettura
-     (`read:packages`) sul server con `docker login ghcr.io`: sconsigliato per questa demo.
-2. **DNS**: un record `A` per il nome di Foodsy verso `37.27.199.103`. Verifica con `dig +short <nome>` prima di
-   avviare l'edge: Caddy ottiene il certificato con HTTP-01 sulla porta 80 e fallisce se il nome non punta lì.
-3. **Server (una volta)**
-   - Crea le cartelle: `/srv/foodsy` (600 per `.env` e `deploy.env`), `/srv/data/foodsy/database`,
-     `/srv/data/foodsy/storage`. Proprietà: `chown -R 33:33` su database e storage (uid di `www-data`).
-   - `/srv/foodsy/.env`: copia da `.env.example` con `APP_KEY` generata con `php artisan key:generate --show` **fuori**
-     dal server e incollata a mano; `APP_URL=https://<nome>`, `APP_NAME=Foodsy`, `MAIL_MAILER=log` finché non c'è un
-     mittente vero, nessuna chiave di pagamento. 600, mai nel repository.
-   - `/srv/foodsy/deploy.env`: **vuoto**, permessi 600. Non scrivere `APP_IMAGE` a mano: la scrive lo script con il digest
-     della release che installa. Un `APP_IMAGE` scritto a mano farebbe credere allo script che la release sia già in
-     esecuzione.
-   - Database: `touch /srv/data/foodsy/database/database.sqlite` e `chown 33:33` (vedi sopra).
-   - Copia `pull_release.sh` e `release_manifest.py` (dal branch `main` o dalla release) in `/srv/foodsy/` con
-     permessi 755; installa `deploy/host/foodsy-release.{service,timer}` in `/etc/systemd/system/`.
-     Il compose lo scrive lo script dalla release. **Non abilitare il timer** finché i passi 4–5 non sono fatti.
-4. **Database (una volta, dopo un backup del Volume)**: il primo avvio crea solo il file vuoto; le tabelle e i dati
-   li crea un passo manuale, non lo script:
+1. **GitHub, repository `deliveBoo`**: Settings → Environments → `production` → *Required reviewers* (te stesso).
+   `CD_ENABLED` resta assente finché il server non è pronto.
+2. **DNS**: un record `A` per il nome di Foodsy verso `37.27.199.103`. Verifica con `dig +short <nome>` prima dell'edge.
+3. **Server, una volta**:
+   - Copia `deploy/scripts/preflight.sh`, `prepare_dirs.sh` e `mysql_backup.sh` in `/srv/foodsy/scripts/` (700, root):
+     `pull_release.sh` non le installa, sono copiate a mano dal repository, alla versione approvata.
+   - `/srv/foodsy/scripts/prepare_dirs.sh` (dry run), poi `--apply` se la lista è giusta. Mai prima che il Volume sia montato.
+   - `/srv/foodsy/.env`: da `.env.example`, con `APP_KEY` generata fuori dal server (`php artisan key:generate --show`) e
+     incollata a mano; `APP_ENV=production`, `APP_DEBUG=false`, `MAIL_MAILER=log`, `PAYMENT_DRIVER` secondo la decisione.
+   - `/srv/foodsy/db.env`: due password casuali diverse (`openssl rand -base64 24`), **mai stampate**; 600.
+   - `/srv/foodsy/deploy.env`: solo `DB_PASSWORD=<uguale a MYSQL_PASSWORD>` (600). `APP_IMAGE` la scrive lo script.
+   - `deploy/scripts/preflight.sh`: deve dire `preflight ok` (permessi, lunghezze, uguaglianza delle password per hash
+     senza stamparle, digest, directory, uid di `storage`).
+4. **Edge**: il Caddy di NetflixScout (`deploy/edge/`) va esteso con il sito di Foodsy (`Caddyfile.shared`,
+   `EDGE_FOODSY_HOST`). Questo tocca anche NetflixScout: va fatto con il proprietario presente.
+5. **Prima release** (con approvazione del job `cd-release`): `sudo /srv/foodsy/pull_release.sh`. Il database è vuoto:
+   il controllo di salute della home può passare anche senza tabelle. **Non è un successo**: il passo 6 è obbligatorio.
+6. **Database, una volta, dopo un backup**:
    ```bash
+   /srv/foodsy/scripts/mysql_backup.sh         # dump del database (vuoto alla prima volta): prova la procedura
    docker compose -p foodsy -f /srv/foodsy/docker-compose.prod.yml --env-file /srv/foodsy/deploy.env \
      exec app php artisan migrate --force
    ```
    Nessun `migrate:fresh`, nessun `db:seed` e nessun `foodsy:demo:install` sul server senza una decisione separata.
-5. **Edge**: il Caddy di NetflixScout (`deploy/edge/`) va esteso con il sito di Foodsy (`Caddyfile.shared`, con
-   `EDGE_FOODSY_HOST`). Questo modifica anche NetflixScout: va fatto con il proprietario presente. Il servizio di Foodsy
-   si raggiunge come `foodsy-app:80` sulla rete `edge`.
-6. **Prima release**: il job `cd-release` (approvato) pubblica le immagini; il timer le prende entro 5 minuti, oppure
-   a mano: `sudo /srv/foodsy/pull_release.sh`. Se il controllo di salute fallisce al primo deploy non c'è un rollback:
-   lo script si ferma con un messaggio e il container resta com'è (vedi il log). Poi abilita il timer.
+   Il demo (dati, utenti di prova, cron) è un passo diverso e non è stato deciso.
+7. **Verifica**: `curl -fsS https://<nome>/` e una pagina che legge il database (da scegliere).
+
+## Backup e ripristino
+
+- **Prima di ogni migrazione**: `mysql_backup.sh`. Scrive `backups/foodsy-<UTC>.sql.gz` e `.sha256`, controlla gzip e la
+  riga finale di `mysqldump`, non sovrascrive e non cancella niente. La password root non passa mai dalla riga di comando
+  dell'host (viene espansa dentro il container).
+- **Retention**: decisione del proprietario. Lo script non cancella nulla.
+- **Ripristino**: non automatico. Con l'applicazione ferma (`docker compose ... stop app`) si importa il dump in un database
+  nuovo, si verifica, poi si riavvia. Da provare su una copia prima di un uso reale.
 
 ## Rollback
 
-- Automatico: se il controllo di salute fallisce, lo script torna al digest precedente (`/srv/foodsy/previous/`).
-- A mano, verso una release precedente: rimetti in `deploy.env` il digest voluto, poi
+- **Codice, automatico**: se il controllo di salute fallisce, `pull_release.sh` torna al digest precedente
+  (`/srv/foodsy/previous/`). Non tocca MySQL né lo storage.
+- **Codice, a mano**: rimetti in `deploy.env` il digest voluto, poi
   `docker compose -p foodsy -f /srv/foodsy/docker-compose.prod.yml --env-file /srv/foodsy/deploy.env up -d --wait`.
-- I **dati non si toccano mai** nel rollback: database e storage restano dove sono.
-- Un backup del database prima delle migrazioni va fatto a mano (copia del file SQLite con il servizio fermo).
+- **Schema**: una migrazione non si annulla con il codice. Se una migrazione è sbagliata, il rimedio è il backup del passo 6
+  e il ripristino. Per questo il backup va fatto **sempre** prima di `migrate`.
+- **Il primo deploy non ha rollback automatico**: se fallisce, lo script si ferma e il container resta com'è (vedi il log).
 
 ## Vincoli che lo script rispetta (e i test verificano)
 
-- Nessun `down`, nessun `-v`, nessuna cancellazione di cartelle, nessun `docker system prune`.
+- Nessun `down`, nessun `-v`, nessuna cancellazione di cartelle, nessun `docker system prune`, nessuna password sulla riga
+  di comando di `mysqldump`.
 - Il digest va sempre fissato, mai un tag mutabile; un manifest non valido non cambia nulla.
 - Un digest già fallito non viene ritentato in automatico.
 - Un solo rilascio alla volta (`flock`).
-
-## Esito dei controlli
-
-Vedi `DEPLOYMENT_HETZNER_NEXT_SESSION.md` §27 per lo stato aggiornato con i risultati della CI sul branch.
+- Nessun segreto stampato: i controlli confrontano hash.
