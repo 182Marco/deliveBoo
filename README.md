@@ -14,8 +14,8 @@ App di food delivery (repository `deliveBoo`): i clienti scelgono un tipo di cuc
 | Pagamenti | Braintree (`braintree-web` hosted fields + `braintree/braintree_php` lato server) dietro un'interfaccia `PaymentGateway`, con driver offline `fake` per demo e test |
 | Build | Vite 8 (laravel-vite-plugin) |
 | Test | PHPUnit 12 (SQLite in memoria), Vitest + @vue/test-utils |
-| Database | MySQL in locale e su Northflank (addon MySQL 8.4 con TLS) |
-| Deploy | Docker (node:22 per la build + php:8.4-apache) su Northflank, comandato da GitHub Actions |
+| Database | MySQL 8.4 in locale; in produzione MySQL 8.4 su Hetzner (container `db`, dati sul Volume) |
+| Deploy | Docker (node:22 per la build + php:8.4-apache) su Hetzner, rilascio da GHCR per digest, approvazione `production` in GitHub Actions |
 
 ## Come funziona
 
@@ -213,9 +213,19 @@ Le foto di piatti, ristoranti e cucine sono **solo link esterni** (Unsplash): il
 
 ## Deploy
 
-**CI e rilascio verso Hetzner (in preparazione, non attivo):** `.github/workflows/ci.yml` esegue su ogni push i test PHP (PHPUnit con SQLite in memoria), i test JS (Vitest), l'audit di Composer e npm, gitleaks, la build dell'immagine con uno smoke test e i test degli script di deploy. `cd-release.yml` pubblica le immagini su GHCR solo se la CI di `main` è verde, con `CD_ENABLED=true` e l'approvazione nell'environment `production`. Il server scarica la release (modello pull, nessun accesso dalla CI): `deploy/README.md` è il runbook completo, con i passi manuali e il rollback.
+**Stato (2026-12-08):** Foodsy è pubblico su **Hetzner** a `https://foodsy.37-27-199-103.sslip.io` (`APP_URL` del server; l'host è condiviso con NetflixScout, Caddy è il solo ingresso HTTPS). Northflank non ospita più il sito: il servizio web è in pausa, il database e il secret sono conservati solo per il rollback fino alla dismissione (dopo il 15 dicembre 2026, se la stabilità è confermata). Il runbook completo è `deploy/README.md`; il registro dello stato è `CI_CD_PROGRESS.md`.
 
-`Dockerfile` multi-stage (stage `node:22` con `npm ci && npm run build`, che copia anche `packages/`, poi Apache + PHP 8.4 con DocumentRoot `public/` e `composer install --no-dev`; Apache ascolta su `$PORT` se il provider la imposta, all'avvio non parte nient'altro). Demo pubblica su **Northflank** (servizio combinato + addon MySQL, build automatiche spente). Un server Hetzner condiviso con NetflixScout è in preparazione (`docker-compose` di produzione, Caddy condiviso, rilascio per digest): non è attivo, e Northflank resta l'unico punto di pubblicazione finché il passaggio non è verificato. Workflow GitHub (`.github/workflows/`, solo a mano o pianificati, environment `production` con secret `NORTHFLANK_TOKEN` e variabili `NF_PROJECT`, `NF_SERVICE`, `NF_ADDON`): `deploy.yml` (lock demo → backup dell'addon → build e rilascio → `migrate --force` una volta → lock rilasciato anche dopo un errore), `demo-cron.yml` (giornaliero), `demo-install.yml` (primo popolamento, con frase di conferma e approvazione). Gli Artisan girano dentro il servizio con `.github/scripts/nf-artisan.sh`, che restituisce il loro exit code; mai dump del database come artefatto. `build.sh` è uno script equivalente per build manuali. Variabili da impostare sul servizio: `APP_KEY`, le `MAIL_*` per le email e, per pagamenti Braintree veri, `PAYMENT_DRIVER=braintree` con le `BRAINTREE_*`. Per cancellare i carrelli abbandonati (`model:prune`, giornaliero) deve girare lo scheduler: `php artisan schedule:run` ogni minuto via cron, oppure `php artisan schedule:work`; senza, i carrelli restano (nessun errore).
+**CI e rilascio.** `.github/workflows/ci.yml` esegue su ogni push e pull request i test PHP (PHPUnit con SQLite in memoria), i test JS (Vitest), l'audit di Composer e npm, gitleaks, la build dell'immagine con smoke test e i test degli script di deploy; non usa segreti e non si collega al server. `cd-release.yml` gira solo se la CI di `main` è verde, con `CD_ENABLED=true`, e aspetta l'approvazione manuale dell'environment `production`. Pubblica su GHCR l'immagine dell'applicazione per digest (`ghcr.io/182marco/foodsy@sha256:…`) e il bundle di rilascio (`foodsy-release:prod`: manifest, compose, script). Il rilascio manuale è accettato solo dal branch `main`.
+
+**Rilascio sul server.** Il server non riceve connessioni dalla CI: `foodsy-release.timer` (systemd, ogni 5 minuti) legge il manifest approvato e lancia `pull_release.sh`, che avvia il digest, attende il controllo di salute e, se fallisce, torna al digest precedente (solo codice, mai dati). Non esegue migrazioni, seeder né `down -v`.
+
+**Compose di produzione** (`/srv/foodsy`, progetto `foodsy`): servizio `app` (Apache + PHP 8.4, digest pinnato, `MaxRequestWorkers 40`) e `db` (MySQL 8.4 pinnato per digest, rete privata `foodsy_net`, nessuna porta pubblicata). I dati stanno sul Volume: MySQL in `/srv/data/foodsy/mysql`, immagini caricate in `/srv/data/foodsy/storage`, dump in `/srv/data/foodsy/backups`. Nessun comando del progetto cancella il Volume.
+
+**Cron.** Un solo scheduler: `foodsy-cron.timer` sull'host (04:23 Europe/Zurich, `Persistent=false`, `Type=oneshot`) esegue `docker compose exec -T app php artisan foodsy:cron`. Il workflow GitHub `demo-cron.yml` è disattivato: due scheduler sullo stesso database non sono ammessi (il lock di `foodsy:cron` sta nel database).
+
+**Northflank (solo rollback, da dismettere).** `foodsy-web` in pausa; `foodsy-mysql` attivo con il dump del 2026-12-08 come copia di riferimento; il secret `foodsy-env` conservato. I workflow `deploy.yml` e `demo-install.yml` sono disattivati perché puntano ancora a Northflank. Dismissione prevista dopo il 15 dicembre 2026, con le condizioni in `INFRASTRUCTURE_COST_AUDIT_2026-12-08.md`.
+
+`Dockerfile` multi-stage (stage `node:22` con `npm ci && npm run build`, che copia anche `packages/`, poi Apache + PHP 8.4 con DocumentRoot `public/` e `composer install --no-dev`; Apache ascolta su `$PORT` se l'ambiente la imposta). Variabili dell'applicazione: `APP_KEY`, `APP_URL`, le `MAIL_*` per le email e, per pagamenti Braintree veri, `PAYMENT_DRIVER=braintree` con le `BRAINTREE_*`; sul server stanno in `/srv/foodsy/.env`, mai nel repository. `build.sh` è uno script equivalente per build manuali. Lo scheduler di Laravel (`schedule:run`) non gira in produzione: i carrelli abbandonati (`model:prune`) non vengono potati finché non è deciso un tick per lo scheduler.
 
 ## Struttura cartelle
 

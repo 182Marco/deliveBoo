@@ -1,22 +1,21 @@
 # CI/CD — checkpoint Foodsy (repository `deliveBoo`)
 
-Ultimo aggiornamento: 2026-12-08, 16:41 UTC, dopo la release `2e219a6` approvata e distribuita. Ambito: Foodsy su Hetzner
+Ultimo aggiornamento: 2026-12-08, sera, dopo il cutover da Northflank a Hetzner (vedi «Cutover» in fondo). Il deploy di `2e219a6` resta descritto più sotto come storia. Ambito: Foodsy su Hetzner
 (MySQL 8.4), release pull-based da GHCR. NetflixScout è descritto nel suo repository (`deploy/RUNBOOK.md`).
 
-## Stato verificato
+## Stato verificato (2026-12-08, sera)
 
 | Voce | Stato | Verificato come |
 |---|---|---|
-| Branch `main` | `2e219a6` (merge PR #48, solo documentazione) | GitHub |
-| CI su `main` | `success` su `2e219a6` | run GitHub |
-| Release in produzione | commit `2e219a66d6042671c99e352ed1bb76b0f7076a6b` | `release.json` nel bundle |
-| Run di release | `48106776032` (automatico da `main`), approvato in `production` da `182Marco`, `success` | GitHub |
-| Digest app | `ghcr.io/182marco/foodsy@sha256:890200f43a8cdc283475fdabf9b751d7f718b4dcd2498275252dbf9bac1dc8d0` | uguale in: manifest `app`, `APP_IMAGE` installato, container `foodsy-app-1`, tag `sha-2e219a6` |
-| Digest bundle | `ghcr.io/182marco/foodsy-release@sha256:bb7b5621d97a710470e3b3ebee1974b45972ef07e07a0aacb3ab1c312e210643` (tag `prod`) | `docker inspect` dopo il pull |
-| Database | `mysql:8.4@sha256:dda33f32…` invariato, healthy | `docker inspect` |
-| `CD_ENABLED` | **`true`** (repository `182Marco/deliveBoo`), definitivo | `gh variable get` |
-| Timer | `foodsy-release.timer` abilitato e attivo, ogni 5 minuti | `systemctl` |
-| Idempotenza | run successivo: `already running … nothing to do`, nessun riavvio | journal |
+| Branch `main` | `b1f7147` (merge PR #49) e successivi documentali | GitHub |
+| CI su `main` | `success` | run GitHub |
+| Release in produzione | commit `b1f7147…` | run `48108516300` `success`, approvato in `production` da `182Marco` |
+| Digest app | `ghcr.io/182marco/foodsy@sha256:185557a17116…` (tag `sha-b1f7147`) | `docker inspect foodsy-app-1` sul server |
+| Database | `mysql:8.4@sha256:dda33f32…`, healthy, dati migrati da Northflank il 2026-12-08 | `docker inspect`, conteggi |
+| `CD_ENABLED` | **`true`** (repository `182Marco/deliveBoo`), definitivo | `gh variable list` |
+| Timer di release | `foodsy-release.timer` abilitato e attivo, ogni 5 minuti | `systemctl` |
+| Cron | `foodsy-cron.timer` abilitato (04:23 Europe/Zurich), prossimo run 2026-12-09 03:23 UTC | `systemctl list-timers` |
+| Workflow Northflank | `deploy.yml`, `demo-install.yml`, `demo-cron.yml` disattivati | `gh api …/actions/workflows` |
 
 Deploy di `2e219a6`: `systemctl start foodsy-release.service` alle 16:35 UTC, `release 2e219a6… is healthy`. Il timer
 aveva letto il tag prima del push della release (16:32:41): per questo il deploy è stato lanciato a mano.
@@ -54,7 +53,7 @@ aveva letto il tag prima del push della release (16:32:41): per questo il deploy
 - **`CD_ENABLED=true` è definitivo**: ogni push su `main` con CI verde genera una release in attesa di approvazione. La CI
   di Foodsy non ha filtri sui percorsi, quindi anche una modifica solo documentale su `main` ne avvia una.
 - **Timer attivo:** il server controlla il manifest ogni 5 minuti; con digest già installato non ricrea nulla.
-- Northflank resta un fallback: non dismesso, non modificato.
+- Northflank: servizio web in pausa, addon MySQL attivo solo come rollback, secret conservato. Dismissione prevista dopo il 2026-12-15 se Foodsy è stabile (`INFRASTRUCTURE_COST_AUDIT_2026-12-08.md`). Nessun workflow di Northflank è più attivo.
 
 ## Test e controlli
 
@@ -84,8 +83,8 @@ aveva letto il tag prima del push della release (16:32:41): per questo il deploy
 3. **Ogni merge su `main` genera una release da approvare**, anche documentale. Per evitarlo in futuro si può aggiungere a
    `ci.yml` un `paths-ignore` per i `.md`: decisione da prendere.
 4. **`CI_CD_IMPLEMENTATION_PLAN.md`** non esiste in nessuno dei due repository: questo file è il riferimento di stato.
-5. **Pacchetto `foodsy` su GHCR:** ci sono versioni senza tag (attestazioni buildx). Non bloccante; da ripulire con una
-   policy di retention.
+5. **Pacchetto `foodsy` su GHCR:** 9 versioni al 2026-12-08, alcune senza tag (digest referenziati dal rollback). Nessuna
+   eliminazione finché il numero non cresce: quando serve, tenere le ultime release e i digest in uso e precedenti.
 6. **Non verificato:** la visibilità dei pacchetti GHCR per il server (il pull usa credenziali di sola lettura).
 
 ## Riferimenti
@@ -93,3 +92,14 @@ aveva letto il tag prima del push della release (16:32:41): per questo il deploy
 - Runbook: `deploy/README.md`, sezione «Release da `main`».
 - Workflow: `.github/workflows/cd-release.yml`, `ci.yml`.
 - Script: `deploy/scripts/pull_release.sh`, `deploy/scripts/release_manifest.py`.
+
+## Cutover (2026-12-08)
+
+- **Foodsy pubblico su Hetzner**: `https://foodsy.37-27-199-103.sslip.io` (200). Northflank `code.run` in pausa (503).
+- **Sequenza**: approvazione della release `b1f7147` → disattivazione di `demo-cron.yml` → pausa di `foodsy-web` (freeze) →
+  dump finale di `foodsy-mysql` (28 tabelle, sha256 `9dedc82f…`) → backup di sicurezza del database Hetzner → import nel
+  database `foodsy` → confronto di `COUNT(*)` su tutte le tabelle (identico) → app riavviata, migrazioni 47 applicate, 0 pendenti.
+- **Cron**: `foodsy-cron.timer` installato sull'host (non più la bozza con l'utente `foodsy`, che non esiste). Un solo scheduler.
+- **Workflow**: `deploy.yml` e `demo-install.yml` disattivati, come `demo-cron.yml`. `ci.yml` e `cd-release.yml` invariati.
+- **Impatto sulle release**: ogni push su `main` con CI verde genera una release in attesa di approvazione, anche documentale.
+- **Non verificato**: login e ordini end-to-end con account reali; carico simultaneo.

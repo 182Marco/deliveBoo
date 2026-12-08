@@ -19,7 +19,7 @@ php artisan foodsy:demo:install --profile=test  # DB vuoto → dati demo con mar
 php artisan foodsy:demo:adopt --as-of=2026-11-23 --dry-run  # DB già seminato: conta (senza --dry-run marca) le righe demo
 php artisan foodsy:demo:refresh                # giorni demo mancanti fino ad adesso (poi foodsy:demo:status per la salute)
 php artisan foodsy:demo:maintain --dry-run     # aggregati mensili, congelamento e potatura oltre 36 mesi (senza --dry-run scrive)
-php artisan foodsy:cron                        # il job di ogni giorno: solo i compiti dovuti (in locale a mano, sulla demo pubblica da demo-cron.yml)
+php artisan foodsy:cron                        # il job di ogni giorno: solo i compiti dovuti (in locale a mano; sulla demo pubblica il timer `foodsy-cron.timer` su Hetzner)
 npm run build                      # Vite: resources/ -> public/build (usata dal Dockerfile)
 npm run watch                      # come build, ricompila a ogni modifica (consigliato in Codespace)
 npm run dev                        # server Vite con HMR (porta 5173: in Codespace va inoltrata)
@@ -117,12 +117,12 @@ php artisan route:list             # verifica le rotte
 - **Personalizzazione** (`.claude/plans/PIANO_PERSONALIZZAZIONE.md`): la chiave `options_key` deve restare **identica** in PHP (`PlateOptions::key()`) e JS (`optionsKey()`), verificata dalla fixture `tests/fixtures/plate-options.json`; `cart_items` e `order_plate` sono UNIQUE per (`…`, `plate_id`, `options_key`), quindi lo stesso piatto può comparire in più righe (`Order::plates()` restituisce un piatto per riga, con `pivot->options` in JSON: leggerlo con `PlateOptions::ofPivot()`). Nei componenti le righe si identificano con `line.line`, mai con `plate.id`; il prezzo di riga è `line.unitPrice`. Togliere un ingrediente non rende mai un piatto «senza X».
 - La vista della mail è `mails/orderedMessage` (`O` maiuscola): su filesystem case-sensitive (Linux/Docker) il nome deve combaciare esattamente.
 
-## CI e deploy (Hetzner, in preparazione)
+## CI e deploy (Hetzner, in produzione dal 2026-12-08)
 - `.github/workflows/ci.yml` gira su ogni push e pull request: PHPUnit, Vitest, audit, gitleaks, build dell'immagine con smoke test, test degli script di deploy. Nessun segreto, nessuna connessione al server.
 - `cd-release.yml` pubblica su GHCR (per digest) solo se la CI di `main` è verde, con `CD_ENABLED=true` e dopo l'approvazione dell'environment `production`. Il rilascio manuale (`workflow_dispatch`) è accettato solo dal branch `main`: ogni altro branch termina nel job `refuse-branch` prima di build, login o push. La VM legge la release da sola (`deploy/scripts/pull_release.sh`, timer systemd): il runner non fa SSH.
 - Runbook e stato: `deploy/README.md`. Il deploy non esegue mai migrazioni, seeder o `down -v`; i dati stanno sul Volume e non si cancellano.
-- Finché `CD_ENABLED` non è `true`, la release è disattivata: non modificare il workflow senza riverificare i test di `deploy/scripts/tests/`.
-- **Database di produzione: MySQL 8.4** (come Northflank). Il servizio `db` del compose è pinnato per digest, sulla rete privata `foodsy_net`, senza porte pubbliche. SQLite resta solo nei test del codice. Le credenziali stanno in `/srv/foodsy/db.env` (root e applicazione) e in `DB_PASSWORD` di `deploy.env`; il container dell'applicazione non riceve mai `MYSQL_ROOT_PASSWORD`.
+- `CD_ENABLED` è `true` (decisione del proprietario): ogni push su `main` con CI verde genera una release che aspetta l'approvazione di `production`. Non modificare il workflow senza riverificare i test di `deploy/scripts/tests/`.
+- **Database di produzione: MySQL 8.4** su Hetzner (migrato da Northflank il 2026-12-08, stesso motore). Il servizio `db` del compose è pinnato per digest, sulla rete privata `foodsy_net`, senza porte pubbliche. SQLite resta solo nei test del codice. Le credenziali stanno in `/srv/foodsy/db.env` (root e applicazione) e in `DB_PASSWORD` di `deploy.env`; il container dell'applicazione non riceve mai `MYSQL_ROOT_PASSWORD`.
 - Script del database: `deploy/scripts/preflight.sh` (controlli senza stampare valori), `prepare_dirs.sh` (dry run di default), `mysql_backup.sh` (dump con checksum, da fare prima di ogni migrazione, non cancella nulla). Non sono installati dalla release: si copiano a mano in `/srv/foodsy/scripts/`.
 - Test: `python3 -m unittest discover -s deploy/scripts/tests -v` (su Linux; su Mac con bash 3.2 falliscono 8 test di `test_pull_release`, già su `main`).
 

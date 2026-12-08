@@ -1,7 +1,7 @@
 # Deploy di Foodsy sul server Hetzner (runbook)
 
-Stato: vedi «Stato reale» e «Release da `main`» in fondo (aggiornati al 2026-12-08); il resto di questo file descrive la
-configurazione iniziale. Database: **MySQL 8.4** su Hetzner,
+Stato: **in produzione dal 2026-12-08** (Hetzner, cutover da Northflank completato): vedi «Stato reale» e «Cutover» in fondo.
+Le sezioni «Stato dei pezzi», «Decisioni», «Passi manuali» descrivono il percorso seguito e sono superate dove contraddicono quelle. Database: **MySQL 8.4** su Hetzner,
 come su Northflank (decisione del proprietario). SQLite non è più la proposta: resta solo nei test del codice.
 Fonte del piano: `DEPLOYMENT_HETZNER_PLAN.md` (sezioni 2–4, 16, 17); audit e stato: `DEPLOYMENT_HETZNER_AUDIT_2026-12-06.md`.
 
@@ -30,7 +30,7 @@ release è partita con `foodsy-release.service` dopo l'approvazione; il timer no
 | Directory del Volume (dry run di default) | `deploy/scripts/prepare_dirs.sh` | test |
 | Backup logico prima delle migrazioni | `deploy/scripts/mysql_backup.sh` | test con `docker` finto |
 | Script di pull e rollback | `deploy/scripts/pull_release.sh` | su Linux (CI) 18/18; su Mac con bash 3.2 falliscono 8 test già su `main` (non è il codice) |
-| Release | `.github/workflows/cd-release.yml` | **non eseguita** (serve approvazione e `CD_ENABLED`) |
+| Release | `.github/workflows/cd-release.yml` | **eseguita** il 2026-12-08: `2e219a6` (run 48106776032) e `b1f7147` (run 48108516300), entrambe `success` dopo l'approvazione di `production` |
 | Lint degli script | shellcheck in CI | **non eseguito in locale** (shellcheck non installato) |
 
 ## Memoria dell'app Foodsy (misurata)
@@ -42,13 +42,11 @@ sulla home (con query) danno 0 errori, picco osservato di circa 230 MiB. Dettagl
 
 ## Decisioni ancora aperte (proprietario)
 
-- **Revisore dell'environment `production`** (GitHub, repository `deliveBoo`): oggi non ha regole di protezione.
-- **Timer automatico** (vedi sopra): proposta di non abilitarlo.
-- **Dominio** per Foodsy (`EDGE_FOODSY_HOST`): serve un nome diverso da quello di NetflixScout.
+- **Revisore dell'environment `production`**: configurato (`182Marco`). Ogni release aspetta l'approvazione.
+- **Timer automatico**: deciso e attivo (`foodsy-release.timer`, vedi sopra). Non sostituisce l'approvazione.
+- **Dominio**: risolto. `https://foodsy.37-27-199-103.sslip.io` (host condiviso con NetflixScout, `EDGE_FOODSY_HOST`), nessun dominio acquistato.
 - **Visibilità GHCR pubblica** di `foodsy` e `foodsy-release`: dopo il primo push, Package settings → Public.
-- **Variabili di Northflank**: il confronto con Northflank richiede il token o l'output dei comandi di inventario (piano
-  sezione 26); qui è fatto solo sul repository. Restano da decidere: `PAYMENT_DRIVER`, `GOOGLE_CLIENT_*` (il redirect
-  deve puntare al nuovo dominio), `DEMO_*` (su Hetzner `DEMO_DATA_REFRESH` resta spento finché il cron non è deciso).
+- **Variabili di Northflank**: superate dal cutover. Northflank è in pausa (rollback), il suo secret `foodsy-env` resta da salvare prima della dismissione. Su Hetzner il cron è `foodsy-cron.timer` (vedi «Cutover»).
 - **TLS verso MySQL**: su Northflank l'addon ha TLS; qui il traffico MySQL resta nella rete Docker privata `foodsy_net`,
   senza porte pubblicate. Accettabile per questo progetto, da confermare.
 
@@ -63,9 +61,9 @@ sulla home (con query) danno 0 errori, picco osservato di circa 230 MiB. Dettagl
 - `/srv/data/foodsy/mysql` (datadir MySQL, inizializzata dall'immagine al primo avvio), `/srv/data/foodsy/storage`
   (immagini caricate, uid 33), `/srv/data/foodsy/backups` (dump e checksum). Sono sul Volume, montato dall'host prima di Docker.
 
-## Passi manuali, in ordine
+## Passi manuali, in ordine (storico)
 
-Nessuna automazione li fa. Ogni passo richiede il tuo ok.
+Tutti eseguiti tra il 2026-12-07 e il 2026-12-08, salvo dove indicato (il DNS non è servito: il nome è sslip, vedi «Cutover»).
 
 1. **GitHub, repository `deliveBoo`**: Settings → Environments → `production` → *Required reviewers* (te stesso).
    `CD_ENABLED` resta assente finché il server non è pronto.
@@ -177,3 +175,16 @@ Una release si pubblica solo dal branch `main`. Lanciare il workflow da un branc
 
 Principio: MySQL legge `MYSQL_PASSWORD` solo all'inizializzazione del datadir. Cambiare il file **non** cambia la password: serve `ALTER USER`. Quindi, nell'ordine: (1) backup logico nuovo, (2) copia dei due env file in `previous/rotation-<UTC>` (700), (3) `ALTER USER 'foodsy'@'%'` con il valore passato via stdin, (4) riscrittura atomica della sola riga password in `db.env` e `deploy.env`, (5) `docker compose ... up -d --no-deps --wait app` (questo comando non tocca `db`; ma il **prossimo** `up` senza `--no-deps` ricrea `db` perché `db.env` è cambiato), (6) verifiche: `SELECT 1` dell'app, `/api/types` 200 con JSON, conteggi uguali alla baseline. Annotare `StartedAt` di `db` anche se non si prevede una ricreazione. Se un passo dopo (3) fallisce: ripristino dei file e della vecchia password, poi ricreazione di `app`.
 Nota: `MYSQL_PASSWORD` in `db.env` resta letto dal container `db` solo all'inizializzazione; con il datadir esistente non ha effetto, quindi il disallineamento tra file e container non è pericoloso. La rotazione di `MYSQL_ROOT_PASSWORD` non è stata fatta: non risultava esposta.
+
+## Cutover Northflank → Hetzner (2026-12-08, completato)
+
+- **Pubblico**: `https://foodsy.37-27-199-103.sslip.io` (200). Il sito `code.run` di Northflank è in pausa e risponde 503, senza redirect.
+- **Freeze**: workflow `demo-cron.yml` disattivato (ultimo run riuscito 2026-12-08 03:28 UTC); servizio `foodsy-web` su Northflank in pausa.
+- **Dump finale**: `foodsy-northflank-FINAL-20261208T171702Z.sql.gz` (sha256 `9dedc82f…`, 28 tabelle), preso dopo il freeze con `mysqldump --single-transaction --skip-lock-tables` (l'utente non ha `RELOAD`). Copia sul server in `/srv/data/foodsy/backups/` e sul Mac.
+- **Backup di sicurezza Hetzner** prima dell'import: `pre-cutover-hetzner-20261208T171901Z.sql.gz` (28 tabelle), sul server e sul Mac.
+- **Import**: app fermata, database `foodsy` ricreato vuoto (utf8mb4), dump importato nel database `foodsy`. Il timer di release è stato fermato durante l'import e riattivato.
+- **Verifica**: `COUNT(*)` di tutte le 28 tabelle identico tra Northflank (sola lettura) e Hetzner. Principali: `users` 10.580, `orders` 60.120, `restaurants` 208, `reviews` 46.556. Migrazioni 47 applicate, 0 pendenti. Pagine `/`, `/login`, `/register`, `/data/charts`, `/data/map` a 200 senza errori SQL.
+- **Cron**: `foodsy-cron.timer` installato e attivo sull'host (04:23 Europe/Zurich). Prossimo run 2026-12-09 03:23 UTC. Northflank: nessun cron pianificato.
+- **Workflow Northflank disattivati**: `deploy.yml`, `demo-install.yml`, `demo-cron.yml` (non possono più deployare o scrivere su Northflank per errore).
+- **Non verificato**: login con account reale e ordini end-to-end (non fatti per non scrivere nel database di produzione); carico simultaneo.
+- **Dismissione Northflank**: dopo il 2026-12-15, se Foodsy è stabile. Il secret `foodsy-env` va salvato prima, senza stamparlo; poi si eliminano `foodsy-mysql` e `foodsy-web`. Dettagli in `INFRASTRUCTURE_COST_AUDIT_2026-12-08.md`.
