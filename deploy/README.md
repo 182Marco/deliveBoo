@@ -141,4 +141,9 @@ Questa sezione supera i passi 3–7 sopra dove sono in conflitto.
 
 ### Segreti
 
-- Il valore di `DB_PASSWORD` in `deploy.env` è stato stampato per errore in una sessione di diagnostica del 2026-12-08. **Da ruotare** (cambio di `MYSQL_PASSWORD`, `DB_PASSWORD` e riavvio di `app`): operazione sul database, da fare con il titolare presente.
+- Il valore di `DB_PASSWORD` in `deploy.env` è stato stampato per errore in una sessione di diagnostica del 2026-12-08. **Ruotato il 2026-12-08 (esito in CI_CD_PROGRESS.md)**: solo la password dell'utente `foodsy`, con `ALTER USER`; backup logico prima; ricreato solo `app`, `db` non toccato; verifiche superate. Il valore vecchio non è più valido e nessun file lo contiene più.
+
+### Procedura di rotazione (da riusare)
+
+Principio: MySQL legge `MYSQL_PASSWORD` solo all'inizializzazione del datadir. Cambiare il file **non** cambia la password: serve `ALTER USER`. Quindi, nell'ordine: (1) backup logico nuovo, (2) copia dei due env file in `previous/rotation-<UTC>` (700), (3) `ALTER USER 'foodsy'@'%'` con il valore passato via stdin, (4) riscrittura atomica della sola riga password in `db.env` e `deploy.env`, (5) `docker compose ... up -d --no-deps --wait app` (il servizio `db` non viene toccato), (6) verifiche: `db` con stessa `StartedAt`, healthy, `SELECT 1` dell'app, `/` e `/api/ping` 200. Se un passo dopo (3) fallisce: ripristino dei file e della vecchia password, poi ricreazione di `app`.
+Nota: `MYSQL_PASSWORD` in `db.env` resta letto dal container `db` solo all'inizializzazione; con il datadir esistente non ha effetto, quindi il disallineamento tra file e container non è pericoloso. La rotazione di `MYSQL_ROOT_PASSWORD` non è stata fatta: non risultava esposta.

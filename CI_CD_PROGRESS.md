@@ -56,3 +56,28 @@ Data: 2026-12-08. Ambito: Foodsy su Hetzner (MySQL 8.4), release pull-based da G
 - **Preflight** (`/srv/foodsy/scripts/preflight.sh`, sola lettura): FAIL atteso, perché `APP_IMAGE` è ancora il tag locale; lo script scrive il digest alla prima release.
 - **Incidente di sicurezza (mio)**: durante la diagnostica ho stampato `DB_PASSWORD` da `/srv/foodsy/deploy.env`. Da ruotare (vedi `deploy/README.md`).
 - **Prossima azione**: autorizzare la prima release. Poi: approvazione in GitHub, `systemctl start foodsy-release.service`, verifiche, timer.
+
+## Rotazione della password DB di Foodsy — esito (2026-12-08, 15:34 UTC)
+
+- **Fase A (sola lettura)**: `DB_PASSWORD` (`deploy.env`) = password dell'utente applicativo `foodsy`, usata dall'app via `env` del compose. `MYSQL_PASSWORD` (`db.env`) è letta da MySQL solo all'inizializzazione del datadir: la rotazione richiede `ALTER USER`. Utenti MySQL: `foodsy@%`, `root@%`, `root@localhost`. Nessun valore stampato in nessun passo.
+- **Fase B**: rotazione eseguita con uno script one-shot (ora rimosso dal server).
+  1. Backup logico nuovo: `/srv/data/foodsy/backups/foodsy-20261208T153448Z.sql.gz` (9.990.679 byte, checksum `.sha256`, permessi 600). Nessun backup cancellato.
+  2. Copia dei due env file in `previous/rotation-*`, poi rimossa dopo la verifica (la vecchia password non è più valida).
+  3. `ALTER USER 'foodsy'@'%'`: solo l'utente applicativo.
+  4. Sostituita solo la riga password in `db.env` (`MYSQL_PASSWORD`) e `deploy.env` (`DB_PASSWORD`), atomico, 600.
+  5. Ricreato **solo** `foodsy-app-1` (`--no-deps`).
+- **Verifiche**:
+  - `foodsy-db-1`: stessa `StartedAt` di prima (2026-12-07T13:37:09.864216857Z), **non ricreato**, healthy.
+  - `foodsy-app-1`: healthy, nuova `StartedAt` 2026-12-08T15:34:53.
+  - App → DB: `SELECT 1` riuscito come `foodsy` con la nuova password.
+  - Dati: 10.579 utenti e 60.063 ordini, come alla migrazione.
+  - `https://foodsy.37-27-199-103.sslip.io/` 200; `/api/ping` 200.
+  - Permessi `db.env` e `deploy.env` 600; directory `previous/` 700, vuota.
+- **Non verificato direttamente**: che la vecchia password venga rifiutata. Avrebbe richiesto il valore vecchio, che non ho ripreso. Il `ALTER USER` l'ha sostituita.
+- **Non toccati**: `MYSQL_ROOT_PASSWORD` (non risultava esposta), NetflixScout, Caddy, Northflank, volumi, schema, dati, migrazioni, CD, timer, release GHCR.
+- **Nota sul passato**: il valore vecchio resta nel contesto della sessione di diagnostica del 2026-12-08. Non è più un segreto attivo.
+
+## Stato dopo la rotazione
+
+- Foodsy: online, DB healthy, app healthy, nessuna release GHCR pubblicata, `CD_ENABLED` spento, timer disabilitato, PR #47 aperta e non mergiata.
+- Prossima azione: **non** rilasciare ancora. Attendere la decisione per la prima release GHCR (vedi `deploy/README.md`).
