@@ -47,5 +47,13 @@ size="$(wc -c < "$tmp" | tr -d ' ')"
 gzip -dc "$tmp" | tail -n 5 | grep -q 'Dump completed' || die "the dump has no end marker: nothing kept"
 
 mv "$tmp" "$final"
-(cd "$OUT_DIR" && sha256sum "$(basename "$final")" 2>/dev/null || shasum -a 256 "$(basename "$final")") > "$final.sha256"
+base="$(basename "$final")"
+(
+    cd "$OUT_DIR"
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum "$base"
+    else
+        shasum -a 256 "$base"
+    fi
+) > "$final.sha256"
 echo "backup ok: $final ($size bytes); checksum in $final.sha256"
