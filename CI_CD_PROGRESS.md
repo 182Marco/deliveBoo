@@ -1,83 +1,90 @@
 # CI/CD — checkpoint Foodsy (repository `deliveBoo`)
 
-Data: 2026-12-08. Ambito: Foodsy su Hetzner (MySQL 8.4), release pull-based da GHCR. Il server NetflixScout è descritto nel suo repository.
+Ultimo aggiornamento: 2026-12-08 (dopo la prima release automatica verificata). Ambito: Foodsy su Hetzner (MySQL 8.4),
+release pull-based da GHCR. NetflixScout è descritto nel suo repository (`deploy/RUNBOOK.md`).
 
-## Stato effettivo
+## Stato verificato
 
-- **PR #46** (`hetzner-mysql`: compose di produzione su MySQL 8.4, backup, preflight, script di directory): tutti i check verdi dopo la correzione di shellcheck SC2015 in `deploy/scripts/mysql_backup.sh` (commit `aec0dde`). **Mergiata** su `main` (`3857ea4`).
-- **CI su `main`**: verde (ci.yml: PHPUnit, Vitest, audit, build Docker, smoke test, test degli script di deploy).
-- **`cd-release`**: attivo solo con `CD_ENABLED=true`, che **non è impostata**: nessuna immagine GHCR pubblicata da questo workflow. Non è ancora stato eseguito un rilascio reale.
-- **`demo-cron.yml` (Northflank)**: **disabilitato** (`disabled_manually`, 2026-12-08). Verifica: il cron esegue `foodsy:cron` nel servizio Northflank; il compose di Hetzner non ha scheduler (`docker-compose.prod.yml`, riga 21), quindi l'istanza Hetzner non ne dipende. Riattivabile con `gh workflow enable demo-cron.yml`.
-- **`demo-install.yml` e `deploy.yml`** (Northflank): solo `workflow_dispatch`, nessun trigger automatico da push. Restano disponibili come fallback manuale.
-- **Server**: la porta 22 è filtrata dalla rete di lavoro (TCP timeout, IP di uscita 93.46.151.193); la 443 risponde. Pubblici al controllo: `https://foodsy.37-27-199-103.sslip.io/` 200, `/api/ping` 200.
-- **Immagine in esecuzione**: `foodsy:hetzner-a0529d8`, caricata a mano con `docker save | docker load`. **Non è un'immagine GHCR**: il deploy automatico non è ancora collegato.
-- **Dati**: MySQL 8.4.11 ripristinato dal dump Northflank (28 tabelle; 10.579 utenti, 60.063 ordini, 208 ristoranti). Backup sorgente: `/srv/data/foodsy/backups/northflank-import.sql.gz` (sul server). Northflank non modificato.
+| Voce | Stato | Verificato |
+|---|---|---|
+| Branch di default | `main` a `e4a65b3` (merge della PR #47) | `git`, GitHub |
+| CI su `main` | verde (PHPUnit, Vitest, audit, gitleaks, build Docker e smoke test, test degli script di deploy, shellcheck) | run `48100282902`, `success` |
+| Release di `e4a65b3` | `cd-release` run `48100604411`, `workflow_dispatch` da `main`, approvata in `production` da `182Marco`, `success` | GitHub |
+| `CD_ENABLED` | **`true`** (repository `182Marco/deliveBoo`): attivazione definitiva | `gh variable get` |
+| Immagine applicativa | `ghcr.io/182marco/foodsy@sha256:857390d2a194a42c27661503450c3e8e51ed27d6f9f7fe25957d469b525a279f`, tag `sha-e4a65b3fd27e8883ad271097c22ff79e2274cbfd` | GHCR, digest uguale nel manifest |
+| Bundle di rilascio | `ghcr.io/182marco/foodsy-release:prod` (digest `067c01a7…`), tag `sha-e4a65b3…` | GHCR, `release.json` letto dall'immagine |
+| Script e compose sul server | identici al bundle (hash `sha256`) | server |
+| Timer | `foodsy-release.timer` **abilitato e attivo**, ogni 5 minuti | `systemctl` |
+| Idempotenza | seconda esecuzione e prima del timer: `already running … nothing to do`, nessun container riavviato | journal |
+
+Deploy eseguito con `systemctl start foodsy-release.service` alle 16:09 UTC (`release e4a65b3… is healthy`).
+
+## Verifiche sui dati e sui servizi (2026-12-08, dopo il deploy)
+
+- MySQL: 10.579 utenti, 60.063 ordini, 208 ristoranti, invariati rispetto alla baseline. Stesso bind mount
+  `/srv/data/foodsy/mysql`. Migrazioni: eseguite, nessuna pendente. Nessuna migrazione o seed è stato lanciato dal deploy.
+- Backup: `/srv/data/foodsy/backups/foodsy-20261208T153448Z.sql.gz` con checksum `OK`, permessi 600. Il dump Northflank
+  originale `northflank-import.sql.gz` è intatto.
+- Pubblico: `https://foodsy.37-27-199-103.sslip.io/` risponde 200. Le API reali leggono il database: `/api/types` e
+  `/api/restaurantsTopRated` rispondono 200 con JSON.
+- Container: `foodsy-app-1` e `foodsy-db-1` healthy.
+
+## Correzioni a questo documento
+
+- **`/api/ping` NON è un health check.** Non esiste alcuna rotta con quel nome: la richiesta cade sul fallback della SPA e
+  risponde 200 con HTML, anche se il database è spento. Non va usato come controllo. Il controllo applicativo e di
+  database è **`/api/types`** (JSON letto dal database). Decisione del proprietario, 2026-12-08: nessuna nuova rotta health
+  e nessuna release applicativa per questo.
+- **L'healthcheck dell'immagine** (`Dockerfile`) controlla solo `/`, cioè la SPA. «healthy» non prova il database: la
+  prova è `/api/types` più `migrate:status`.
+- **MySQL può essere ricreato dal deploy.** Durante il primo deploy `foodsy-db-1` è stato ricreato (`Recreate` /
+  `Recreated`), con il dato intatto. Causa più probabile, **non verificata direttamente**: la rotazione della password del
+  2026-12-08 (15:34 UTC) ha modificato `db.env`, che è un `env_file` del servizio `db`; alla `up` successiva Compose vede la
+  configurazione cambiata e ricrea il container. Il datadir sta su bind mount, quindi il dato non è toccato; la password
+  in `MYSQL_PASSWORD` serve solo all'inizializzazione, quindi la ricreazione non l'ha cambiata. La regola «il deploy non
+  ricrea MySQL» è stata quindi **falsa**: la verifica corretta è `StartedAt`, conteggi e backup, non il solo nome.
 
 ## Decisioni
 
-- Foodsy resta su Hetzner come produzione; Northflank resta fallback, non dismesso, non cancellato.
-- Il cron demo di Northflank è disabilitato perché scrive sui dati demo dell'istanza Northflank, che deve restare ferma per evitare divergenze.
-- `CD_ENABLED` di Foodsy resta spento finché il server non scarica le release. Il `cd-release` si lancia **solo da `main`**: con `workflow_dispatch` dal branch `main` (`refs/heads/main`) oppure con il trigger automatico dopo una CI verde su `main`. Ogni dispatch da un altro branch termina nel job `refuse-branch` prima di build, login GHCR o push. Procedura: `deploy/README.md`, «Release da `main`».
-- Il server scarica il bundle di release ogni 5 minuti con `deploy/scripts/pull_release.sh` (già nel repo, da installare sul server). Il MySQL non viene mai ricreato né il suo volume cancellato.
+- **Release solo da `main`.** `cd-release.yml` rifiuta ogni `workflow_dispatch` da un altro branch nel job
+  `refuse-branch` (nessun environment, nessun permesso `packages`), prima di build, login GHCR o push. Il job `release`
+  richiede `refs/heads/main`. Il trigger automatico parte solo da un `CI` completato con successo su `main`.
+- **Approvazione manuale** dell'environment `production` (revisore `182Marco`): ogni release aspetta questa approvazione.
+- **`CD_ENABLED=true` è definitivo**: ogni push su `main` con CI verde genera una release in attesa di approvazione.
+  Non va disattivato dopo il primo deploy.
+- **Timer attivo**: il server controlla il manifest ogni 5 minuti; con digest già installato non ricrea nulla.
+- Northflank resta un fallback: non dismesso, non modificato da questo lavoro.
 
-## Test eseguiti
+## Test e controlli eseguiti
 
-- `python3 -m unittest discover -s deploy/scripts/tests` (54 test): **verde in CI Linux**. In locale su macOS 8 test di `pull_release` falliscono anche sul commit precedente alla correzione, perché macOS non ha `flock`; non dipende dalla modifica.
-- Test della nuova riga del checksum su file temporaneo: ok (`sha256sum -c` passa).
-- Shellcheck: non installato in locale; verificato dalla CI.
+- `python3 -m unittest discover -s deploy/scripts/tests`: `OK` (2 skip) in un container Linux con Python 3.12 e PyYAML
+  6.0.2 (replica del job CI). Su macOS restano fallimenti noti in `test_pull_release`, perché manca `flock` e `stat` è BSD.
+- `deploy/scripts/tests/test_cd_release_workflow.py`: 17 test, valutano la condizione di ogni job con i contesti GitHub ed
+  eseguono lo script di rifiuto.
+- shellcheck sui quattro script della CI: `OK`. actionlint sui workflow: nessun errore.
 
-## Configurazioni richieste
+## Rollback
 
-- GitHub, `production`: revisore `182Marco` presente. Il secret `NORTHFLANK_TOKEN` e le variabili `NF_*` restano nell'environment `production` finché il deploy Northflank non viene rimosso (decisione futura).
-- Repository: `CD_ENABLED` da impostare a `true` solo quando il server scarica le release.
-- Server (da fare, serve SSH): credenziali GHCR di sola lettura in file 600; installare il timer di `pull_release.sh`; verificare che `APP_IMAGE` sia il digest installato.
+- **Codice, automatico**: se un deploy non è sano, `pull_release.sh` torna al digest precedente salvato in
+  `/srv/foodsy/previous/` (`deploy.env` e `docker-compose.prod.yml` prima della release). Non tocca MySQL né lo storage.
+- **Codice, a mano**: ripristinare in `deploy.env` il digest voluto, poi
+  `docker compose -p foodsy -f /srv/foodsy/docker-compose.prod.yml --env-file /srv/foodsy/deploy.env up -d --wait`.
+- **Dati**: nessuna migrazione è stata eseguita. Un ripristino del database usa il backup con checksum sopra, con l'app
+  ferma; non è automatico.
 
 ## Problemi residui
 
-1. SSH al server bloccato dalla rete di lavoro (vedi sopra).
-2. Immagine Hetzner non ancora da GHCR: il primo deploy automatico va provato su un digest reale.
-3. Il compose di produzione di Foodsy è su MySQL 8.4 nel branch già mergiato; verificare su server che il volume `/srv/data/foodsy` sia intatto dopo il primo aggiornamento.
+1. Il controllo pubblico di salute è `/api/types`, non un health check dedicato. Una rotta `/api/health` che verifichi il
+   database richiederebbe una release applicativa: rimandata per decisione.
+2. La ricreazione di `db` non era prevista dal runbook. Può ripetersi a ogni modifica di `db.env` o della configurazione del
+   servizio `db`: va trattata come operazione con backup, conteggi e `StartedAt` annotati (vedi `deploy/README.md`,
+   «Ricreazione del container MySQL»).
+3. `CI_CD_IMPLEMENTATION_PLAN.md` non esiste nel repository: questo file è il riferimento di stato.
+4. Pacchetto `foodsy` su GHCR: oltre alle versioni taggate ci sono versioni senza tag (attestazioni di buildx). Non
+   bloccante; da ripulire con una policy di retention, non ora.
 
-## Prossima azione esatta
+## Riferimenti
 
-1. Con SSH disponibile: `ssh root@37.27.199.103`; verificare `docker ps` (`foodsy-app-1`, `foodsy-db-1` healthy) e la presenza del backup in `/srv/data/foodsy/backups`.
-2. Installare il timer di `deploy/scripts/pull_release.sh` e le credenziali GHCR di sola lettura (file 600).
-3. Dopo il merge della PR su `main` (con l'ok del proprietario): impostare `CD_ENABLED=true`, lanciare `cd-release` dal branch `main`, approvare la run in `production` dopo aver controllato lo SHA, poi `systemctl start foodsy-release.service` sul server (procedura in `deploy/README.md`).
-
-## Foodsy — sessione 2026-12-08 (stato reale e stop)
-
-- **PR #47** (`ci-cd-progress`): documentazione, correzione di `pull_release.sh` (validatore installato a mano, directory `previous` 700, rimosso l'aggiornamento automatico del validatore da parte della release), `cd-release.yml` con `workflow_dispatch` guardato (SHA con CI verde e approvazione `production`). CI verde sul commit `4184acc`. NON mergiata.
-- **Test**: 57 test di `deploy/scripts/tests` verdi su Linux (eseguiti sul server, in una copia temporanea poi rimossa). Su macOS restano i fallimenti dovuti a `flock`, già noti.
-- **Server Foodsy**: installati `pull_release.sh`, `release_manifest.py`, `previous/` (700) e le unit `foodsy-release.{service,timer}`. **Timer disabilitato.** Dry-run del servizio: fallisce con «not found» (nessuna release pubblicata) e non cambia `deploy.env`, compose, `app` o `db`.
-- **Immagini**: `ghcr.io/182marco/foodsy` e `foodsy-release` NON esistono ancora: nessuna release Foodsy è stata pubblicata.
-- **CD_ENABLED Foodsy**: resta spento. Il tentativo di attivarlo e di lanciare il release manuale è stato **bloccato** dal controllo di sicurezza, coerentemente con la regola «non attivare il CD finché il deploy server-side non è verificato». Richiede la tua decisione esplicita.
-- **Migrazioni**: 47 applicate, 0 pendenti. Nessuna migrazione o seed eseguito.
-- **Compose**: identico al `docker-compose.prod.yml` di `origin/main`. Il codice applicativo di `main` coincide con quello in esecuzione (`foodsy:hetzner-a0529d8`).
-- **Preflight** (`/srv/foodsy/scripts/preflight.sh`, sola lettura): FAIL atteso, perché `APP_IMAGE` è ancora il tag locale; lo script scrive il digest alla prima release.
-- **Incidente di sicurezza (mio)**: durante la diagnostica ho stampato `DB_PASSWORD` da `/srv/foodsy/deploy.env`. Da ruotare (vedi `deploy/README.md`).
-- **Prossima azione**: autorizzare la prima release. Poi: approvazione in GitHub, `systemctl start foodsy-release.service`, verifiche, timer.
-
-## Rotazione della password DB di Foodsy — esito (2026-12-08, 15:34 UTC)
-
-- **Fase A (sola lettura)**: `DB_PASSWORD` (`deploy.env`) = password dell'utente applicativo `foodsy`, usata dall'app via `env` del compose. `MYSQL_PASSWORD` (`db.env`) è letta da MySQL solo all'inizializzazione del datadir: la rotazione richiede `ALTER USER`. Utenti MySQL: `foodsy@%`, `root@%`, `root@localhost`. Nessun valore stampato in nessun passo.
-- **Fase B**: rotazione eseguita con uno script one-shot (ora rimosso dal server).
-  1. Backup logico nuovo: `/srv/data/foodsy/backups/foodsy-20261208T153448Z.sql.gz` (9.990.679 byte, checksum `.sha256`, permessi 600). Nessun backup cancellato.
-  2. Copia dei due env file in `previous/rotation-*`, poi rimossa dopo la verifica (la vecchia password non è più valida).
-  3. `ALTER USER 'foodsy'@'%'`: solo l'utente applicativo.
-  4. Sostituita solo la riga password in `db.env` (`MYSQL_PASSWORD`) e `deploy.env` (`DB_PASSWORD`), atomico, 600.
-  5. Ricreato **solo** `foodsy-app-1` (`--no-deps`).
-- **Verifiche**:
-  - `foodsy-db-1`: stessa `StartedAt` di prima (2026-12-07T13:37:09.864216857Z), **non ricreato**, healthy.
-  - `foodsy-app-1`: healthy, nuova `StartedAt` 2026-12-08T15:34:53.
-  - App → DB: `SELECT 1` riuscito come `foodsy` con la nuova password.
-  - Dati: 10.579 utenti e 60.063 ordini, come alla migrazione.
-  - `https://foodsy.37-27-199-103.sslip.io/` 200; `/api/ping` 200.
-  - Permessi `db.env` e `deploy.env` 600; directory `previous/` 700, vuota.
-- **Non verificato direttamente**: che la vecchia password venga rifiutata. Avrebbe richiesto il valore vecchio, che non ho ripreso. Il `ALTER USER` l'ha sostituita.
-- **Non toccati**: `MYSQL_ROOT_PASSWORD` (non risultava esposta), NetflixScout, Caddy, Northflank, volumi, schema, dati, migrazioni, CD, timer, release GHCR.
-- **Nota sul passato**: il valore vecchio resta nel contesto della sessione di diagnostica del 2026-12-08. Non è più un segreto attivo.
-
-## Stato dopo la rotazione
-
-- Foodsy: online, DB healthy, app healthy, nessuna release GHCR pubblicata, `CD_ENABLED` spento, timer disabilitato, PR #47 aperta e non mergiata.
-- Prossima azione: **non** rilasciare ancora. Attendere la decisione per la prima release GHCR (vedi `deploy/README.md`).
+- Runbook: `deploy/README.md` (procedura «Release da `main`»).
+- Workflow: `.github/workflows/cd-release.yml`, `ci.yml`.
+- Script di deploy: `deploy/scripts/pull_release.sh`, `deploy/scripts/release_manifest.py`.
