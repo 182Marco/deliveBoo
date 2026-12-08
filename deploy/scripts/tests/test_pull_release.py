@@ -68,6 +68,8 @@ class PullReleaseTest(unittest.TestCase):
         (self.bin / "docker").write_text(FAKE_DOCKER)
         (self.bin / "docker").chmod(0o755)
         shutil.copy(MANIFEST, self.bundle / "release_manifest.py")
+        # the validator installed by hand on the VM (never taken from the release)
+        shutil.copy(MANIFEST, self.state / "release_manifest.py")
         (self.bundle / "docker-compose.prod.yml").write_text("# new compose\n")
         self.write_release(NEW, COMMIT_NEW)
         (self.state / "docker-compose.prod.yml").write_text("# old compose\n")
@@ -104,6 +106,25 @@ class PullReleaseTest(unittest.TestCase):
             if line.startswith(key + "="):
                 return line.split("=", 1)[1]
         return None
+
+    def test_release_cannot_replace_the_installed_validator(self):
+        (self.bundle / "release_manifest.py").write_text("# a release trying to approve itself\n")
+        before = (self.state / "release_manifest.py").read_bytes()
+        result = self.run_pull()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual((self.state / "release_manifest.py").read_bytes(), before)
+
+    def test_missing_installed_validator_deploys_nothing(self):
+        (self.state / "release_manifest.py").unlink()
+        result = self.run_pull()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.env_value("APP_IMAGE"), OLD)
+        self.assertEqual(self.up_calls(), [])
+
+    def test_previous_directory_is_private(self):
+        result = self.run_pull()
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual((self.state / "previous").stat().st_mode & 0o777, 0o700)
 
     def test_new_release_is_deployed(self):
         result = self.run_pull()
