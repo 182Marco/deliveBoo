@@ -16,9 +16,9 @@ Fonte del piano: `DEPLOYMENT_HETZNER_PLAN.md` (sezioni 2–4, 16, 17); audit e s
    il controllo di salute. Se fallisce torna al digest precedente (solo il codice, mai i dati). Il server non riceve
    connessioni dalla CI.
 
-**Decisione:** il timer `foodsy-release.timer` esegue un deploy ogni volta che compare una release nuova. Resta
-**disabilitato** finché il primo deploy non è verificato. La prima release parte con `foodsy-release.service`, mai con
-il timer. Stato al 2026-12-08: unit installate, timer disabilitato.
+**Decisione (in vigore dal 2026-12-08):** il timer `foodsy-release.timer` controlla il manifest ogni 5 minuti e distribuisce
+la release approvata. Con il digest già installato non ricrea nulla. Stato: installato, abilitato e attivo. La prima
+release è partita con `foodsy-release.service` dopo l'approvazione; il timer non sostituisce l'approvazione manuale.
 
 ## Stato dei pezzi
 
@@ -128,7 +128,7 @@ Nessuna automazione li fa. Ogni passo richiede il tuo ok.
 Questa sezione supera i passi 3–7 sopra dove sono in conflitto.
 
 - **Già fatto sul server**: layout e directory (`/srv/foodsy`, `/srv/data/foodsy`), `.env`, `db.env`, `deploy.env` (600), Caddy condiviso con NetflixScout (`Caddyfile.shared`), MySQL 8.4 dal dump Northflank (28 tabelle, conteggi verificati il 2026-12-07). Migrazioni: `php artisan migrate:status` mostra 47 applicate e 0 pendenti: **il passo 6 (`migrate --force`) non è necessario ora**, e non va eseguito senza verificare prima lo stato.
-- **Installato il 2026-12-08, timer NON abilitato**: `/srv/foodsy/pull_release.sh` (755), `/srv/foodsy/release_manifest.py` (644, il validatore, installato a mano: la release non lo sostituisce più), `/srv/foodsy/previous/` (700), `foodsy-release.{service,timer}` in `/etc/systemd/system`. Test a secco: `systemctl start foodsy-release.service` senza release fallisce con «not found» e non modifica `deploy.env`, `docker-compose.prod.yml`, `app` né `db`.
+- **Installato il 2026-12-08; timer abilitato e attivo dal 2026-12-08 16:10 UTC** (dopo il primo deploy verificato): `/srv/foodsy/pull_release.sh` (755), `/srv/foodsy/release_manifest.py` (644, il validatore, installato a mano: la release non lo sostituisce più), `/srv/foodsy/previous/` (700), `foodsy-release.{service,timer}` in `/etc/systemd/system`. Test a secco: `systemctl start foodsy-release.service` senza release fallisce con «not found» e non modifica `deploy.env`, `docker-compose.prod.yml`, `app` né `db`.
 - **Login GHCR**: già presente sul server per NetflixScout (token `read:packages`, file 600). Il pull di `foodsy-release:prod` non è ancora verificabile: la release non è mai stata pubblicata.
 - **Rollback**: al primo deploy esistono già `deploy.env` e `docker-compose.prod.yml` (il backup è quello attuale: `APP_IMAGE=foodsy:hetzner-a0529d8`), quindi il ramo di ripristino automatico ha un target. Il README precedente diceva il contrario.
 - **Trigger manuale**: `cd-release.yml` accetta `workflow_dispatch` **solo dal branch `main`** (`github.ref == refs/heads/main`).
@@ -142,24 +142,38 @@ Una release si pubblica solo dal branch `main`. Lanciare il workflow da un branc
 
 1. Il codice da rilasciare è su `main`, con una run `CI` verde per il suo SHA. Il merge di una PR su `main` richiede l'ok
    del proprietario.
-2. Nel repository `182Marco/deliveBoo`: `CD_ENABLED=true` (solo per questa release; vedi il punto 8).
+2. Nel repository `182Marco/deliveBoo`: `CD_ENABLED=true` (già attivo e definitivo: vedi il punto 8).
 3. Actions → `cd-release` → *Run workflow* → branch **`main`** (`refs/heads/main`).
 4. Nella pagina del run controllare che lo SHA sia l'HEAD di `main`. Il job `release` si ferma in attesa dell'approvazione
    dell'environment `production` (revisore `182Marco`): approvare solo se lo SHA è quello voluto.
 5. A run finito: `ghcr.io/182marco/foodsy:sha-<SHA>` e `ghcr.io/182marco/foodsy-release:prod` (più il tag `sha-` del
    bundle) devono esistere; il digest in `release.json` è quello pubblicato dal run.
 6. Sul server: `sudo systemctl start foodsy-release.service` (non il timer). Log: `journalctl -u foodsy-release.service`.
-7. Verifiche: `https://foodsy.37-27-199-103.sslip.io/` e `/api/ping` 200; `docker inspect -f '{{.State.Health.Status}}' foodsy-app-1 foodsy-db-1`
-   healthy; `foodsy-db-1` NON ricreato (`StartedAt` invariato); `migrate:status` con 0 pendenti. Solo dopo il successo:
-   `systemctl enable --now foodsy-release.timer`. Un controllo immediato deve dire «already running» senza riavvii.
-8. Proposta, da confermare: riportare `CD_ENABLED=false` dopo la release, così una CI verde su `main` non apre una
-   richiesta di approvazione finché non serve un'altra release.
+7. Verifiche (controllo applicativo e di database: `/api/types`, NON `/api/ping`, che non esiste):
+   - `https://foodsy.37-27-199-103.sslip.io/` 200 e `https://foodsy.37-27-199-103.sslip.io/api/types` 200 con JSON;
+   - `docker inspect -f '{{.State.Health.Status}}' foodsy-app-1 foodsy-db-1` healthy;
+   - `StartedAt` di `foodsy-db-1` annotato prima e dopo. Una ricreazione del `db` è possibile (vedi la sezione seguente):
+     il controllo vero è che i conteggi restino uguali, non che il container sia lo stesso;
+   - conteggi di `users`, `orders`, `restaurants` uguali alla baseline; `migrate:status` con 0 pendenti.
+   Solo dopo il successo: `systemctl enable --now foodsy-release.timer`. Un controllo immediato deve dire «already running».
+
+### Ricreazione del container MySQL (`foodsy-db-1`)
+
+- Compose ricrea un servizio quando cambia la sua configurazione, incluso il contenuto di un `env_file`. Il servizio `db`
+  usa `/srv/foodsy/db.env`: se quel file cambia (per esempio dopo una rotazione della password), la `up` successiva
+  ricrea `db`. È successo al primo deploy Foodsy del 2026-12-08 (`Recreate` / `Recreated`, dato intatto).
+- Il dato non si perde: il datadir è un bind mount (`/srv/data/foodsy/mysql`) e MySQL non reinizializza una directory
+  esistente. `MYSQL_PASSWORD` serve solo alla prima inizializzazione.
+- Prima di ogni `up` che può toccare `db`: backup con `mysql_backup.sh`, `StartedAt` annotato, conteggi annotati. Dopo:
+  stessi conteggi e `healthy`. Se il `db` deve restare fermo, non cambiare `db.env` nella stessa operazione.
+8. `CD_ENABLED` resta **`true`** (decisione del proprietario, 2026-12-08): ogni push su `main` con CI verde genera una
+   release che aspetta l'approvazione di `production`. Non disattivarlo dopo il primo deploy.
 
 ### Segreti
 
-- Il valore di `DB_PASSWORD` in `deploy.env` è stato stampato per errore in una sessione di diagnostica del 2026-12-08. **Ruotato il 2026-12-08 (esito in CI_CD_PROGRESS.md)**: solo la password dell'utente `foodsy`, con `ALTER USER`; backup logico prima; ricreato solo `app`, `db` non toccato; verifiche superate. Il valore vecchio non è più valido e nessun file lo contiene più.
+- Il valore di `DB_PASSWORD` in `deploy.env` è stato stampato per errore in una sessione di diagnostica del 2026-12-08. **Ruotato il 2026-12-08 (esito in CI_CD_PROGRESS.md)**: solo la password dell'utente `foodsy`, con `ALTER USER`; backup logico prima; ricreato `app` con `--no-deps`; verifiche superate. Il valore vecchio non è più valido e nessun file lo contiene più. Il `db` non è stato ricreato dalla rotazione, ma lo è stato dal deploy successivo (vedi «Ricreazione del container MySQL»).
 
 ### Procedura di rotazione (da riusare)
 
-Principio: MySQL legge `MYSQL_PASSWORD` solo all'inizializzazione del datadir. Cambiare il file **non** cambia la password: serve `ALTER USER`. Quindi, nell'ordine: (1) backup logico nuovo, (2) copia dei due env file in `previous/rotation-<UTC>` (700), (3) `ALTER USER 'foodsy'@'%'` con il valore passato via stdin, (4) riscrittura atomica della sola riga password in `db.env` e `deploy.env`, (5) `docker compose ... up -d --no-deps --wait app` (il servizio `db` non viene toccato), (6) verifiche: `db` con stessa `StartedAt`, healthy, `SELECT 1` dell'app, `/` e `/api/ping` 200. Se un passo dopo (3) fallisce: ripristino dei file e della vecchia password, poi ricreazione di `app`.
+Principio: MySQL legge `MYSQL_PASSWORD` solo all'inizializzazione del datadir. Cambiare il file **non** cambia la password: serve `ALTER USER`. Quindi, nell'ordine: (1) backup logico nuovo, (2) copia dei due env file in `previous/rotation-<UTC>` (700), (3) `ALTER USER 'foodsy'@'%'` con il valore passato via stdin, (4) riscrittura atomica della sola riga password in `db.env` e `deploy.env`, (5) `docker compose ... up -d --no-deps --wait app` (questo comando non tocca `db`; ma il **prossimo** `up` senza `--no-deps` ricrea `db` perché `db.env` è cambiato), (6) verifiche: `SELECT 1` dell'app, `/api/types` 200 con JSON, conteggi uguali alla baseline. Annotare `StartedAt` di `db` anche se non si prevede una ricreazione. Se un passo dopo (3) fallisce: ripristino dei file e della vecchia password, poi ricreazione di `app`.
 Nota: `MYSQL_PASSWORD` in `db.env` resta letto dal container `db` solo all'inizializzazione; con il datadir esistente non ha effetto, quindi il disallineamento tra file e container non è pericoloso. La rotazione di `MYSQL_ROOT_PASSWORD` non è stata fatta: non risultava esposta.

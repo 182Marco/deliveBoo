@@ -174,3 +174,30 @@ class CdReleaseDocumentationTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CdDocumentationConsistencyTest(unittest.TestCase):
+    """The runbook and the checkpoint must not present known-wrong checks or a disabled CD as the plan."""
+
+    def test_api_ping_is_never_a_passing_check(self):
+        for path in [README, PROGRESS]:
+            text = path.read_text(encoding="utf-8")
+            with self.subTest(file=path.name):
+                self.assertNotIn("`/api/ping` 200", text)
+                self.assertNotIn("/api/ping` 200", text)
+
+    def test_the_documented_api_check_is_a_real_json_route(self):
+        self.assertIn("/api/types", README.read_text(encoding="utf-8"))
+        self.assertIn("/api/types", PROGRESS.read_text(encoding="utf-8"))
+
+    def test_no_document_suggests_turning_cd_off_after_the_first_release(self):
+        for path in [README, PROGRESS]:
+            text = path.read_text(encoding="utf-8")
+            with self.subTest(file=path.name):
+                self.assertNotIn("riportare `CD_ENABLED=false`", text)
+                self.assertNotIn("CD_ENABLED=false` dopo", text)
+
+    def test_the_runbook_describes_the_mysql_recreation_risk(self):
+        text = README.read_text(encoding="utf-8")
+        self.assertIn("Ricreazione del container MySQL", text)
+        self.assertIn("db.env", text)
