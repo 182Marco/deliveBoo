@@ -120,3 +120,25 @@ Nessuna automazione li fa. Ogni passo richiede il tuo ok.
 - Un digest già fallito non viene ritentato in automatico.
 - Un solo rilascio alla volta (`flock`).
 - Nessun segreto stampato: i controlli confrontano hash.
+
+## Stato reale e passi aggiornati (2026-12-08)
+
+Questa sezione supera i passi 3–7 sopra dove sono in conflitto.
+
+- **Già fatto sul server**: layout e directory (`/srv/foodsy`, `/srv/data/foodsy`), `.env`, `db.env`, `deploy.env` (600), Caddy condiviso con NetflixScout (`Caddyfile.shared`), MySQL 8.4 dal dump Northflank (28 tabelle, conteggi verificati il 2026-12-07). Migrazioni: `php artisan migrate:status` mostra 47 applicate e 0 pendenti: **il passo 6 (`migrate --force`) non è necessario ora**, e non va eseguito senza verificare prima lo stato.
+- **Installato il 2026-12-08, timer NON abilitato**: `/srv/foodsy/pull_release.sh` (755), `/srv/foodsy/release_manifest.py` (644, il validatore, installato a mano: la release non lo sostituisce più), `/srv/foodsy/previous/` (700), `foodsy-release.{service,timer}` in `/etc/systemd/system`. Test a secco: `systemctl start foodsy-release.service` senza release fallisce con «not found» e non modifica `deploy.env`, `docker-compose.prod.yml`, `app` né `db`.
+- **Login GHCR**: già presente sul server per NetflixScout (token `read:packages`, file 600). Il pull di `foodsy-release:prod` non è ancora verificabile: la release non è mai stata pubblicata.
+- **Rollback**: al primo deploy esistono già `deploy.env` e `docker-compose.prod.yml` (il backup è quello attuale: `APP_IMAGE=foodsy:hetzner-a0529d8`), quindi il ramo di ripristino automatico ha un target. Il README precedente diceva il contrario.
+- **Trigger manuale**: `cd-release.yml` accetta `workflow_dispatch`, ma solo se esiste una run `CI` verde per il SHA (`actions: read`), e l'approvazione di `production` resta obbligatoria.
+
+### Sequenza per la prima release (da fare con approvazione)
+
+1. `CD_ENABLED=true` nel repository `deliveBoo`, poi lancio `cd-release` dal branch con la CI verde (oggi: `ci-cd-progress`, SHA della PR #47).
+2. Approvazione dell'environment `production` (revisore `182Marco`), dopo aver controllato il SHA nella pagina della run.
+3. Sul server: `systemctl start foodsy-release.service` (non il timer). Verifica con `journalctl -u foodsy-release.service`.
+4. Verifiche: `https://foodsy.37-27-199-103.sslip.io/` e `/api/ping` 200; `docker inspect -f '{{.State.Health.Status}}' foodsy-app-1 foodsy-db-1` healthy; `foodsy-db-1` NON ricreato (`StartedAt` invariato); `migrate:status` pendenti 0.
+5. Solo dopo il successo: `systemctl enable --now foodsy-release.timer`. Un controllo immediato deve dire «already running» senza riavvii.
+
+### Segreti
+
+- Il valore di `DB_PASSWORD` in `deploy.env` è stato stampato per errore in una sessione di diagnostica del 2026-12-08. **Da ruotare** (cambio di `MYSQL_PASSWORD`, `DB_PASSWORD` e riavvio di `app`): operazione sul database, da fare con il titolare presente.

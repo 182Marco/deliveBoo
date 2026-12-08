@@ -43,3 +43,16 @@ Data: 2026-12-08. Ambito: Foodsy su Hetzner (MySQL 8.4), release pull-based da G
 1. Con SSH disponibile: `ssh root@37.27.199.103`; verificare `docker ps` (`foodsy-app-1`, `foodsy-db-1` healthy) e la presenza del backup in `/srv/data/foodsy/backups`.
 2. Installare il timer di `deploy/scripts/pull_release.sh` e le credenziali GHCR di sola lettura (file 600).
 3. Impostare `CD_ENABLED=true` e fare un push di prova su `main` (o attendere il prossimo): approvare la run di `cd-release` in `production`, poi verificare che il server installi il digest pubblicato.
+
+## Foodsy — sessione 2026-12-08 (stato reale e stop)
+
+- **PR #47** (`ci-cd-progress`): documentazione, correzione di `pull_release.sh` (validatore installato a mano, directory `previous` 700, rimosso l'aggiornamento automatico del validatore da parte della release), `cd-release.yml` con `workflow_dispatch` guardato (SHA con CI verde e approvazione `production`). CI verde sul commit `4184acc`. NON mergiata.
+- **Test**: 57 test di `deploy/scripts/tests` verdi su Linux (eseguiti sul server, in una copia temporanea poi rimossa). Su macOS restano i fallimenti dovuti a `flock`, già noti.
+- **Server Foodsy**: installati `pull_release.sh`, `release_manifest.py`, `previous/` (700) e le unit `foodsy-release.{service,timer}`. **Timer disabilitato.** Dry-run del servizio: fallisce con «not found» (nessuna release pubblicata) e non cambia `deploy.env`, compose, `app` o `db`.
+- **Immagini**: `ghcr.io/182marco/foodsy` e `foodsy-release` NON esistono ancora: nessuna release Foodsy è stata pubblicata.
+- **CD_ENABLED Foodsy**: resta spento. Il tentativo di attivarlo e di lanciare il release manuale è stato **bloccato** dal controllo di sicurezza, coerentemente con la regola «non attivare il CD finché il deploy server-side non è verificato». Richiede la tua decisione esplicita.
+- **Migrazioni**: 47 applicate, 0 pendenti. Nessuna migrazione o seed eseguito.
+- **Compose**: identico al `docker-compose.prod.yml` di `origin/main`. Il codice applicativo di `main` coincide con quello in esecuzione (`foodsy:hetzner-a0529d8`).
+- **Preflight** (`/srv/foodsy/scripts/preflight.sh`, sola lettura): FAIL atteso, perché `APP_IMAGE` è ancora il tag locale; lo script scrive il digest alla prima release.
+- **Incidente di sicurezza (mio)**: durante la diagnostica ho stampato `DB_PASSWORD` da `/srv/foodsy/deploy.env`. Da ruotare (vedi `deploy/README.md`).
+- **Prossima azione**: autorizzare la prima release. Poi: approvazione in GitHub, `systemctl start foodsy-release.service`, verifiche, timer.
