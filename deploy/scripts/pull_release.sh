@@ -19,6 +19,8 @@ LOCK_FILE="${FOODSY_LOCK_FILE:-/run/foodsy-release.lock}"
 ENV_FILE="$STATE_DIR/deploy.env"
 COMPOSE_FILE="$STATE_DIR/docker-compose.prod.yml"
 PREVIOUS_DIR="$STATE_DIR/previous"
+# the validator is installed BY HAND on the VM and never replaced by a release: a release cannot approve itself
+VALIDATOR="$STATE_DIR/release_manifest.py"
 
 log() { printf '%s %s\n' "$(date -u +%FT%TZ)" "$*"; }
 die() { log "ERROR: $*" >&2; exit 1; }
@@ -70,14 +72,15 @@ container="$(docker create "$RELEASE_IMAGE" /release)"
 docker cp "$container:/release/." "$work" >/dev/null
 docker rm "$container" >/dev/null
 
-for file in release.json docker-compose.prod.yml release_manifest.py; do
+[ -f "$VALIDATOR" ] || die "$VALIDATOR is missing: install the validator from the repository by hand first"
+for file in release.json docker-compose.prod.yml; do
   [ -f "$work/$file" ] || die "the release image has no $file"
 done
-python3 "$work/release_manifest.py" validate "$work/release.json" >/dev/null \
+python3 "$VALIDATOR" validate "$work/release.json" >/dev/null 2>&1 \
   || die "the release manifest is not valid: nothing deployed"
 
-new_app="$(python3 "$work/release_manifest.py" field "$work/release.json" app)"
-new_commit="$(python3 "$work/release_manifest.py" field "$work/release.json" commit)"
+new_app="$(python3 "$VALIDATOR" field "$work/release.json" app)"
+new_commit="$(python3 "$VALIDATOR" field "$work/release.json" commit)"
 current_app="$(read_var APP_IMAGE)"
 failed_app="$(read_var FAILED_APP)"
 
@@ -91,7 +94,9 @@ if [ "$new_app" = "$failed_app" ]; then
 fi
 
 # the previous state is kept for the rollback; on the very first deploy there is none
+# the previous state holds deploy.env (secrets): the directory is 700
 mkdir -p "$PREVIOUS_DIR"
+chmod 700 "$PREVIOUS_DIR"
 cp -p "$ENV_FILE" "$PREVIOUS_DIR/deploy.env"
 had_previous=0
 if [ -f "$COMPOSE_FILE" ]; then
@@ -103,7 +108,6 @@ fi
 
 install -m 0644 "$work/docker-compose.prod.yml" "$COMPOSE_FILE.new"
 mv "$COMPOSE_FILE.new" "$COMPOSE_FILE"
-install -m 0755 "$work/release_manifest.py" "$STATE_DIR/release_manifest.py"
 set_var APP_IMAGE "$new_app"
 set_var COMMIT "$new_commit"
 
