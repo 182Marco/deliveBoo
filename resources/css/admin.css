@@ -1583,3 +1583,48 @@
         grid-column: auto;
     }
 }
+
+/* ---------- promotions of a restaurant (list) ---------- */
+.adm-promo-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-bottom: var(--space-5);
+}
+
+.adm-promos {
+    display: grid;
+    gap: var(--space-4);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.adm-promo {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-5);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background-color: var(--surface);
+}
+
+.adm-promo-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.adm-promo-name {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: var(--text-lg);
+}
+
+.adm-promo-sentence {
+    margin: 0;
+    color: var(--ink);
+}

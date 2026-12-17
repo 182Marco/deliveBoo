@@ -6,6 +6,7 @@ use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Admin\OrderController;
 use App\Http\Controllers\Admin\PlateController;
 use App\Http\Controllers\Admin\RestaurantController;
+use App\Http\Controllers\Admin\PromotionController as AdminPromotionController;
 use App\Http\Controllers\Admin\ReviewController as AdminReviewController;
 use App\Http\Controllers\Admin\StatsController;
 use App\Http\Controllers\LocaleController;
@@ -67,6 +68,15 @@ Route::prefix('admin')
         Route::controller(OrderController::class)->group(function () {
             Route::get('orders/{slug}', 'index')->name('orders.index');
             Route::get('orders/show/{id}', 'show')->name('orders.show');
+        });
+        // promotions of a restaurant (.claude/plans/PROMOTIONS_IMPLEMENTATION_PLAN.md §6)
+        Route::controller(AdminPromotionController::class)->group(function () {
+            Route::get('promotions/{slug}', 'index')->name('promotions.index');
+            Route::post('promotions/{id}/duplicate', 'duplicate')->whereNumber('id')->name('promotions.duplicate');
+            Route::post('promotions/{id}/pause', 'pause')->whereNumber('id')->name('promotions.pause');
+            Route::post('promotions/{id}/resume', 'resume')->whereNumber('id')->name('promotions.resume');
+            Route::post('promotions/{id}/activate', 'activate')->whereNumber('id')->name('promotions.activate');
+            Route::delete('promotions/{id}', 'destroy')->whereNumber('id')->name('promotions.destroy');
         });
         // stats
         Route::resource('stats', StatsController::class)->only(['index', 'show']);

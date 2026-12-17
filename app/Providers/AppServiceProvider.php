@@ -6,6 +6,8 @@ use App\Order;
 use App\Plate;
 use App\Policies\OrderPolicy;
 use App\Policies\PlatePolicy;
+use App\Policies\PromotionPolicy;
+use App\Promotion;
 use App\Policies\RestaurantPolicy;
 use App\Policies\UserPolicy;
 use App\Restaurant;
@@ -43,6 +45,7 @@ class AppServiceProvider extends ServiceProvider
         // ownership rules of the partner hub (SEC-1..SEC-4)
         Gate::policy(Restaurant::class, RestaurantPolicy::class);
         Gate::policy(Plate::class, PlatePolicy::class);
+        Gate::policy(Promotion::class, PromotionPolicy::class);
         // reviews: only the customer of a delivered order, within the review window
         Gate::policy(Order::class, OrderPolicy::class);
         // platform backoffice (/platform): one admin role, account actions through UserPolicy
