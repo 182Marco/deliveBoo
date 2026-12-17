@@ -16,11 +16,13 @@ import {
     replaceCartLine,
     saveItem,
     sendCartItemOnUnload,
+    setCartAt,
     unsaveItem
 } from "./api";
 import {
     canAddPlate,
     cartLines,
+    chosenDeparture,
     createCartQueue,
     describeOptions,
     groupLines,
@@ -98,6 +100,15 @@ const getters = {
     cartReady: state => state.cartMode !== "pending",
     cartCount: (state, getters) => linesCount(getters.cartLines),
     cartAmount: (state, getters) => linesTotal(getters.cartLines),
+    // changes of the bag still on their way: the server has not priced them yet
+    pricingPending: state => state.cartMode === "server" && Object.keys(state.cartOverrides).length > 0,
+    // the bag priced with the promotions at the departure time ({ subtotal, discount, total, applied, hints, lines }):
+    // null for the local cart, for an empty bag and while changes are on their way (the store never computes a discount)
+    cartPricing: (state, getters) => (state.cartMode === "server" && !getters.pricingPending ? state.serverCart?.pricing ?? null : null),
+    cartDiscount: (state, getters) => getters.cartPricing?.discount ?? 0,
+    // what the customer pays: the priced total when the server has it, otherwise the list prices
+    cartPayable: (state, getters) => getters.cartPricing?.total ?? getters.cartAmount,
+    cartHints: (state, getters) => getters.cartPricing?.hints ?? [],
     // { id, slug } of the restaurant of the cart, null when empty
     cartRestaurant: (state, getters) => linesRestaurant(getters.cartLines),
     // every portion of a plate in the bag, whatever its options
@@ -289,6 +300,8 @@ const createCartActions = () => {
     const applyCart = ({ state, commit, dispatch }, data, { broadcast = true } = {}) => {
         if (!data?.cart) return;
         commit("setServerCart", data.cart);
+        // the next calls price the bag on the departure chosen for the restaurant it holds now
+        setCartAt(chosenDeparture(state.departure, data.cart.restaurant?.slug));
         (data.notices ?? []).forEach(e => notice(commit, e.code, e.params));
         if (broadcast) channel?.postMessage(data.cart);
         // the session expired: requests are a guest's now, and so is the cart
@@ -343,11 +356,20 @@ const createCartActions = () => {
     };
 
     return {
+        // the departure of the bag changes (or is forgotten): the bag is priced again on the new time
+        chooseDeparture: async ({ state, commit, dispatch, getters }, departure) => {
+            commit("setDeparture", departure);
+            if (state.cartMode !== "server") return;
+            setCartAt(chosenDeparture(departure, getters.cartRestaurant?.slug));
+            await dispatch("loadCart");
+        },
         // asked on every load: the server cart, or 404 when it is off (local cart)
         loadCart: async context => {
             const { state, commit, dispatch } = context;
             loading = (async () => {
                 try {
+                    // the first call does not know the restaurant of the bag yet: the choice of the store is for one restaurant
+                    setCartAt(chosenDeparture(state.departure, state.departure?.slug));
                     const data = await fetchCart();
                     commit("setCartMode", "server");
                     applyCart(context, data, { broadcast: false });

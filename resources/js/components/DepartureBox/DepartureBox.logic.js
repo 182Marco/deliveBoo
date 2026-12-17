@@ -1,4 +1,4 @@
-import { mapMutations, mapState } from "vuex";
+import { mapActions, mapState } from "vuex";
 import { DepartureModal } from "../DepartureModal";
 import { Icon } from "../Icon";
 import { fetchDepartures } from "../../api";
@@ -43,7 +43,7 @@ const departureBoxLogic = {
         }
     },
     methods: {
-        ...mapMutations(["setDeparture"]),
+        ...mapActions({ setDeparture: "chooseDeparture" }),
         t,
         async load() {
             this.loading = true;

@@ -33,13 +33,15 @@ const createCartQueue = () => {
 // lines of a server snapshot, in the shape of cartLines: { line, plate, quantity, options, details, unitPrice }.
 // A line is a plate with its options (.claude/plans/PIANO_PERSONALIZZAZIONE.md)
 const snapshotLines = snapshot =>
-    (snapshot?.items ?? []).map(({ line, plate, quantity, options, details, unit_price }) => ({
+    (snapshot?.items ?? []).map(({ line, plate, quantity, options, details, unit_price, pricing }) => ({
         line: line ?? `${plate.id}:`,
         plate,
         quantity,
         options: options ?? { remove: [], add: {} },
         details: details ?? null,
-        unitPrice: unit_price ?? plate.price
+        unitPrice: unit_price ?? plate.price,
+        // what the promotions leave to pay for this line ({ discount, total, ... } of the server), null = none
+        pricing: pricing ?? null
     }));
 
 // the confirmed lines with the changes still on their way ({ [line]: { plate, quantity, options, details, unitPrice } })

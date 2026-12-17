@@ -114,12 +114,14 @@ const cardErrors = error => {
 // the cart lines ({ plate, quantity, options }) hold plates of one restaurant only: the first one gives the restaurant.
 // No price: the server computes the amount from the plates and their options (.claude/plans/PIANO_PERSONALIZZAZIONE.md).
 // scheduledFor: departure chosen in the bag (ISO) or null = the server decides (at once / at the opening)
-const buildOrder = (lines, customer, nonce, scheduledFor = null) => ({
+const buildOrder = (lines, customer, nonce, scheduledFor = null, expectedTotal = null) => ({
     restaurant_id: lines[0].plate.restaurant_id,
     ...customer,
     lines: lines.map(({ plate, quantity, options }) => ({ plate_id: plate.id, quantity, options: optionsPayload(options) })),
     payment_nonce: nonce,
-    scheduled_for: scheduledFor
+    scheduled_for: scheduledFor,
+    // the total shown to the customer; the server answers errors.total when its own is different
+    ...(expectedTotal === null ? {} : { expected_total: expectedTotal })
 });
 
 // errors not tied to a form field (payment declined, plates not on the menu)
@@ -127,7 +129,8 @@ const generalErrors = errors => [
     ...(errors.payment ?? []),
     ...(errors.plates ?? []),
     ...(errors.payment_nonce ?? []),
-    ...(errors.scheduled_for ?? [])
+    ...(errors.scheduled_for ?? []),
+    ...(errors.total ?? [])
 ];
 
 export {

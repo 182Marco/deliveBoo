@@ -51,7 +51,13 @@
                             @increment="setLineQuantity({ line: line.line, quantity: line.quantity + 1 })"
                             @decrement="setLineQuantity({ line: line.line, quantity: line.quantity - 1 })"
                         />
-                        <span class="bag-line-total ui-price">€{{ formatPrice(line.quantity * line.unitPrice) }}</span>
+                        <span class="bag-line-total ui-price">
+                            <span v-if="saved(line)" class="ui-price--was bag-was">
+                                <span class="ui-sr-only">{{ t("promo.was", { price: `€${formatPrice(line.quantity * line.unitPrice)}` }) }}</span>
+                                <span aria-hidden="true">€{{ formatPrice(line.quantity * line.unitPrice) }}</span>
+                            </span>
+                            €{{ formatPrice(saved(line) ? line.pricing.total : line.quantity * line.unitPrice) }}
+                        </span>
                     </li>
                 </ul>
                 <button type="button" class="ui-btn ui-btn--danger ui-btn--sm bag-clear" @click="clearCart">
@@ -67,11 +73,22 @@
                         <dt>{{ t("cart.dishes") }}</dt>
                         <dd class="bag-row-value">{{ count }}</dd>
                     </div>
+                    <template v-if="pricing && pricing.discount > 0">
+                        <div class="bag-row">
+                            <dt>{{ t("summary.subtotal") }}</dt>
+                            <dd class="bag-row-value ui-price">€{{ formatPrice(pricing.subtotal) }}</dd>
+                        </div>
+                        <div v-for="offer in pricing.applied" :key="`offer${offer.id}`" class="bag-row bag-row--saving">
+                            <dt>{{ offer.label }}</dt>
+                            <dd class="bag-row-value ui-price">−€{{ formatPrice(offer.amount) }}</dd>
+                        </div>
+                    </template>
                     <div class="bag-row bag-row--total">
                         <dt>{{ t("summary.total") }}</dt>
-                        <dd class="bag-row-value bag-row-amount ui-price">€{{ formatPrice(total) }}</dd>
+                        <dd class="bag-row-value bag-row-amount ui-price">€{{ formatPrice(payable) }}</dd>
                     </div>
                 </dl>
+                <p v-if="hint" class="ui-notice bag-hint" role="status">{{ hint }}</p>
                 <!-- for everyone: at once, at the opening of a closed restaurant, or the time chosen here -->
                 <DepartureBox v-if="restaurant?.slug" :slug="restaurant.slug" />
                 <router-link

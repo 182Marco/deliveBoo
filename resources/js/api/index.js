@@ -10,7 +10,8 @@ export {
     putCartItem,
     reorderCart,
     replaceCartLine,
-    sendCartItemOnUnload
+    sendCartItemOnUnload,
+    setCartAt
 } from "./cart.js";
 export { fetchRestaurantReviews, saveReview } from "./reviews.js";
 export { fetchSaved, saveItem, unsaveItem } from "./saved.js";

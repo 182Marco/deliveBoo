@@ -21,9 +21,9 @@ const headerLogic = {
         links: LINKS
     }),
     computed: {
-        ...mapGetters(["cartCount", "cartAmount"]),
+        ...mapGetters(["cartCount", "cartPayable"]),
         bagAmount() {
-            return formatPrice(this.cartAmount);
+            return formatPrice(this.cartPayable);
         },
         bagLabel() {
             return this.cartCount

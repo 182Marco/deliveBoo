@@ -8,10 +8,15 @@ const cartLogic = {
     computed: {
         // one row per plate and options, with its number of portions
         ...mapState(["cartMode"]),
-        ...mapGetters({ lines: "cartLines", count: "cartCount", total: "cartAmount", cartReady: "cartReady", restaurant: "cartRestaurant" }),
+        ...mapGetters({ lines: "cartLines", count: "cartCount", payable: "cartPayable", pricing: "cartPricing", hints: "cartHints", cartReady: "cartReady", restaurant: "cartRestaurant" }),
         // a dish no longer orderable (sold out, deleted) blocks the checkout until it is removed
         hasUnavailable() {
             return this.lines.some(line => line.plate.orderable === false);
+        },
+        // why an offer did not apply, the first one only
+        hint() {
+            const [first] = this.hints;
+            return first ? t(`summary.hint.${first.code}`, first.params ?? {}) : "";
         }
     },
     methods: {
@@ -19,6 +24,8 @@ const cartLogic = {
         ...mapMutations(["openCustomizer"]),
         formatPrice,
         t,
+        // the server priced this line with an offer
+        saved: line => (line.pricing?.discount ?? 0) > 0,
         labels(line) {
             return optionsLabels(line.details, t);
         },

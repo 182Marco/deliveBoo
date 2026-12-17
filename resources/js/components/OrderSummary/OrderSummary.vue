@@ -16,7 +16,13 @@
         <ul v-else class="summary-lines">
             <li v-for="line in lines" :key="line.line" class="summary-line">
                 <p class="summary-name">{{ line.plate.name }}</p>
-                <span class="summary-line-total ui-price">€{{ formatPrice(line.quantity * line.unitPrice) }}</span>
+                <span class="summary-line-total ui-price">
+                    <span v-if="saved(line)" class="ui-price--was summary-was">
+                        <span class="ui-sr-only">{{ t("promo.was", { price: `€${formatPrice(line.quantity * line.unitPrice)}` }) }}</span>
+                        <span aria-hidden="true">€{{ formatPrice(line.quantity * line.unitPrice) }}</span>
+                    </span>
+                    €{{ formatPrice(saved(line) ? line.pricing.total : line.quantity * line.unitPrice) }}
+                </span>
                 <span v-if="labels(line).length" class="summary-options">{{ labels(line).join(" · ") }}</span>
                 <span class="summary-unit">{{ t("summary.each", { price: formatPrice(line.unitPrice) }) }}</span>
                 <span v-if="readonly" class="summary-qty">× {{ line.quantity }}</span>
@@ -32,10 +38,24 @@
             </li>
         </ul>
 
+        <!-- the promotions the server applied, then the total it asks to be paid (never computed here) -->
+        <dl v-if="pricing && pricing.discount > 0" class="summary-offers">
+            <div class="summary-offer">
+                <dt>{{ t("summary.subtotal") }}</dt>
+                <dd class="ui-price">€{{ formatPrice(pricing.subtotal) }}</dd>
+            </div>
+            <div v-for="offer in pricing.applied" :key="`offer${offer.id}`" class="summary-offer summary-offer--saving">
+                <dt>{{ offer.label }}</dt>
+                <dd class="ui-price">−€{{ formatPrice(offer.amount) }}</dd>
+            </div>
+        </dl>
+
         <div class="summary-total">
             <span class="summary-total-label">{{ t("summary.total") }}</span>
             <span class="summary-amount ui-price">€{{ amount }}</span>
         </div>
+        <p v-if="pricing && pricing.discount > 0" class="summary-saved">{{ t("summary.saved", { amount: `€${formatPrice(pricing.discount)}` }) }}</p>
+        <p v-if="hint" class="ui-notice summary-hint" role="status">{{ hint }}</p>
 
         <router-link
             v-if="ctaRoute && lines.length"

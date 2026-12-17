@@ -195,3 +195,19 @@
 .bag-blocked {
     margin-top: var(--space-3);
 }
+
+/* the old price of a line, small, before the new one */
+.bag-was {
+    display: block;
+    font-size: var(--text-sm);
+    text-align: right;
+}
+
+.bag-row--saving {
+    color: var(--olive);
+    font-weight: var(--weight-bold);
+}
+
+.bag-hint {
+    margin: 0;
+}

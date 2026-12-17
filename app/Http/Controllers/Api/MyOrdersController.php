@@ -42,6 +42,9 @@ class MyOrdersController extends Controller
             'placed_at' => $order->created_at?->toIso8601String(),
             'delivered_at' => $order->delivered_at?->toIso8601String(),
             'price' => $order->price,
+            // before the offers and what they took off (null subtotal = an order from before the offers)
+            'subtotal' => $order->subtotal,
+            'discount' => (float) $order->discount,
             'status' => $order->status,
             'fulfillment_status' => $order->fulfillment_status,
             'address' => $order->customer_address,
@@ -51,6 +54,8 @@ class MyOrdersController extends Controller
                 'name' => $plate->name,
                 'quantity' => (int) $plate->pivot->quantity,
                 'unit_price' => (float) $plate->pivot->unit_price,
+                // what the offers took off this line (all the portions)
+                'discount' => (float) ($plate->pivot->discount ?? 0),
                 // what was left out and added, with the surcharges paid (null = as on the menu)
                 'options' => PlateOptions::ofPivot($plate->pivot),
             ])->values()->all(),

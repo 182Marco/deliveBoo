@@ -113,3 +113,42 @@
     font-weight: var(--weight-black);
     letter-spacing: var(--tracking-display);
 }
+
+/* the old price of a line, small, before the new one */
+.summary-was {
+    display: block;
+    font-size: var(--text-sm);
+    text-align: right;
+}
+
+.summary-offers {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding-top: var(--space-3);
+}
+
+.summary-offer {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+    font-size: var(--text-sm);
+    color: var(--ink-soft);
+}
+
+.summary-offer--saving {
+    color: var(--olive);
+    font-weight: var(--weight-bold);
+}
+
+.summary-saved {
+    margin: 0;
+    font-size: var(--text-sm);
+    font-weight: var(--weight-bold);
+    color: var(--olive);
+    text-align: right;
+}
+
+.summary-hint {
+    margin: 0;
+}

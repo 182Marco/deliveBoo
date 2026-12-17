@@ -78,7 +78,10 @@
                                 {{ line.name }}
                                 <span v-if="line.options" class="orders-options">{{ optionsText(line.options) }}</span>
                             </span>
-                            <span class="ui-price orders-line-price">€{{ formatPrice(line.quantity * line.unit_price) }}</span>
+                            <span class="ui-price orders-line-price">
+                                <span v-if="line.discount > 0" class="ui-price--was">€{{ formatPrice(line.quantity * line.unit_price) }}</span>
+                                €{{ formatPrice(line.quantity * line.unit_price - (line.discount || 0)) }}
+                            </span>
                         </li>
                     </ul>
 
@@ -100,6 +103,10 @@
                             {{ t("orders.items", { count: order.items }) }}
                             <template v-if="order.delivered"> · {{ t("orders.delivered", { date: order.delivered }) }}</template>
                             <template v-if="order.address"> · {{ t("orders.address") }}: {{ order.address }}</template>
+                        </p>
+                        <p v-if="order.discount > 0" class="orders-saving">
+                            {{ t("orders.discount") }}
+                            <strong class="ui-price">−€{{ formatPrice(order.discount) }}</strong>
                         </p>
                         <p class="orders-total">
                             {{ t("orders.total") }}

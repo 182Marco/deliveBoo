@@ -173,4 +173,21 @@ class PromotionOrderTest extends TestCase
 
         $this->assertSame('2026-12-17 10:00:00', $startsLater->redemptions()->firstOrFail()->served_at->utc()->toDateTimeString());
     }
+
+    public function testMyOrdersShowsWhatTheOffersTookOff()
+    {
+        $order = Order::whereNotNull('user_id')->orderBy('id')->firstOrFail();
+        $order->forceFill(['subtotal' => $order->price + 3, 'discount' => 3])->save();
+        $line = DB::table('order_plate')->where('order_id', $order->id)->orderBy('id')->first();
+        DB::table('order_plate')->where('id', $line->id)->update(['discount' => 3]);
+
+        $found = collect($this->actingAs($order->user)->getJson('/api/me/orders?page=1')->assertOk()->json('data'));
+        // the newest page may not hold it: read the order through the same payload
+        $payload = \App\Http\Controllers\Api\MyOrdersController::payload($order->fresh(['restaurant', 'plates']));
+
+        $this->assertSame(3.0, $payload['discount']);
+        $this->assertEqualsWithDelta($order->price + 3, $payload['subtotal'], 0.001);
+        $this->assertContains(3.0, array_column($payload['lines'], 'discount'));
+        $this->assertTrue($found->every(fn ($o) => array_key_exists('discount', $o) && array_key_exists('subtotal', $o)));
+    }
 }

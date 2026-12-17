@@ -129,7 +129,14 @@
             "emptyText": { "en": "Add a dish from the menu to start your order.", "it": "Aggiungi un piatto dal menu per iniziare l'ordine.", "de": "Füge ein Gericht aus der Speisekarte hinzu, um zu bestellen.", "fr": "Ajoutez un plat de la carte pour commencer votre commande.", "es": "Añade un plato de la carta para empezar tu pedido." },
             "each": { "en": "€:price each", "it": "€:price l'uno", "de": "je €:price", "fr": "€:price l'unité", "es": "€:price cada uno" },
             "total": { "en": "Total", "it": "Totale", "de": "Gesamt", "fr": "Total", "es": "Total" },
-            "review": { "en": "Review order", "it": "Rivedi l'ordine", "de": "Bestellung prüfen", "fr": "Vérifier la commande", "es": "Revisar el pedido" }
+            "review": { "en": "Review order", "it": "Rivedi l'ordine", "de": "Bestellung prüfen", "fr": "Vérifier la commande", "es": "Revisar el pedido" },
+            "subtotal": { "en": "Subtotal", "it": "Subtotale", "de": "Zwischensumme", "fr": "Sous-total", "es": "Subtotal" },
+            "saved": { "en": "You save :amount", "it": "Risparmi :amount", "de": "Du sparst :amount", "fr": "Vous économisez :amount", "es": "Ahorras :amount" },
+            "hint": {
+                "min_subtotal": { "en": "Add €:missing to get an offer", "it": "Aggiungi €:missing per ottenere un'offerta", "de": "Noch €:missing für ein Angebot", "fr": "Ajoutez €:missing pour une offre", "es": "Añade €:missing para una oferta" },
+                "min_items": { "en": "Add :missing more to get an offer", "it": "Aggiungine ancora :missing per un'offerta", "de": "Noch :missing mehr für ein Angebot", "fr": "Encore :missing pour une offre", "es": "Añade :missing más para una oferta" },
+                "ends_before_departure": { "en": "An offer ends before this order leaves", "it": "Un'offerta finisce prima della partenza di questo ordine", "de": "Ein Angebot endet, bevor diese Bestellung losgeht", "fr": "Une offre se termine avant le départ de cette commande", "es": "Una oferta termina antes de que salga este pedido" }
+            }
         },
         "pagination": {
             "label": { "en": "Pagination", "it": "Paginazione", "de": "Seitennavigation", "fr": "Pagination", "es": "Paginación" },
@@ -396,7 +403,8 @@
                 "cancelled": { "en": "Cancelled", "it": "Annullato", "de": "Storniert", "fr": "Annulée", "es": "Cancelado" },
                 "failed": { "en": "Payment failed", "it": "Pagamento non riuscito", "de": "Zahlung fehlgeschlagen", "fr": "Paiement échoué", "es": "Pago fallido" },
                 "pending": { "en": "Payment pending", "it": "Pagamento in attesa", "de": "Zahlung ausstehend", "fr": "Paiement en attente", "es": "Pago pendiente" }
-            }
+            },
+            "discount": { "en": "Offers", "it": "Offerte", "de": "Angebote", "fr": "Offres", "es": "Ofertas" }
         },
         "reviews": {
             "review": { "en": "Review", "it": "Recensisci", "de": "Bewerten", "fr": "Évaluer", "es": "Valorar" },

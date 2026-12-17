@@ -7,7 +7,7 @@ const restMenuLogic = {
     components: { FoodImage, Icon, OrderSummary, PaginateEl, Plate, PromoStrip, RestReviews, SaveButton, StarsBox, Warning },
     computed: {
         ...mapState(["restaurant", "menuPagination", "warn"]),
-        ...mapGetters(["cartCount", "cartAmount"]),
+        ...mapGetters(["cartCount", "cartPayable"]),
         // stored average (arithmetic mean) and number of counted reviews; null average = no reviews yet
         rating() {
             return this.restaurant.rating ?? { average: null, count: 0 };
@@ -21,7 +21,7 @@ const restMenuLogic = {
             return this.closed && next ? whenLabel(next, Date.now(), currentLocale(), t) : "";
         },
         amount() {
-            return formatPrice(this.cartAmount);
+            return formatPrice(this.cartPayable);
         }
     },
     created() {

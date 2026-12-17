@@ -45,10 +45,10 @@ const paymentLogic = {
     }),
     computed: {
         ...mapState(["user", "departure"]),
-        ...mapGetters(["cartLines", "cartCount", "cartAmount", "cartRestaurant"]),
-        // shown on the pay button; the server charges its own total from the db prices
+        ...mapGetters(["cartLines", "cartCount", "cartPayable", "cartPricing", "cartRestaurant"]),
+        // shown on the pay button: the total the server priced with the promotions; the server charges its own anyway
         amount() {
-            return formatPrice(this.cartAmount);
+            return formatPrice(this.cartPayable);
         },
         testGuide() {
             return this.testMode ? testPayments(this.driver) : null;
@@ -81,6 +81,7 @@ const paymentLogic = {
     methods: {
         ...mapActions(["clearCart", "loadUser"]),
         ...mapMutations(["setDeparture"]),
+        ...mapActions(["loadCart"]),
         formatPrice,
         t,
         fieldError(key) {
@@ -159,10 +160,14 @@ const paymentLogic = {
         async postForm() {
             this.sending = true;
             const departure = chosenDeparture(this.departure, this.cartRestaurant?.slug);
-            const order = buildOrder(this.cartLines, pickCustomer(this.$data), this.nonce, departure);
+            // the total the customer saw is sent back: if the offers changed meanwhile nothing is charged
+            const expected = this.cartPricing ? this.cartPricing.total : null;
+            const order = buildOrder(this.cartLines, pickCustomer(this.$data), this.nonce, departure, expected);
             try {
                 const response = await postOrder(order);
                 if (response.errors) {
+                    // the total changed (an offer ended or ran out): the bag is read again, the customer pays after seeing it
+                    if (response.errors.total) await this.loadCart();
                     await this.showErrors(response.errors);
                     return;
                 }
