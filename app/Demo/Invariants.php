@@ -10,7 +10,8 @@ use Illuminate\Support\Facades\DB;
 // reported by foodsy:demo:status. Each check gives counts only. Checks of later steps (customer segments,
 // demo campaigns) are added with them. Thresholds are robust to the randomness of a quiet day:
 //   recent_orders     the demo owner's group sold on each of the last 3 days
-//   every_place       each of his places with a menu sold in the last 14 days
+//   every_place       each of his places that can receive orders sold in the last 14 days (the places that
+//                     do not accept orders are left out, like in Continuation::load())
 //   customer_mix      his places have regular customers (3+ orders in 90 days) and lapsed ones (none in 90 days)
 //   mario             the demo customer has a regular, a lapsed and a never tried place of the demo owner
 //   reviews_to_answer a review without reply in the last 7 days for the demo owner
@@ -29,6 +30,13 @@ final class Invariants
         $places = $owner ? DB::table('restaurants')->where('user_id', $owner)->whereNotNull('demo_key')
             ->whereExists(fn ($q) => $q->from('plates')->whereColumn('plates.restaurant_id', 'restaurants.id')->whereNotNull('plates.demo_key')->whereNull('plates.deleted_at'))
             ->pluck('id')->all() : [];
+        // the places the generation serves: Continuation::load() skips the ones with accepting_orders = false and the
+        // ones without an available plate, so they sell nothing new by design and must not fail every_place
+        $serving = $owner ? DB::table('restaurants')->whereIn('id', $places)
+            ->where(fn ($q) => $q->whereNull('accepting_orders')->orWhere('accepting_orders', true))
+            ->whereExists(fn ($q) => $q->from('plates')->whereColumn('plates.restaurant_id', 'restaurants.id')->whereNotNull('plates.demo_key')
+                ->whereNull('plates.deleted_at')->where('plates.availability', \App\Plate::AVAILABLE))
+            ->pluck('id')->all() : [];
         $paid = fn () => DB::table('orders')->whereIn('restaurant_id', $places)->where('status', Order::PAID);
         $out = [];
 
@@ -40,8 +48,9 @@ final class Invariants
         // the current day may have just begun: the 2 previous ones must have orders, today counts if it has
         $out['recent_orders'] = self::result($places && $days[1] > 0 && $days[2] > 0, 'orders today/yesterday/before: '.implode('/', $days));
 
-        $selling = $paid()->where('created_at', '>=', $at(14))->distinct()->count('restaurant_id');
-        $out['every_place'] = self::result($places && $selling === count($places), "{$selling} of ".count($places).' places sold in 14 days');
+        $selling = DB::table('orders')->whereIn('restaurant_id', $serving)->where('status', Order::PAID)
+            ->where('created_at', '>=', $at(14))->distinct()->count('restaurant_id');
+        $out['every_place'] = self::result($serving && $selling === count($serving), "{$selling} of ".count($serving).' places sold in 14 days');
 
         $recent = $paid()->where('created_at', '>=', $at(90))->select('restaurant_id', 'customer_email', DB::raw('count(*) as n'))
             ->groupBy('restaurant_id', 'customer_email');

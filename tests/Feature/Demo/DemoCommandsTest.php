@@ -6,7 +6,9 @@ use App\Demo\Continuation;
 use App\Demo\DemoGuard;
 use App\Demo\DemoLock;
 use App\Demo\DemoState;
+use App\Demo\Invariants;
 use App\Demo\RunLog;
+use App\Order;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
@@ -125,6 +127,35 @@ class DemoCommandsTest extends TestCase
         $this->artisan('foodsy:demo:maintain')->expectsOutputToContain('no_future')->assertFailed();
         $this->assertFalse(RunLog::last('maintain')['ok']);
         $this->artisan('foodsy:demo:status')->assertFailed();
+    }
+
+    public function testEveryPlaceIgnoresThePlacesThatDoNotAcceptOrders()
+    {
+        $this->install();
+        Artisan::call('foodsy:demo:refresh');
+        $sold = fn () => array_map('intval', (function () {
+            preg_match('/^(\d+) of (\d+) places/', Invariants::check()['every_place']['detail'], $m);
+
+            return [$m[1], $m[2]];
+        })());
+        [$sellingBefore, $totalBefore] = $sold();
+
+        // a place of the demo owner that sold in the last 14 days stops selling
+        $since = now()->utc()->subDays(14)->toDateTimeString();
+        $restaurant = DB::table('orders')->whereNotNull('demo_key')->where('status', Order::PAID)->where('created_at', '>=', $since)
+            ->whereIn('restaurant_id', DB::table('restaurants')->join('users', 'users.id', '=', 'restaurants.user_id')
+                ->where('users.email', config('demo.accounts.restaurateur.email'))->select('restaurants.id'))
+            ->value('restaurant_id');
+        $this->assertNotNull($restaurant, 'the demo owner has recent orders');
+        DB::table('orders')->where('restaurant_id', $restaurant)->where('created_at', '>=', $since)->update(['status' => Order::FAILED]);
+
+        // it accepts orders: the invariant notices that it sold nothing
+        $this->assertSame([$sellingBefore - 1, $totalBefore], $sold());
+        $this->assertFalse(Invariants::check()['every_place']['ok']);
+
+        // it does not accept orders (the generation skips it by design): it leaves the count, the others still sold
+        DB::table('restaurants')->where('id', $restaurant)->update(['accepting_orders' => false]);
+        $this->assertSame([$sellingBefore - 1, $totalBefore - 1], $sold());
     }
 
     public function testStatusReportsTheAggregatesAndTheSizeOfTheDatabase()
