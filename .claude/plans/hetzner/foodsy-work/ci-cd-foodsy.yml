@@ -1,0 +1,129 @@
+# DRAFT, NOT IN THE FOODSY REPOSITORY (sessione 8, 2026-12-06). To be moved to .github/workflows/ on the Foodsy repository
+# only with the owner's approval.
+# The repository ALREADY has three workflows on Northflank, which this draft must not duplicate or replace:
+#   deploy.yml        manual deploy on Northflank (backup, build, migrate) under the environment "production";
+#   demo-cron.yml     daily `foodsy:cron` on Northflank at 03:23 UTC (a SECOND scheduler: see CRON_CUTOVER.md);
+#   demo-install.yml  manual first population of the demo.
+# No workflow runs the test suites today: this draft adds them. It does not touch the three above.
+#
+# Jobs: test (PHPUnit with SQLite in memory, as phpunit.xml sets it; Vitest through the project script; asset build),
+# security (composer audit, npm audit, gitleaks on the history), release (image by digest, release manifest, release image).
+# NO SSH anywhere. The VM pulls the release image with read-only credentials (deploy/scripts/pull_release.sh, timer).
+# Repository layout this draft expects: docker-compose.prod.yml, deploy/scripts/{release_manifest.py,deploy_remote.sh,pull_release.sh},
+# deploy/release/Dockerfile.
+#
+# UNVERIFIED: the exact commands of the Foodsy test suites in CI (services, env, PHP extensions). They must be run once on a
+# branch before this becomes a required check. Nothing here has been executed.
+name: ci-cd-foodsy
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-cd-foodsy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962  # v2 (tag mobile: commit peeled con git ls-remote, da rivedere)
+        with:
+          php-version: "8.4"
+          extensions: pdo_mysql, mbstring, exif, pcntl, bcmath, gd
+      - name: PHP dependencies
+        run: composer install --no-interaction --prefer-dist
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - name: PHPUnit
+        # phpunit.xml sets DB_CONNECTION=sqlite and DB_DATABASE=:memory:: no MySQL service is needed here
+        run: vendor/bin/phpunit
+      - name: Vitest
+        run: npm run test:js
+      - name: Asset build (the same step as the Dockerfile)
+        run: npm run build
+
+  security:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962  # v2 (tag mobile: commit peeled con git ls-remote, da rivedere)
+        with:
+          php-version: "8.4"
+      - run: composer audit --no-dev
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
+        with:
+          node-version: "22"
+      - run: npm audit --omit=dev --audit-level=high
+      - uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7  # v2.3.9
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  release:
+    needs: [test, security]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.CD_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f  # v3.12.0
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9  # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push the application image
+        id: app
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8  # v6.19.2
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: ghcr.io/182marco/foodsy:sha-${{ github.sha }}
+          cache-from: type=gha,scope=app
+          cache-to: type=gha,mode=max,scope=app
+      - name: Write the release manifest and the bundle
+        env:
+          DIGEST: ${{ steps.app.outputs.digest }}
+        run: |
+          set -euo pipefail
+          test -n "$DIGEST"
+          rm -rf release && mkdir -p release/scripts
+          python3 deploy/scripts/release_manifest.py create --commit "$GITHUB_SHA" \
+            --app "ghcr.io/182marco/foodsy@$DIGEST" --out release/release.json
+          cp docker-compose.prod.yml release/
+          cp deploy/scripts/deploy_remote.sh release/scripts/
+          python3 deploy/scripts/release_manifest.py validate release/release.json
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8  # v6.19.2
+        with:
+          context: .
+          file: deploy/release/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ghcr.io/182marco/foodsy-release:prod
+            ghcr.io/182marco/foodsy-release:sha-${{ github.sha }}

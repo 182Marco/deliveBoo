@@ -1,0 +1,288 @@
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            BuildKit is currently disabled; enable it by removing the DOCKER_BUILDKIT=0
+            environment-variable.
+
+Sending build context to Docker daemon  3.459MB
+Step 1/23 : FROM node:22-bookworm-slim AS assets
+ ---> be979e5523c7
+Step 2/23 : WORKDIR /app
+ ---> Using cache
+ ---> eecc12498977
+Step 3/23 : COPY package.json package-lock.json ./
+ ---> Using cache
+ ---> 0b7484c30644
+Step 4/23 : RUN npm ci
+ ---> Using cache
+ ---> 16fb6f245fd1
+Step 5/23 : COPY vite.config.js ./
+ ---> Using cache
+ ---> 71d56e49b43d
+Step 6/23 : COPY resources ./resources
+ ---> Using cache
+ ---> 52d48daeeb0f
+Step 7/23 : COPY packages ./packages
+ ---> Using cache
+ ---> ab63750580b0
+Step 8/23 : RUN npm run build
+ ---> Using cache
+ ---> ef41507d3bd7
+Step 9/23 : FROM php:8.4-apache
+ ---> 95c1a1dfaaff
+Step 10/23 : RUN apt-get update     && apt-get install -y git unzip libpng-dev libjpeg-dev libfreetype6-dev libonig-dev libxml2-dev     && docker-php-ext-configure gd --with-freetype --with-jpeg     && docker-php-ext-install pdo_mysql mbstring exif pcntl bcmath gd     && rm -rf /var/lib/apt/lists/*
+ ---> Using cache
+ ---> 32236baa8aca
+Step 11/23 : ENV APACHE_DOCUMENT_ROOT=/var/www/html/public
+ ---> Using cache
+ ---> 7183b76b91de
+Step 12/23 : RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf     && sed -ri -e 's!/var/www/!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf     && a2enmod rewrite
+ ---> Using cache
+ ---> 27e7703053e6
+Step 13/23 : WORKDIR /var/www/html
+ ---> Using cache
+ ---> 3ce94aee04f5
+Step 14/23 : COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+ ---> Using cache
+ ---> 5935899fe7b1
+Step 15/23 : ENV COMPOSER_ALLOW_SUPERUSER=1
+ ---> Using cache
+ ---> b2670b406319
+Step 16/23 : COPY composer.json composer.lock ./
+ ---> 5e9e39b2893d
+Step 17/23 : RUN composer install --no-dev --no-interaction --no-scripts --no-autoloader
+ ---> Running in 2c012e40954e
+[91mInstalling dependencies from lock file
+[0m[91mVerifying lock file contents can be installed on current platform.
+[0m[91mPackage operations: 87 installs, 0 updates, 0 removals
+[0m[91m  - Downloading braintree/braintree_php (6.40.0)
+[0m[91m  - Downloading doctrine/inflector (2.1.1)
+[0m[91m  - Downloading doctrine/lexer (3.0.3)
+[0m[91m  - Downloading dragonmantank/cron-expression (v3.6.1)
+[0m[91m  - Downloading symfony/deprecation-contracts (v3.8.1)
+  - Downloading psr/container (2.0.2)
+  - Downloading fakerphp/faker (v1.24.1)
+[0m[91m  - Downloading symfony/polyfill-mbstring (v1.43.3)
+  - Downloading symfony/http-foundation (v8.1.11)
+[0m[91m  - Downloading fruitcake/php-cors (v1.4.0)
+[0m[91m  - Downloading guzzlehttp/promises (2.6.2)
+  - Downloading symfony/polyfill-php80 (v1.43.0)
+[0m[91m  - Downloading guzzlehttp/uri-template (v2.0.1)
+[0m[91m  - Downloading symfony/polyfill-intl-normalizer (v1.43.0)
+  - Downloading symfony/polyfill-intl-grapheme (v1.43.3)
+[0m[91m  - Downloading symfony/polyfill-ctype (v1.37.0)
+  - Downloading symfony/string (v8.1.10)
+[0m[91m  - Downloading symfony/service-contracts (v3.8.1)
+  - Downloading symfony/polyfill-php85 (v1.44.0)
+[0m[91m  - Downloading symfony/console (v8.1.11)
+[0m[91m  - Downloading laravel/prompts (v0.3.27)
+[0m[91m  - Downloading voku/portable-ascii (2.1.1)
+[0m[91m  - Downloading phpoption/phpoption (1.10.0)
+[0m[91m  - Downloading graham-campbell/result-type (v1.2.0)
+  - Downloading vlucas/phpdotenv (v5.8.0)
+[0m[91m  - Downloading symfony/css-selector (v8.1.10)
+[0m[91m  - Downloading tijsverkoyen/css-to-inline-styles (v2.4.0)
+  - Downloading symfony/var-dumper (v8.1.10)
+[0m[91m  - Downloading symfony/polyfill-uuid (v1.43.0)
+  - Downloading symfony/uid (v8.1.9)
+[0m[91m  - Downloading symfony/routing (v8.1.11)
+[0m[91m  - Downloading symfony/process (v8.1.10)
+  - Downloading symfony/polyfill-php86 (v1.43.0)
+[0m[91m  - Downloading symfony/polyfill-php84 (v1.43.0)
+  - Downloading symfony/polyfill-intl-idn (v1.43.0)
+  - Downloading symfony/mime (v8.1.10)
+  - Downloading psr/event-dispatcher (1.0.0)
+  - Downloading symfony/event-dispatcher-contracts (v3.8.1)
+  - Downloading symfony/event-dispatcher (v8.1.5)
+[0m[91m  - Downloading psr/log (3.0.2)
+  - Downloading egulias/email-validator (4.0.4)
+  - Downloading symfony/mailer (v8.1.10)
+  - Downloading symfony/error-handler (v8.1.10)
+  - Downloading symfony/http-kernel (v8.1.11)
+[0m[91m  - Downloading symfony/finder (v8.1.11)
+[0m[91m  - Downloading ramsey/collection (2.1.1)
+[0m[91m  - Downloading brick/math (1.0.0)
+[0m[91m  - Downloading ramsey/uuid (4.10.0)
+[0m[91m  - Downloading psr/simple-cache (3.0.0)
+[0m[91m  - Downloading psr/http-message (2.0)
+[0m[91m  - Downloading nunomaduro/termwind (v2.4.1)
+[0m[91m  - Downloading symfony/translation-contracts (v3.8.1)
+[0m[91m  - Downloading symfony/translation (v8.1.11)
+[0m[91m  - Downloading symfony/polyfill-time (v1.42.0)
+[0m[91m  - Downloading psr/clock (1.0.0)
+  - Downloading symfony/clock (v8.1.9)
+[0m[91m  - Downloading carbonphp/carbon-doctrine-types (3.2.1)
+  - Downloading nesbot/carbon (3.15.1)
+[0m[91m  - Downloading monolog/monolog (3.13.0)
+[0m[91m  - Downloading psr/http-factory (1.1.0)
+[0m[91m  - Downloading league/uri-interfaces (7.10.0)
+  - Downloading league/uri (7.10.0)
+  - Downloading league/mime-type-detection (1.17.0)
+[0m[91m  - Downloading league/flysystem-local (3.35.3)
+[0m[91m  - Downloading league/flysystem (3.36.0)
+[0m[91m  - Downloading nette/utils (v4.1.6)
+[0m[91m  - Downloading nette/schema (v1.4.0)
+  - Downloading dflydev/dot-access-data (v3.0.3)
+  - Downloading league/config (v1.2.0)
+  - Downloading league/commonmark (2.10.7)
+  - Downloading laravel/serializable-closure (v2.2.0)
+[0m[91m  - Downloading ralouphie/getallheaders (3.0.3)
+[0m[91m  - Downloading guzzlehttp/psr7 (2.13.6)
+  - Downloading psr/http-client (1.0.3)
+[0m[91m  - Downloading guzzlehttp/guzzle (7.16.5)
+  - Downloading laravel/framework (v13.43.0)
+[0m[91m  - Downloading laravel/sanctum (v4.5.0)
+  - Downloading symfony/polyfill-php82 (v1.43.0)
+[0m[91m  - Downloading paragonie/constant_time_encoding (v3.1.5)
+[0m[91m  - Downloading phpseclib/phpseclib (4.0.4)
+  - Downloading league/oauth1-client (v1.12.0)
+[0m[91m  - Downloading firebase/php-jwt (v7.2.2)
+  - Downloading laravel/socialite (v5.33.0)
+[0m[91m  - Downloading nikic/php-parser (v5.9.0)
+[0m[91m  - Downloading psy/psysh (v0.12.24)
+[0m[91m  - Downloading laravel/tinker (v3.2.0)
+[0m[91m  - Downloading laravel/ui (v4.6.3)
+[0m[91m  0/87 [>---------------------------]   0%[0m[91m
+  9/87 [==>-------------------------]  10%[0m[91m
+ 18/87 [=====>----------------------]  20%[0m[91m
+ 27/87 [========>-------------------]  31%[0m[91m
+ 37/87 [===========>----------------]  42%[0m[91m
+ 47/87 [===============>------------]  54%[0m[91m
+ 55/87 [=================>----------]  63%[0m[91m
+ 61/87 [===================>--------]  70%[0m[91m
+ 73/87 [=======================>----]  83%[0m[91m
+ 81/87 [==========================>-]  93%[0m[91m
+ 87/87 [============================] 100%
+[0m[91m  - Installing braintree/braintree_php (6.40.0): Extracting archive
+[0m[91m  - Installing doctrine/inflector (2.1.1): Extracting archive
+[0m[91m  - Installing doctrine/lexer (3.0.3): Extracting archive
+[0m[91m  - Installing dragonmantank/cron-expression (v3.6.1): Extracting archive
+[0m[91m  - Installing symfony/deprecation-contracts (v3.8.1): Extracting archive
+[0m[91m  - Installing psr/container (2.0.2): Extracting archive
+[0m[91m  - Installing fakerphp/faker (v1.24.1): Extracting archive
+[0m[91m  - Installing symfony/polyfill-mbstring (v1.43.3): Extracting archive
+[0m[91m  - Installing symfony/http-foundation (v8.1.11): Extracting archive
+[0m[91m  - Installing fruitcake/php-cors (v1.4.0): Extracting archive
+[0m[91m  - Installing guzzlehttp/promises (2.6.2): Extracting archive
+[0m[91m  - Installing symfony/polyfill-php80 (v1.43.0): Extracting archive
+[0m[91m  - Installing guzzlehttp/uri-template (v2.0.1): Extracting archive
+[0m[91m  - Installing symfony/polyfill-intl-normalizer (v1.43.0): Extracting archive
+[0m[91m  - Installing symfony/polyfill-intl-grapheme (v1.43.3): Extracting archive
+  - Installing symfony/polyfill-ctype (v1.37.0): Extracting archive
+[0m[91m  - Installing symfony/string (v8.1.10): Extracting archive
+[0m[91m  - Installing symfony/service-contracts (v3.8.1): Extracting archive
+[0m[91m  - Installing symfony/polyfill-php85 (v1.44.0): Extracting archive
+[0m[91m  - Installing symfony/console (v8.1.11): Extracting archive
+[0m[91m  - Installing laravel/prompts (v0.3.27): Extracting archive
+[0m[91m  - Installing voku/portable-ascii (2.1.1): Extracting archive
+[0m[91m  - Installing phpoption/phpoption (1.10.0): Extracting archive
+[0m[91m  - Installing graham-campbell/result-type (v1.2.0): Extracting archive
+[0m[91m  - Installing vlucas/phpdotenv (v5.8.0): Extracting archive
+[0m[91m  - Installing symfony/css-selector (v8.1.10): Extracting archive
+[0m[91m  - Installing tijsverkoyen/css-to-inline-styles (v2.4.0): Extracting archive
+[0m[91m  - Installing symfony/var-dumper (v8.1.10): Extracting archive
+[0m[91m  - Installing symfony/polyfill-uuid (v1.43.0): Extracting archive
+[0m[91m  - Installing symfony/uid (v8.1.9): Extracting archive
+[0m[91m  - Installing symfony/routing (v8.1.11): Extracting archive
+[0m[91m  - Installing symfony/process (v8.1.10): Extracting archive
+[0m[91m  - Installing symfony/polyfill-php86 (v1.43.0): Extracting archive
+[0m[91m  - Installing symfony/polyfill-php84 (v1.43.0): Extracting archive
+[0m[91m  - Installing symfony/polyfill-intl-idn (v1.43.0): Extracting archive
+[0m[91m  - Installing symfony/mime (v8.1.10): Extracting archive
+  - Installing psr/event-dispatcher (1.0.0): Extracting archive
+  - Installing symfony/event-dispatcher-contracts (v3.8.1): Extracting archive
+  - Installing symfony/event-dispatcher (v8.1.5): Extracting archive
+  - Installing psr/log (3.0.2): Extracting archive
+[0m[91m  - Installing egulias/email-validator (4.0.4): Extracting archive
+[0m[91m  - Installing symfony/mailer (v8.1.10): Extracting archive
+[0m[91m  - Installing symfony/error-handler (v8.1.10): Extracting archive
+[0m[91m  - Installing symfony/http-kernel (v8.1.11): Extracting archive
+[0m[91m  - Installing symfony/finder (v8.1.11): Extracting archive
+[0m[91m  - Installing ramsey/collection (2.1.1): Extracting archive
+  - Installing brick/math (1.0.0): Extracting archive
+[0m[91m  - Installing ramsey/uuid (4.10.0): Extracting archive
+  - Installing psr/simple-cache (3.0.0): Extracting archive
+  - Installing psr/http-message (2.0): Extracting archive
+[0m[91m  - Installing nunomaduro/termwind (v2.4.1): Extracting archive
+[0m[91m  - Installing symfony/translation-contracts (v3.8.1): Extracting archive
+[0m[91m  - Installing symfony/translation (v8.1.11): Extracting archive
+[0m[91m  - Installing symfony/polyfill-time (v1.42.0): Extracting archive
+[0m[91m  - Installing psr/clock (1.0.0): Extracting archive
+[0m[91m  - Installing symfony/clock (v8.1.9): Extracting archive
+[0m[91m  - Installing carbonphp/carbon-doctrine-types (3.2.1): Extracting archive
+[0m[91m  - Installing nesbot/carbon (3.15.1): Extracting archive
+[0m[91m  - Installing monolog/monolog (3.13.0): Extracting archive
+[0m[91m  - Installing psr/http-factory (1.1.0): Extracting archive
+[0m[91m  - Installing league/uri-interfaces (7.10.0): Extracting archive
+[0m[91m  - Installing league/uri (7.10.0): Extracting archive
+[0m[91m  - Installing league/mime-type-detection (1.17.0): Extracting archive
+[0m[91m  - Installing league/flysystem-local (3.35.3): Extracting archive
+[0m[91m  - Installing league/flysystem (3.36.0): Extracting archive
+[0m[91m  - Installing nette/utils (v4.1.6): Extracting archive
+[0m[91m  - Installing nette/schema (v1.4.0): Extracting archive
+[0m[91m  - Installing dflydev/dot-access-data (v3.0.3): Extracting archive
+[0m[91m  - Installing league/config (v1.2.0): Extracting archive
+[0m[91m  - Installing league/commonmark (2.10.7): Extracting archive
+[0m[91m  - Installing laravel/serializable-closure (v2.2.0): Extracting archive
+[0m[91m  - Installing ralouphie/getallheaders (3.0.3): Extracting archive
+[0m[91m  - Installing guzzlehttp/psr7 (2.13.6): Extracting archive
+[0m[91m  - Installing psr/http-client (1.0.3): Extracting archive
+[0m[91m  - Installing guzzlehttp/guzzle (7.16.5): Extracting archive
+[0m[91m  - Installing laravel/framework (v13.43.0): Extracting archive
+[0m[91m  - Installing laravel/sanctum (v4.5.0): Extracting archive
+  - Installing symfony/polyfill-php82 (v1.43.0): Extracting archive
+  - Installing paragonie/constant_time_encoding (v3.1.5): Extracting archive
+  - Installing phpseclib/phpseclib (4.0.4): Extracting archive
+[0m[91m  - Installing league/oauth1-client (v1.12.0): Extracting archive
+[0m[91m  - Installing firebase/php-jwt (v7.2.2): Extracting archive
+[0m[91m  - Installing laravel/socialite (v5.33.0): Extracting archive
+[0m[91m  - Installing nikic/php-parser (v5.9.0): Extracting archive
+[0m[91m  - Installing psy/psysh (v0.12.24): Extracting archive
+[0m[91m  - Installing laravel/tinker (v3.2.0): Extracting archive
+[0m[91m  - Installing laravel/ui (v4.6.3): Extracting archive
+[0m[91m  0/87 [>---------------------------]   0%[0m[91m
+ 18/87 [=====>----------------------]  20%[0m[91m
+ 38/87 [============>---------------]  43%[0m[91m
+ 50/87 [================>-----------]  57%[0m[91m
+ 61/87 [===================>--------]  70%[0m[91m
+ 75/87 [========================>---]  86%[0m[91m
+ 80/87 [=========================>--]  91%[0m[91m
+ 87/87 [============================] 100%[0m[91m
+[0m[91m56 packages you are using are looking for funding.
+Use the `composer fund` command to find out more!
+[0m ---> Removed intermediate container 2c012e40954e
+ ---> 884059ee5d1f
+Step 18/23 : COPY . .
+ ---> 97b2ead1cb51
+Step 19/23 : COPY --from=assets /app/public/build ./public/build
+ ---> e06610c64436
+Step 20/23 : RUN composer dump-autoload --optimize --no-dev --no-interaction     && chown -R www-data:www-data storage bootstrap/cache
+ ---> Running in 34af906daa01
+Generating optimized autoload files
+[91m> Illuminate\Foundation\ComposerScripts::postAutoloadDump
+[0m[91m> @php artisan package:discover --ansi
+[0m
+  [37;44m INFO [39;49m Discovering packages.  
+
+  laravel/sanctum [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+  laravel/socialite [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+  laravel/tinker [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+  laravel/ui [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+  nesbot/carbon [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+  nunomaduro/termwind [90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m[90m.[39m [32;1mDONE[39;22m
+
+Generated optimized autoload files containing 6343 classes
+ ---> Removed intermediate container 34af906daa01
+ ---> 8c4680e25780
+Step 21/23 : EXPOSE 80
+ ---> Running in 0ebd782cbf6c
+ ---> Removed intermediate container 0ebd782cbf6c
+ ---> 0d5dc43dfc44
+Step 22/23 : HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3     CMD curl -fsS -o /dev/null "http://127.0.0.1:${PORT:-80}/" || exit 1
+ ---> Running in afddc63557dd
+ ---> Removed intermediate container afddc63557dd
+ ---> 1eda93a12757
+Step 23/23 : CMD ["sh", "-c", "sed -ri \"s/^Listen [0-9]+/Listen ${PORT:-80}/\" /etc/apache2/ports.conf && sed -ri \"s/:[0-9]+>/:${PORT:-80}>/\" /etc/apache2/sites-available/000-default.conf && exec apache2-foreground"]
+ ---> Running in 6ccf53fb9d29
+ ---> Removed intermediate container 6ccf53fb9d29
+ ---> 511b54e25fdb
+Successfully built 511b54e25fdb
+Successfully tagged foodsy:step2-local

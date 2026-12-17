@@ -1,0 +1,21 @@
+# BOZZA NON INSTALLATA (sessione 7, 2026-12-06). Responsabile UNICO di `foodsy:cron` dopo il cutover su Hetzner.
+# Da installare SOLO nello stesso passo in cui si disattivano il workflow GitHub `demo-cron` e il cron Northflank
+# (piano 30.4 e sezione 31.5). Mai attivo insieme a loro.
+#
+# Esegue il comando giornaliero dell'app dal contenitore già in esecuzione (`exec`, non `run`: nessun contenitore nuovo).
+# NON chiama `schedule:run`: lo scheduler Laravel non gira mai nel contenitore. Il lock `foodsy:demo:lock` e i guardrail
+# restano dentro `foodsy:cron`, invariati.
+[Unit]
+Description=Foodsy daily demo cron (foodsy:cron), single owner on the Hetzner host
+Documentation=file:///srv/foodsy/app/ROLLBACK_AND_DATA.md
+Wants=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+User=foodsy
+WorkingDirectory=/srv/foodsy/app
+ExecStart=/usr/bin/docker compose --project-directory /srv/foodsy/app -f /srv/foodsy/app/docker-compose.prod.yml --env-file /srv/foodsy/config/compose.env --env-file /srv/foodsy/deploy.env exec -T app php artisan foodsy:cron
+TimeoutStartSec=30min
+# un solo avvio alla volta anche se il timer scatta due volte
+SuccessExitStatus=0

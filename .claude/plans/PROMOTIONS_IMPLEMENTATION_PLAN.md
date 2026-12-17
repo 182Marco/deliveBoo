@@ -282,7 +282,14 @@
   **Scostamento**: nessuna notice `promoEnded` lato server (il carrello non ha memoria del prezzo mostrato prima): la spiegazione è la
   `hint` `ends_before_departure` del preventivo e, al pagamento, `errors.total` (step 13); il sito mostrerà la notice confrontando i totali.
   `PromotionCartTest` (6); suite 570 passati.
-- [ ] 15. Menu, catalogo e `GET /api/deals` + test
+- [x] 15. Menu, catalogo e `GET /api/deals` + test — 2026-12-17, su `main`.
+  `App\Promotions\Deals` (lettura sola, sulla partenza predefinita di ogni locale con calendario e segmenti del motore):
+  `label` neutra («-20%», «-€5.00», «€9.50»; la frase in 5 lingue è `PromotionSummary`, step 16), `candidates`, `shape`, `best`, `home`,
+  `forRestaurant`. `restaurantsMenu/{slug}?at=` → `promotions` (anche `locked`, `for_you`, `valid_now`, calendario) e `promo` per piatto
+  (`list_price`, `price`, `discount`: prezzo di una porzione da sola, quindi le promo con minimo restano solo nell'elenco).
+  `deal` (migliore non bloccata) su `restaurantsTopRated` e `restaurants/{ids}`; **non** sulla ricerca dell'header (solo suggerimenti).
+  `GET /api/deals` (`Api\DealController`, `throttle:60,1,deals`, `deals_limit` in `config/promotions.php`): una per locale, ordine
+  per te → valide ora → % maggiore → `rating_score` → id. `PromotionMenuTest` (5), `DealsTest` (5); suite 580 passati.
 
 **Fase C — Interfacce** (nessuno step iniziato)
 - [ ] 16. Area partner: elenco e azioni + test

@@ -1,0 +1,12 @@
+# Installed as /etc/systemd/system/foodsy-release.service (by the owner, once). One release check, root.
+[Unit]
+Description=Foodsy release check (pull the release manifest from GHCR, deploy the digest)
+Wants=docker.service network-online.target
+After=docker.service network-online.target
+RequiresMountsFor=/srv/data
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/foodsy/pull.env
+ExecStart=/srv/foodsy/bin/pull_release.sh
+TimeoutStartSec=45min

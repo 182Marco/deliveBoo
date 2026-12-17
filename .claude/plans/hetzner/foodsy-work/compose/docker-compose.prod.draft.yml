@@ -1,0 +1,86 @@
+# BOZZA (sessione 8, 2026-12-06) del compose di produzione di Foodsy su Hetzner. NON usata, NON nel repository.
+# Nessun avvio, nessun deploy, nessun Volume inizializzato da questo file.
+#
+# Variabili (mai scritte qui; preflight.sh le controlla prima di ogni avvio):
+#   FOODSY_IMAGE          immagine applicativa PER DIGEST: ghcr.io/<owner>/foodsy@sha256:<64 hex>
+#   MYSQL_ROOT_PASSWORD   password root MySQL (file segreto sul server, mai nel repository)
+#   MYSQL_PASSWORD        password dell'utente applicativo
+#   FOODSY_DATA_DIR       radice di Foodsy sul Volume (default /srv/data/foodsy; sottocartelle mysql, storage, backups)
+#   FOODSY_ENV_FILE       .env di produzione FUORI dal repository (default /srv/foodsy/config/.env, 600)
+#
+# Regole:
+# - nessuna porta pubblicata: l'app è raggiungibile solo dal proxy condiviso (progetto `edge`) con l'alias `foodsy-app`
+#   sulla rete esterna `edge`; MySQL resta solo su `foodsy_net`;
+# - i dati sono bind mount sotto FOODSY_DATA_DIR: il Volume è montato dal server (deploy/host di NetflixScout, stessa
+#   regola: Docker parte solo dopo il mount); questo file non crea, non formatta, non inizializza nulla;
+# - storage/ appartiene a uid 33 (www-data) SOLO quella directory: prepare_dirs.sh lo fa, dry-run di default;
+# - nessuno scheduler nel container: foodsy:cron è un timer systemd sull'host (systemd/), mai schedule:run;
+# - nessuna migrazione, seed o demo-install all'avvio.
+
+name: foodsy
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  db:
+    image: mysql:8.4@sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5
+    restart: unless-stopped
+    mem_limit: 1g
+    command: --innodb-buffer-pool-size=512M
+    logging: *logging
+    environment:
+      MYSQL_DATABASE: foodsy
+      MYSQL_USER: foodsy
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?set MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD}
+    volumes:
+      - type: bind
+        source: ${FOODSY_DATA_DIR:-/srv/data/foodsy}/mysql
+        target: /var/lib/mysql
+    networks: [foodsy_net]
+    healthcheck:
+      # CMD-SHELL: la forma exec non espande la variabile della password root
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  app:
+    image: ${FOODSY_IMAGE:?set FOODSY_IMAGE to an image pinned by digest (ghcr.io/...@sha256:...)}
+    restart: unless-stopped
+    mem_limit: 768m
+    logging: *logging
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - ${FOODSY_ENV_FILE:-/srv/foodsy/config/.env}
+    environment:
+      DB_CONNECTION: mysql
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_DATABASE: foodsy
+      DB_USERNAME: foodsy
+      DB_PASSWORD: ${MYSQL_PASSWORD:?set MYSQL_PASSWORD}
+    volumes:
+      # immagini caricate dagli utenti: persistenti, fuori dall'immagine. Solo questa directory è di uid 33.
+      - type: bind
+        source: ${FOODSY_DATA_DIR:-/srv/data/foodsy}/storage
+        target: /var/www/html/storage
+    networks:
+      foodsy_net: {}
+      edge:
+        aliases: [foodsy-app]
+    # HEALTHCHECK dell'immagine (home "/", vedi Dockerfile): non ripetuto qui
+
+networks:
+  foodsy_net:
+    driver: bridge
+  edge:
+    external: true
+    name: edge

@@ -1,0 +1,8 @@
+ Container foodsy-step3-db-1 Running 
+ Container foodsy-step3-db-1 Waiting 
+ Container foodsy-step3-db-1 Healthy 
+ Container foodsy-step3-app-run-7a4a46de93d1 Creating 
+ Container foodsy-step3-app-run-7a4a46de93d1 Created 
+Installing the demo: profile test, as of 2026-12-05, epoch 2024-02-01.
+Demo installed in 18.4 s: 62 users, 21 restaurants, 195 plates, 180 orders, 60 reviews.
+install-exit=0

@@ -1,0 +1,13 @@
+# BOZZA NON INSTALLATA. Stessa ora dello scheduler Laravel di routes/console.php: 04:23, fuso Europe/Zurich.
+[Unit]
+Description=Run foodsy:cron daily at 04:23 Europe/Zurich (single owner)
+
+[Timer]
+OnCalendar=*-*-* 04:23:00 Europe/Zurich
+# nessun recupero delle esecuzioni perse: un recupero tardivo in parallelo al cutover sarebbe un secondo responsabile
+Persistent=false
+AccuracySec=1min
+Unit=foodsy-cron.service
+
+[Install]
+WantedBy=timers.target

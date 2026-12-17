@@ -1,0 +1,22 @@
+Due: refresh, prune, daily upkeep.
+Demo refreshed in 1.2 s: 1 days, 0 orders, 0 customers, 0 reviews, 0 replies, 45 closed.
+
+   INFO  No prunable [App\Cart] records found.  
+
+  visitors    skipped: Visitor cleanup is switched off (DEMO_VISITOR_CLEANUP=false).
+  aggregates  71 closed months (0 already frozen), 3637 rows
+  freeze      35 months before 2023-12 (2021-01 … 2023-11)
+  pruning     12 months, 0 orders, 0 lines, 0 reviews
+  size        118.9 MB
+  stats_monthly: 4 MB of free pages (OPTIMIZE TABLE by hand)
+  users: 4 MB of free pages (OPTIMIZE TABLE by hand)
+  ok   recent_orders      orders today/yesterday/before: 0/71/94
+  ok   every_place        33 of 33 places sold in 14 days
+  ok   customer_mix       501 regular, 3901 lapsed customer-place pairs
+  ok   mario              1 regular, 4 lapsed, 28 never tried
+  ok   reviews_to_answer  110 reviews without reply in 7 days
+  ok   to_moderate        7 inappropriate reviews visible in 90 days
+  ok   no_future          0 demo orders after now
+  ok   recent_stats       1944 paid orders in 30 days
+Demo maintained.
+Cron done in 15.2 s.

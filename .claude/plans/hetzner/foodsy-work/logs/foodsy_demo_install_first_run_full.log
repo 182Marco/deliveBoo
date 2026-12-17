@@ -1,0 +1,6 @@
+exit=0
+( docker run --rm --network foodsy-step1-net --env-file  foodsy:step1-local  )  0,05s user 0,02s system 0% cpu 25:50,97 total
+Installing the demo: profile public, as of 2026-12-05, epoch 2024-02-01.
+Demo installed in 1549.8 s: 10554 users, 208 restaurants, 5389 plates, 59902 orders, 46371 reviews.
+
+[exited with code 0]
