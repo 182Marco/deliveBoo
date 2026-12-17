@@ -1662,3 +1662,24 @@
     font-weight: var(--weight-bold);
     cursor: pointer;
 }
+
+/* offers of an order (partner order detail) */
+.adm-offers {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding-top: var(--space-3);
+}
+
+.adm-offer {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+    font-size: var(--text-sm);
+    color: var(--ink-soft);
+}
+
+.adm-offer--saving {
+    color: var(--olive);
+    font-weight: var(--weight-bold);
+}

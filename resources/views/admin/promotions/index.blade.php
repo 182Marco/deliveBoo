@@ -76,6 +76,7 @@
                                     <button class="ui-btn ui-btn--primary ui-btn--sm" type="submit">{{ $r($promotion->status === 'paused' ? 'action.resume' : 'action.activate') }}</button>
                                 </form>
                             @endif
+                        <a class="ui-btn ui-btn--outline ui-btn--sm" href="{{ route('admin.promotions.results', $promotion->id) }}">{{ $r('results.action') }}</a>
                         <a class="ui-btn ui-btn--outline ui-btn--sm" href="{{ route('admin.promotions.edit', $promotion->id) }}">{{ $r('action.edit') }}</a>
                         <form class="adm-inline-form" method="POST" action="{{ route('admin.promotions.duplicate', $promotion->id) }}">@csrf
                             <button class="ui-btn ui-btn--outline ui-btn--sm" type="submit">{{ $r('action.duplicate') }}</button>

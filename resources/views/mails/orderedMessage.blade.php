@@ -37,6 +37,20 @@
                                 <tr>
                                     <td style="padding:0 20px 16px; font-family:Arial, Helvetica, sans-serif; font-size:16px; color:#1c1a17;">{{ $contact['customer_address'] }}</td>
                                 </tr>
+                                @if (($contact['discount'] ?? 0) > 0)
+                                    <tr>
+                                        <td style="padding:14px 20px 0; border-top:1px dashed #d5cbbb; font-family:Arial, Helvetica, sans-serif; font-size:15px; color:#4a453e;">
+                                            {{ __('mail.order.subtotal') }}
+                                            <span style="float:right;">€{{ number_format((float) $contact['subtotal'], 2) }}</span>
+                                        </td>
+                                    </tr>
+                                    <tr>
+                                        <td style="padding:6px 20px 14px; font-family:Arial, Helvetica, sans-serif; font-size:15px; font-weight:bold; color:#4f6b3a;">
+                                            {{ __('mail.order.offers') }}
+                                            <span style="float:right;">−€{{ number_format((float) $contact['discount'], 2) }}</span>
+                                        </td>
+                                    </tr>
+                                @endif
                                 <tr>
                                     <td style="padding:14px 20px 18px; border-top:1px dashed #d5cbbb; font-family:Arial, Helvetica, sans-serif; font-size:16px; color:#1c1a17;">
                                         <strong>{{ __('mail.order.totalPaid') }}</strong>

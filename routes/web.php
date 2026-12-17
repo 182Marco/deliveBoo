@@ -77,6 +77,7 @@ Route::prefix('admin')
             Route::get('promotions/edit/{id}', 'edit')->whereNumber('id')->name('promotions.edit');
             Route::put('promotions/{id}', 'update')->whereNumber('id')->name('promotions.update');
             Route::get('promotions/reach/{slug}', 'reach')->name('promotions.reach');
+            Route::get('promotions/results/{id}', 'results')->whereNumber('id')->name('promotions.results');
             Route::post('promotions/{id}/duplicate', 'duplicate')->whereNumber('id')->name('promotions.duplicate');
             Route::post('promotions/{id}/pause', 'pause')->whereNumber('id')->name('promotions.pause');
             Route::post('promotions/{id}/resume', 'resume')->whereNumber('id')->name('promotions.resume');

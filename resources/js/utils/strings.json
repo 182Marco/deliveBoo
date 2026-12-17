@@ -718,7 +718,9 @@
                 "sandbox": { "en": "Braintree sandbox", "it": "Braintree sandbox", "de": "Braintree-Sandbox", "fr": "Sandbox Braintree", "es": "Sandbox de Braintree" },
                 "fake": { "en": "Demo payment (offline)", "it": "Pagamento demo (offline)", "de": "Demo-Zahlung (offline)", "fr": "Paiement de démonstration (hors ligne)", "es": "Pago de demostración (sin conexión)" },
                 "demo": { "en": "Demo data", "it": "Dati demo", "de": "Demodaten", "fr": "Données de démonstration", "es": "Datos de demostración" }
-            }
+            },
+            "subtotal": { "en": "Subtotal", "it": "Subtotale", "de": "Zwischensumme", "fr": "Sous-total", "es": "Subtotal" },
+            "offers": { "en": "Offers", "it": "Offerte", "de": "Angebote", "fr": "Offres", "es": "Ofertas" }
         },
         "plates": {
             "heading": { "en": "Your dishes", "it": "I tuoi piatti", "de": "Deine Gerichte", "fr": "Vos plats", "es": "Tus platos" },
@@ -1212,6 +1214,30 @@
                     "special": { "en": "Special price on a dish", "it": "Prezzo speciale su un piatto", "de": "Sonderpreis auf ein Gericht", "fr": "Prix spécial sur un plat", "es": "Precio especial en un plato" },
                     "lunch": { "en": "Weekday lunch −15%", "it": "Pranzo feriale −15%", "de": "Mittagstisch Mo–Fr −15 %", "fr": "Déjeuner en semaine −15 %", "es": "Almuerzo entre semana −15%" }
                 }
+            },
+            "results": {
+                "title": { "en": "Results", "it": "Risultati", "de": "Ergebnisse", "fr": "Résultats", "es": "Resultados" },
+                "action": { "en": "Results", "it": "Risultati", "de": "Ergebnisse", "fr": "Résultats", "es": "Resultados" },
+                "empty": { "en": "Nobody has used this promotion yet.", "it": "Nessuno ha ancora usato questa promozione.", "de": "Diese Aktion wurde noch nicht genutzt.", "fr": "Personne n'a encore utilisé cette promotion.", "es": "Nadie ha usado todavía esta promoción." },
+                "uses": { "en": "Uses", "it": "Utilizzi", "de": "Einlösungen", "fr": "Utilisations", "es": "Usos" },
+                "customers": { "en": "Different customers", "it": "Clienti diversi", "de": "Verschiedene Kunden", "fr": "Clients différents", "es": "Clientes distintos" },
+                "discount": { "en": "Discounts given", "it": "Sconti concessi", "de": "Gewährte Rabatte", "fr": "Réductions accordées", "es": "Descuentos concedidos" },
+                "gross": { "en": "Value of the orders with this promotion", "it": "Valore degli ordini con questa promozione", "de": "Wert der Bestellungen mit dieser Aktion", "fr": "Valeur des commandes avec cette promotion", "es": "Valor de los pedidos con esta promoción" },
+                "grossHint": { "en": "Before the discount. Not the revenue the promotion generated: without a control group that cannot be measured.", "it": "Prima dello sconto. Non è il ricavo generato dalla promozione: senza un gruppo di controllo non si può misurare.", "de": "Vor dem Rabatt. Nicht der durch die Aktion erzielte Umsatz: ohne Kontrollgruppe nicht messbar.", "fr": "Avant la réduction. Ce n'est pas le chiffre d'affaires généré : sans groupe témoin, impossible à mesurer.", "es": "Antes del descuento. No son los ingresos generados: sin grupo de control no se puede medir." },
+                "paid": { "en": "Collected", "it": "Incassato", "de": "Eingenommen", "fr": "Encaissé", "es": "Cobrado" },
+                "rate": { "en": "Real discount rate", "it": "Sconto reale medio", "de": "Tatsächlicher Rabattsatz", "fr": "Taux de réduction réel", "es": "Descuento real medio" },
+                "rateHint": { "en": "Discount over the value it acted on.", "it": "Sconto sul valore a cui si è applicato.", "de": "Rabatt auf den Wert, auf den er wirkte.", "fr": "Réduction sur la valeur concernée.", "es": "Descuento sobre el valor al que se aplicó." },
+                "averageWith": { "en": "Average order with it", "it": "Scontrino medio con la promo", "de": "Ø Bestellung damit", "fr": "Panier moyen avec", "es": "Pedido medio con ella" },
+                "averageWithout": { "en": "Average order without it", "it": "Scontrino medio senza la promo", "de": "Ø Bestellung ohne", "fr": "Panier moyen sans", "es": "Pedido medio sin ella" },
+                "averageHint": { "en": "Descriptive: same restaurant and days, customers not drawn at random.", "it": "Descrittivo: stesso locale e giorni, clienti non scelti a caso.", "de": "Beschreibend: gleiches Restaurant und gleiche Tage, Kunden nicht zufällig gewählt.", "fr": "Descriptif : même restaurant et mêmes jours, clients non tirés au sort.", "es": "Descriptivo: mismo local y días, clientes no elegidos al azar." },
+                "newCustomers": { "en": "New customers", "it": "Clienti nuovi", "de": "Neue Kunden", "fr": "Nouveaux clients", "es": "Clientes nuevos" },
+                "newHint": { "en": "Their first order at this restaurant.", "it": "Il loro primo ordine in questo locale.", "de": "Ihre erste Bestellung in diesem Restaurant.", "fr": "Leur première commande dans ce restaurant.", "es": "Su primer pedido en este local." },
+                "returning": { "en": "Came back within 30 days", "it": "Tornati entro 30 giorni", "de": "Innerhalb von 30 Tagen zurück", "fr": "Revenus sous 30 jours", "es": "Volvieron en 30 días" },
+                "returningHint": { "en": "Logged-in customers, only orders older than 30 days.", "it": "Clienti con account, solo ordini di oltre 30 giorni fa.", "de": "Kunden mit Konto, nur Bestellungen älter als 30 Tage.", "fr": "Clients connectés, uniquement les commandes de plus de 30 jours.", "es": "Clientes con cuenta, solo pedidos de más de 30 días." },
+                "budget": { "en": "Budget used", "it": "Budget usato", "de": "Budget verbraucht", "fr": "Budget utilisé", "es": "Presupuesto usado" },
+                "limit": { "en": "Uses of the limit", "it": "Utilizzi del limite", "de": "Einlösungen des Limits", "fr": "Utilisations de la limite", "es": "Usos del límite" },
+                "byWeekday": { "en": "Uses by day", "it": "Utilizzi per giorno", "de": "Einlösungen pro Tag", "fr": "Utilisations par jour", "es": "Usos por día" },
+                "busiestHour": { "en": "Busiest hour: :hour", "it": "Ora più frequente: :hour", "de": "Meistgenutzte Stunde: :hour", "fr": "Heure la plus fréquente : :hour", "es": "Hora más frecuente: :hour" }
             }
         }
     },
@@ -1638,7 +1664,9 @@
             "deliveringTo": { "en": "Delivering to", "it": "Consegna a", "de": "Lieferung an", "fr": "Livraison à", "es": "Entrega en" },
             "totalPaid": { "en": "Total paid", "it": "Totale pagato", "de": "Bezahlt gesamt", "fr": "Total payé", "es": "Total pagado" },
             "cta": { "en": "Order again on Foodsy", "it": "Ordina di nuovo su Foodsy", "de": "Wieder bei Foodsy bestellen", "fr": "Commander à nouveau sur Foodsy", "es": "Vuelve a pedir en Foodsy" },
-            "footer": { "en": "Good food, beautifully delivered.", "it": "Buon cibo, consegnato con cura.", "de": "Gutes Essen, liebevoll geliefert.", "fr": "La bonne cuisine, livrée avec soin.", "es": "Buena comida, entregada con mimo." }
+            "footer": { "en": "Good food, beautifully delivered.", "it": "Buon cibo, consegnato con cura.", "de": "Gutes Essen, liebevoll geliefert.", "fr": "La bonne cuisine, livrée avec soin.", "es": "Buena comida, entregada con mimo." },
+            "subtotal": { "en": "Subtotal", "it": "Subtotale", "de": "Zwischensumme", "fr": "Sous-total", "es": "Subtotal" },
+            "offers": { "en": "Offers", "it": "Offerte", "de": "Angebote", "fr": "Offres", "es": "Ofertas" }
         }
     },
     "api": {

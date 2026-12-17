@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Analytics\PromotionMetrics;
 use App\Http\Requests\StorePromotionRequest;
 use App\Plate;
 use App\Promotion;
@@ -115,6 +116,22 @@ class PromotionController extends Controller
         });
 
         return $this->saved($request, $promotion->fresh(['restaurant', 'targets']), $payload['activate']);
+    }
+
+    // GET promotions/results/{id}: what the promotion did (App\Analytics\PromotionMetrics)
+    public function results(Request $request, int $id): View
+    {
+        $promotion = Promotion::with('restaurant')->findOrFail($id);
+        if ($request->user()->cannot('manage', $promotion)) {
+            return view('admin.notYours.promotion');
+        }
+
+        return view('admin.promotions.results', [
+            'promotion' => $promotion,
+            'restaurant' => $promotion->restaurant,
+            'metrics' => PromotionMetrics::forPromotion($promotion),
+            'sentence' => PromotionSummary::sentence($promotion->load('targets')),
+        ]);
     }
 
     // GET promotions/reach/{slug}: the customers each segment reaches in this restaurant and the spend thresholds, numbers only

@@ -75,6 +75,20 @@
                     </li>
                 @endforeach
             </ul>
+            @if ($data->discount > 0)
+                <dl class="adm-offers">
+                    <div class="adm-offer">
+                        <dt>{{ __('partner.orders.subtotal') }}</dt>
+                        <dd class="ui-price">€{{ number_format($data->subtotal, 2) }}</dd>
+                    </div>
+                    @foreach ($data->redemptions()->with('promotion:id,name')->get() as $redemption)
+                        <div class="adm-offer adm-offer--saving">
+                            <dt>{{ __('partner.orders.offers') }} · {{ $redemption->promotion?->name }}</dt>
+                            <dd class="ui-price">−€{{ number_format($redemption->discount, 2) }}</dd>
+                        </div>
+                    @endforeach
+                </dl>
+            @endif
             <p class="adm-total">
                 <span>{{ __('partner.orders.totalPaid') }}</span>
                 <span class="adm-total-amount ui-price">€{{ number_format($data->price, 2) }}</span>
