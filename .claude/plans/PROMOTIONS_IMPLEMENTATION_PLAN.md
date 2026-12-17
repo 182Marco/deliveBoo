@@ -329,7 +329,14 @@
   in `OrderSummary`/`Cart`); nessuna hint «programma per le 18:00» (il motore non la produce); la ricevuta di successo non mostra lo
   sconto (il Transaction ID resta); nessuna notice `promoEnded` (vedi step 14: basta `errors.total` + hint). `promotionBag.spec.js` (8);
   Vitest 474/474, PHP 599, build ok.
-- [ ] 21. Risultati delle campagne (`PromotionMetrics`, anche oltre 36 mesi tramite aggregati), ordine partner, email
+- [x] 21. Risultati delle campagne, ordine partner, email — 2026-12-17, su `main` (parte «oltre 36 mesi» rinviata allo step 22).
+  `App\Analytics\PromotionMetrics::forPromotion` (utilizzi `paid` su ordini `OrderMetrics::GROSS`; clienti distinti, sconti, valore degli
+  ordini «con la promo» mai chiamato ricavo, tasso reale = sconti/`eligible_subtotal`, scontrino con/senza (descrittivo), nuovi clienti da
+  `first_order`, ritorni entro 30 giorni solo per ordini più vecchi di 30 giorni, budget e limite usati, utilizzi per giorno e ora di
+  Zurigo), pagina `promotions/results/{id}` (`<x-platform.kpi>`, barre per giorno), bottone «Risultati» nell'elenco, dettaglio ordine partner
+  con subtotale e offerte, mail di conferma con subtotale e sconto. **Scostamenti**: nessuna cache (query per promo, poche righe); gli
+  aggregati oltre i 36 mesi (`promotion_stats`) li scrive lo step 22 con `Campaigns`/`maintain`, finché non ci sono i risultati leggono solo il
+  dettaglio; nessun grafico a ore (solo l'ora più frequente). `PromotionMetricsTest` (7); suite 606 passati.
 
 **Fase D — Campagne demo, verifica, deploy e documentazione** (nessuno step iniziato)
 - [ ] 22. `App\Demo\Campaigns`: calendario, applicazione reversibile allo storico demo, continuità, aggregati delle campagne
