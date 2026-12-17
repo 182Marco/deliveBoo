@@ -380,3 +380,68 @@ class Backup(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DemoCronScript(unittest.TestCase):
+    """foodsy_cron.sh with a fake `docker`: it runs foodsy:cron in the app container, never during a release."""
+
+    CRON = SCRIPTS / "foodsy_cron.sh"
+
+    def setUp(self):
+        self.tmp = pathlib.Path(tempfile.mkdtemp())
+        (self.tmp / "docker-compose.prod.yml").write_text("name: foodsy\n", encoding="utf-8")
+        (self.tmp / "deploy.env").write_text("APP_IMAGE=x\n", encoding="utf-8")
+        self.log = self.tmp / "docker.log"
+        fake = self.tmp / "bin"
+        fake.mkdir()
+        docker = fake / "docker"
+        docker.write_text(f"#!/usr/bin/env bash\necho \"$*\" >> '{self.log}'\nexit ${{FAKE_EXIT:-0}}\n", encoding="utf-8")
+        os.chmod(docker, 0o755)
+        if not shutil.which("flock"):  # macOS has no flock: a fake that always gets the lock lets the other tests run
+            flock = fake / "flock"
+            flock.write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
+            os.chmod(flock, 0o755)
+        self.env = {
+            **os.environ,
+            "PATH": f"{fake}:{os.environ['PATH']}",
+            "FOODSY_ROOT": str(self.tmp),
+            "FOODSY_COMPOSE_FILE": str(self.tmp / "docker-compose.prod.yml"),
+            "FOODSY_DEPLOY_ENV": str(self.tmp / "deploy.env"),
+            "FOODSY_LOCK_FILE": str(self.tmp / "release.lock"),
+        }
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def run_cron(self, **extra):
+        return subprocess.run(["bash", str(self.CRON)], capture_output=True, text=True,
+                              env={**self.env, **extra}, timeout=60)
+
+    def test_it_runs_foodsy_cron_in_the_app_container_without_a_tty(self):
+        result = self.run_cron()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("exec -T app php artisan foodsy:cron", self.log.read_text(encoding="utf-8"))
+
+    def test_the_exit_code_of_artisan_is_returned(self):
+        self.assertEqual(self.run_cron(FAKE_EXIT="1").returncode, 1)
+
+    @unittest.skipUnless(shutil.which("flock"), "flock is not installed (Linux only)")
+    def test_it_does_nothing_while_a_release_holds_the_lock(self):
+        holder = subprocess.Popen(["flock", str(self.tmp / "release.lock"), "sleep", "5"])
+        try:
+            import time
+            time.sleep(0.5)
+            result = self.run_cron()
+        finally:
+            holder.kill()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("release is in progress", result.stdout)
+        self.assertFalse(self.log.exists())
+
+    def test_the_timer_runs_daily_in_zurich_time_and_catches_up(self):
+        timer = (REPO / "deploy/host/foodsy-cron.timer").read_text(encoding="utf-8")
+        self.assertIn("Europe/Zurich", timer)
+        self.assertIn("Persistent=true", timer)
+        service = (REPO / "deploy/host/foodsy-cron.service").read_text(encoding="utf-8")
+        self.assertIn("/srv/foodsy/scripts/foodsy_cron.sh", service)
+        self.assertNotIn("down", service)
