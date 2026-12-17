@@ -87,6 +87,11 @@ class Restaurant extends Model
         return $this->hasMany(Order::class);
     }
 
+    public function promotions(): HasMany
+    {
+        return $this->hasMany(Promotion::class);
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

@@ -7,10 +7,11 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Fillable(['price', 'customer_name', 'customer_lastName', 'customer_email', 'customer_phone', 'customer_address', 'restaurant_id'])]
-// status, payment_driver, transaction_id, payment_error, user_id and scheduled_for are not fillable on purpose:
+// status, payment_driver, transaction_id, payment_error, user_id, scheduled_for, subtotal and discount are not fillable on purpose:
 // only the payment flow (Api\OrderController) writes them (user_id from the session, never from the client;
 // scheduled_for checked against the opening hours, App\Restaurants\OpeningSchedule)
 class Order extends Model
@@ -31,6 +32,9 @@ class Order extends Model
         return [
             // DECIMAL on MySQL is read as a string
             'price' => 'float',
+            // before the discounts (null = an order made before the promotions: same as price) and the discount taken off
+            'subtotal' => 'float',
+            'discount' => 'float',
             'delivered_at' => 'datetime',
             // null = leaves as soon as it is paid (.claude/plans/PIANO_PARTENZA_ORDINI.md)
             'scheduled_for' => 'datetime',
@@ -65,6 +69,11 @@ class Order extends Model
     }
 
     // the customer's review of this order (one at most)
+    public function redemptions(): HasMany
+    {
+        return $this->hasMany(PromotionRedemption::class);
+    }
+
     public function review(): HasOne
     {
         return $this->hasOne(Review::class);
