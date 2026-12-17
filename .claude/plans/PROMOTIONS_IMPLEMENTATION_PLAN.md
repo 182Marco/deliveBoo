@@ -258,7 +258,16 @@
   Il motore **non legge il DB**: i segmenti del cliente (`Audience`, step 12) e gli utilizzi per cliente gli arrivano già calcolati.
   Verifica: 33 test nuovi, suite 538 passati. Scelte: un ordine vince su righe non cumulabili solo se sconta di più; promo
   su piatti non cumulabile + promo d'ordine cumulabile → solo l'ordine (con le righe cumulabili).
-- [ ] 12. Segmenti `Audience` + comando `foodsy:segment-examples` + test sui dati
+- [x] 12. Segmenti `Audience` + comando `foodsy:segment-examples` + test sui dati — 2026-12-17, su `main`.
+  `App\Promotions\Audience` (profilo per ristorante con una query aggregata, `qualifier()` per il motore, `segmentsOf`,
+  `counts`, `examples` solo con `demo_key`, `spendCutoffs` in cache) e comando `foodsy:segment-examples {slug?} {--customer=}
+  {--limit=}`. Il motore accetta ora anche il qualifier al posto della lista di segmenti (rispetta le soglie di ogni promo).
+  **Misura sul seed `full`** (SQLite in Docker, as-of 2026-11-23, 33 locali di Federico, ora fissa 2026-11-30): regular min
+  98 / media 131, frequent 15 / 36, occasional 66 / 127, lapsed 202 / 264, top_spenders min 55 / 87, low_spenders 137 / 216:
+  identici alla tabella di §4.2, ogni segmento popolato in ogni locale. Il seed `full` in SQLite in Docker impiega ~8 min
+  (su MySQL ~1,5). Test: `AudienceTest` (13) e `SegmentExamplesCommandTest` (3); suite 554 passati, 1 saltato. Nota: un
+  test esistente (`CustomerOrdersTest`, «my orders is paginated…») è fallito una volta in una corsa completa e poi mai più,
+  da solo e nelle corse successive: probabile instabilità già presente, da tenere d'occhio.
 - [ ] 13. Ordine: `Api\OrderController`, utilizzi, `expected_total` + test
 - [ ] 14. Carrello: `pricing`, parametro `at`, preventivo + test
 - [ ] 15. Menu, catalogo e `GET /api/deals` + test
