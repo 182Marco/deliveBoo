@@ -99,6 +99,39 @@ class OpeningSchedule
         return array_map(fn ($date, $daySlots) => ['date' => $date, 'slots' => $daySlots], array_keys($days), $days);
     }
 
+    /**
+     * When an order leaves (.claude/plans/PIANO_PARTENZA_ORDINI.md), the only rule: null = at once (the restaurant is
+     * open), the next opening when it is closed, or the time chosen by the customer when it is within 7 days and the
+     * restaurant is open then (false = the chosen time is refused). A chosen time already gone = the default.
+     */
+    public function departure(?string $chosen, CarbonImmutable $now): CarbonImmutable|false|null
+    {
+        if ($chosen !== null) {
+            $at = CarbonImmutable::parse($chosen)->utc()->startOfMinute();
+            if ($at > $now) {
+                return $at <= $now->addDays(self::DAYS_AHEAD) && $this->isOpenAt($at) ? $at : false;
+            }
+        }
+        $next = $this->nextOpening($now);
+
+        return $next === null || $next->equalTo($now) ? null : $next;
+    }
+
+    /**
+     * The moment the promotions are evaluated on (.claude/plans/PROMOTIONS_IMPLEMENTATION_PLAN.md §2.2): the departure
+     * of the order, always a real instant ($now when it leaves at once). Unlike departure(), a chosen time that is not
+     * valid is ignored and the default is used: the bag and the quote never fail on it, the payment does.
+     */
+    public function servedAt(?string $chosen, CarbonImmutable $now): CarbonImmutable
+    {
+        $departure = $this->departure($chosen, $now);
+        if ($departure === false) {
+            $departure = $this->departure(null, $now);
+        }
+
+        return $departure ?? $now;
+    }
+
     // [start, end] of every service starting on a local day from the day of $from to the day of $to
     private function intervals(CarbonInterface $from, CarbonInterface $to): array
     {

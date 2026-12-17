@@ -189,16 +189,6 @@ class OrderController extends Controller
      */
     private function departure(Restaurant $restaurant, ?string $chosen): CarbonImmutable|false|null
     {
-        $now = CarbonImmutable::now();
-        $hours = OpeningSchedule::of($restaurant);
-        if ($chosen !== null) {
-            $at = CarbonImmutable::parse($chosen)->utc()->startOfMinute();
-            if ($at > $now) {
-                return $at <= $now->addDays(OpeningSchedule::DAYS_AHEAD) && $hours->isOpenAt($at) ? $at : false;
-            }
-        }
-        $next = $hours->nextOpening($now);
-
-        return $next === null || $next->equalTo($now) ? null : $next;
+        return OpeningSchedule::of($restaurant)->departure($chosen, CarbonImmutable::now());
     }
 }
