@@ -80,6 +80,8 @@ final class Deals
             'id' => $p->id,
             'name' => $p->name,
             'label' => self::label($p),
+            // the sentence of the partner hub, in the language of the request
+            'summary' => PromotionSummary::sentence($p),
             'kind' => $p->kind,
             'scope' => $p->scope,
             'value' => $p->value,

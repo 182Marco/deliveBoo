@@ -35,6 +35,19 @@ const plateLogic = {
         price() {
             return formatPrice(this.plate.price);
         },
+        // a promotion on this dish (`promo` of the menu: price of one portion as on the menu); only while it can be ordered
+        onSale() {
+            return Boolean(this.plate.promo) && this.orderable;
+        },
+        salePrice() {
+            return formatPrice(this.plate.promo?.price);
+        },
+        // the badge: how much is saved on one portion, in euros or percent, taken from the prices the server computed
+        dealLabel() {
+            const { list_price: list, price } = this.plate.promo;
+            const percent = Math.round((1 - price / list) * 100);
+            return percent > 0 && percent < 100 ? `-${percent}%` : `-€${formatPrice(list - price)}`;
+        },
         // the API says whether it can be ordered now (availability and season); older payloads only have visible
         orderable() {
             return this.plate.orderable ?? Boolean(this.plate.visible);

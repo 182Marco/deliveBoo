@@ -19,4 +19,7 @@ const fetchTopRated = async () => (await axios.get("/api/restaurantsTopRated")).
 // departure times of the bag: { open, next_opening, timezone, days: [{ date, slots: [{ at, time }] }] }
 const fetchDepartures = async slug => (await axios.get(`/api/restaurants/${encodeURIComponent(slug)}/departures`)).data;
 
-export { fetchDepartures, fetchTypes, fetchRestaurantsByTypes, fetchRestaurantMenu, fetchTopRated, searchRestaurants };
+// the offers of the home page: { deals: [{ restaurant, deal }] }
+const fetchDeals = async () => (await axios.get("/api/deals")).data;
+
+export { fetchDeals, fetchDepartures, fetchTypes, fetchRestaurantsByTypes, fetchRestaurantMenu, fetchTopRated, searchRestaurants };

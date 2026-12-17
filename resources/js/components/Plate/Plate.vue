@@ -3,6 +3,7 @@
         <div class="dish-media">
             <FoodImage class="dish-photo" :src="plate.img" :alt="plate.name" />
             <span v-if="!orderable" class="dish-flag">{{ unavailableLabel }}</span>
+            <span v-else-if="plate.promo" class="ui-badge ui-badge--deal dish-deal">{{ dealLabel }}</span>
             <SaveButton class="dish-save" kind="plate" :id="plate.id" :name="plate.name" />
             <!-- customisation, top right (.claude/plans/PIANO_PERSONALIZZAZIONE.md): the pencil for a new version stays on top,
                  the versions in the bag come down below it, each with its pencil (change it) and a white stepper -->
@@ -66,7 +67,13 @@
         <div class="dish-body">
             <div class="dish-head">
                 <h3 class="dish-name">{{ plate.name }}</h3>
-                <span class="dish-price ui-price">€{{ price }}</span>
+                <span class="dish-prices">
+                    <span v-if="onSale" class="ui-price ui-price--was dish-was">
+                        <span class="ui-sr-only">{{ t("promo.was", { price: `€${price}` }) }}</span>
+                        <span aria-hidden="true">€{{ price }}</span>
+                    </span>
+                    <span class="dish-price ui-price">€{{ onSale ? salePrice : price }}</span>
+                </span>
             </div>
             <p class="dish-description">{{ plate.description }}</p>
             <p class="dish-ingredients">

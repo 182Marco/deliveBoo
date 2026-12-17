@@ -1,5 +1,6 @@
 export { canAddPlate, cartLines, countPortions, groupLines, linesCount, linesRestaurant, linesTotal, uniquePlates } from "./cart.js";
 export { createCartQueue, isNewerSnapshot, snapshotLines, withOverrides } from "./cartSync.js";
+export { loginHref } from "./auth.js";
 export { debounce } from "./debounce.js";
 export { formatPrice, formatRating } from "./format.js";
 export { pageWindow, toPagination } from "./pagination.js";

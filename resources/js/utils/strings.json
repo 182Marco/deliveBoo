@@ -446,6 +446,18 @@
             "loadError": { "en": "We could not load the reviews.", "it": "Non siamo riusciti a caricare le recensioni.", "de": "Wir konnten die Bewertungen nicht laden.", "fr": "Impossible de charger les avis.", "es": "No hemos podido cargar las reseñas." },
             "retry": { "en": "Try again", "it": "Riprova", "de": "Erneut versuchen", "fr": "Réessayer", "es": "Reintentar" },
             "noRating": { "en": "New on Foodsy", "it": "Novità su Foodsy", "de": "Neu bei Foodsy", "fr": "Nouveau sur Foodsy", "es": "Nuevo en Foodsy" }
+        },
+        "deals": {
+            "eyebrow": { "en": "Right now", "it": "Adesso", "de": "Gerade jetzt", "fr": "En ce moment", "es": "Ahora mismo" },
+            "title": { "en": "Offers", "it": "Offerte", "de": "Angebote", "fr": "Offres", "es": "Ofertas" },
+            "forYou": { "en": "For you", "it": "Per te", "de": "Für dich", "fr": "Pour vous", "es": "Para ti" },
+            "later": { "en": "Valid :when", "it": "Valida :when", "de": "Gültig :when", "fr": "Valable :when", "es": "Válida :when" }
+        },
+        "promo": {
+            "title": { "en": "Offers at this restaurant", "it": "Offerte in questo locale", "de": "Angebote in diesem Restaurant", "fr": "Offres dans ce restaurant", "es": "Ofertas en este local" },
+            "unlock": { "en": "Log in to unlock", "it": "Accedi per sbloccare", "de": "Anmelden zum Freischalten", "fr": "Connectez-vous pour débloquer", "es": "Inicia sesión para desbloquear" },
+            "later": { "en": "Valid :when", "it": "Valida :when", "de": "Gültig :when", "fr": "Valable :when", "es": "Válida :when" },
+            "was": { "en": "was :price", "it": "era :price", "de": "vorher :price", "fr": "avant :price", "es": "antes :price" }
         }
     },
     "partner": {

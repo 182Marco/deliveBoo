@@ -27,6 +27,7 @@
                             </span>
                         </div>
                     </router-link>
+                    <span v-if="rest.deal" class="ui-badge ui-badge--deal rest-deal">{{ rest.deal.label }}</span>
                     <!-- outside the link (no button inside an <a>), placed over the photo -->
                     <SaveButton class="rest-save" kind="restaurant" :id="rest.id" :name="rest.name" />
                 </li>

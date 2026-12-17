@@ -101,3 +101,9 @@
         display: flex;
     }
 }
+
+.fav-deal {
+    position: absolute;
+    bottom: var(--space-3);
+    left: var(--space-3);
+}

@@ -1,6 +1,7 @@
 <template>
     <div class="home">
         <Jumbotron />
+        <DealsSection />
         <Content />
         <TopRated />
         <section id="explore" class="explore" aria-labelledby="explore-title">

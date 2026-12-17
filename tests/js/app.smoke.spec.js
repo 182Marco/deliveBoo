@@ -24,6 +24,7 @@ const PAGE = (data) => ({ data, current_page: 1, last_page: 2, per_page: 4, tota
 function api(url) {
     if (url === "/api/types") return { data: { types: [{ id: 1, name: "Fast Food", img: "https://example.com/t.jpg" }] } };
     if (url === "/api/restaurantsTopRated") return { data: [REST] };
+    if (url === "/api/deals") return { data: { deals: [{ restaurant: REST, deal: { id: 1, label: "-20%", summary: "20% off on the whole menu", for_you: false, valid_now: true, served_at: "2030-01-01T10:00:00Z" } }] } };
     if (url.startsWith("/api/restaurantsMenu/")) return { data: { rating: { average: 4.2, count: 12 }, location: REST, types: ["Fast Food"], menu: PAGE([PLATE]) } };
     if (/^\/api\/restaurants\/[^/]+\/reviews$/.test(url)) return { data: REVIEWS };
     if (url.startsWith("/api/restaurants/")) return { data: PAGE([REST]) };
@@ -94,6 +95,7 @@ describe("every SPA route renders without Vue warnings", () => {
         expect(axios.get).toHaveBeenCalledWith("/api/types");
         expect(axios.get).toHaveBeenCalledWith("/api/restaurantsTopRated");
         expect(wrapper.text()).toContain("Mc Donald's");
+        expect(wrapper.find(".deals").text()).toContain("20% off on the whole menu");
         wrapper.unmount();
     });
 

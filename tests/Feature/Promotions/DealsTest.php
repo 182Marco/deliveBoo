@@ -40,6 +40,7 @@ class DealsTest extends TestCase
         $this->assertSame([$other->id, $bigger->id], array_column(array_column($deals, 'deal'), 'id'));
         $this->assertSame($b->slug, $deals[0]['restaurant']['slug']);
         $this->assertSame('-40%', $deals[0]['deal']['label']);
+        $this->assertSame('40% off on the whole menu', $deals[0]['deal']['summary']);
     }
 
     public function testAPromotionOfASegmentIsNotOfferedToGuests()

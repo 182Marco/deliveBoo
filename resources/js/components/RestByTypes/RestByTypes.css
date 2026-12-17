@@ -74,3 +74,10 @@
         grid-template-columns: repeat(4, minmax(0, 1fr));
     }
 }
+
+/* the best offer of the restaurant, over the photo (outside the link, like the heart) */
+.rest-deal {
+    position: absolute;
+    top: var(--space-3);
+    left: var(--space-3);
+}

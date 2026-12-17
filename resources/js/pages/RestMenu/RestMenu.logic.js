@@ -1,10 +1,10 @@
 import { mapActions, mapGetters, mapState } from "vuex";
-import { FoodImage, Icon, OrderSummary, PaginateEl, Plate, RestReviews, SaveButton, StarsBox, Warning } from "../../components";
+import { FoodImage, Icon, OrderSummary, PaginateEl, Plate, PromoStrip, RestReviews, SaveButton, StarsBox, Warning } from "../../components";
 import { currentLocale, formatPrice, t, whenLabel } from "../../utils";
 
 const restMenuLogic = {
     name: "RestMenu",
-    components: { FoodImage, Icon, OrderSummary, PaginateEl, Plate, RestReviews, SaveButton, StarsBox, Warning },
+    components: { FoodImage, Icon, OrderSummary, PaginateEl, Plate, PromoStrip, RestReviews, SaveButton, StarsBox, Warning },
     computed: {
         ...mapState(["restaurant", "menuPagination", "warn"]),
         ...mapGetters(["cartCount", "cartAmount"]),

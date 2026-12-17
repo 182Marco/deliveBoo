@@ -125,6 +125,12 @@
     white-space: nowrap;
 }
 
+.ui-price--was {
+    color: var(--ink-muted);
+    font-weight: var(--weight-medium);
+    text-decoration: line-through;
+}
+
 .ui-sr-only {
     position: absolute;
     width: 1px;
@@ -461,6 +467,12 @@
     color: var(--saffron-ink);
 }
 
+
+/* an offer: paprika with white text (AA), the one badge that asks for attention on a card */
+.ui-badge--deal {
+    background-color: var(--brand-strong);
+    color: var(--ink-inverse);
+}
 
 /* ---------- cards and panels ---------- */
 .ui-card {
