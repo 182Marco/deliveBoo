@@ -310,7 +310,14 @@
   istantanea tra i piatti (elenco con scroll); nome vuoto = frase del riepilogo. `PromotionFormTest` (10); suite 598 passati,
   build Vite ok, Vitest 457/458 (`plateOptions.spec.js` «white stepper» fallisce a volte in corsa completa e passa da solo: instabile).
 - [ ] 18. Verifica UX §6.4 (numeri annotati)
-- [ ] 19. Sito: home «Offerte», card ristorante, pagina ristorante, card piatto
+- [x] 19. Sito: offerte, card, `PromoStrip`, `Plate` — 2026-12-17, su `main`.
+  `ui-badge--deal`, `ui-price--was` (`ui.css`), `DealsSection` (home, dopo l'hero, nascosta senza offerte, rail sotto 1200 px e 4 colonne
+  sopra), badge `deal.label` su `RestByTypes` e `TopRated`, `PromoStrip` sotto i fatti del locale (`promotions` del menu; bloccata =
+  «Accedi per sbloccare» → `/login?back=`, helper `utils/auth.js`), `Plate` con prezzo barrato + prezzo promo + badge in %. Il `deal` e
+  le `promotions` portano `summary` (frase di `PromotionSummary` nella lingua della richiesta). Stringhe `site.deals.*`, `site.promo.*`.
+  **Scostamenti**: il menu non riceve ancora `at` (partenza scelta in borsa): le offerte della pagina sono sulla partenza predefinita;
+  nessuna frecce nella rail delle offerte. `tests/js/promotions.spec.js` (8) + smoke home; Vitest 466/466 (con `plateOptions.spec.js`
+  «adds the line…» instabile in corsa completa, passa da solo), PHP 598, build ok.
 - [ ] 20. Sito: borsa, checkout, ricevuta, «I miei ordini»
 - [ ] 21. Risultati delle campagne (`PromotionMetrics`, anche oltre 36 mesi tramite aggregati), ordine partner, email
 
