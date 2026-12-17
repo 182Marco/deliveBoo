@@ -11,6 +11,7 @@ use App\Restaurant;
 use App\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 // The results of a promotion (.claude/plans/PROMOTIONS_IMPLEMENTATION_PLAN.md §8, step 21): counted orders only, the
@@ -141,5 +142,26 @@ class PromotionMetricsTest extends TestCase
         $this->assertStringContainsString('−€2.00', $html);
         $plain = (new OrderedMessage(['customer_name' => 'A', 'customer_address' => 'x', 'price' => 8, 'subtotal' => null, 'discount' => 0]))->render();
         $this->assertStringNotContainsString('Subtotal', $plain);
+    }
+
+    public function testACampaignWhoseDetailIsGoneIsReadFromTheArchive()
+    {
+        $this->promo->demo_key = 'camp:test:0';
+        $this->promo->save();
+        DB::table('promotion_stats')->insert([
+            'promotion_key' => 'camp:test:0', 'promotion_id' => $this->promo->id, 'restaurant_id' => $this->rest->id, 'name' => 'Twenty off',
+            'type' => 'percent', 'redemptions' => 12, 'customers' => 9, 'new_customers' => 4, 'discount_total' => 30, 'gross_value' => 150,
+            'paid_value' => 120, 'status' => 'frozen', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $m = PromotionMetrics::forPromotion($this->promo);
+        $this->assertSame([12, 9, 4, 30.0, 0.2, true], [$m['uses'], $m['customers'], $m['new_customers'], $m['discount'], $m['rate'], $m['archived']]);
+        $this->actingAs($this->owner)->get(route('admin.promotions.results', $this->promo->id))->assertOk()->assertSee('only its totals are kept');
+    }
+
+    public function testTheFormWarnsAboutOtherActivePromotions()
+    {
+        $this->actingAs($this->owner)->get(route('admin.promotions.create', $this->rest->slug))->assertOk()
+            ->assertSee('You have 1 other active promotions here');
     }
 }

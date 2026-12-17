@@ -1213,6 +1213,10 @@
                     "loyal": { "en": "Reward frequent customers −10%", "it": "Premia i clienti frequenti −10%", "de": "Häufige Kunden belohnen −10 %", "fr": "Récompenser les clients fréquents −10 %", "es": "Premia a los clientes frecuentes −10%" },
                     "special": { "en": "Special price on a dish", "it": "Prezzo speciale su un piatto", "de": "Sonderpreis auf ein Gericht", "fr": "Prix spécial sur un plat", "es": "Precio especial en un plato" },
                     "lunch": { "en": "Weekday lunch −15%", "it": "Pranzo feriale −15%", "de": "Mittagstisch Mo–Fr −15 %", "fr": "Déjeuner en semaine −15 %", "es": "Almuerzo entre semana −15%" }
+                },
+                "warn": {
+                    "high": { "en": "A discount of 50% or more is a lot: check it is what you want.", "it": "Uno sconto del 50% o più è tanto: controlla che sia quello che vuoi.", "de": "Ein Rabatt von 50 % oder mehr ist viel: prüfe, ob das gewollt ist.", "fr": "Une réduction de 50 % ou plus, c'est beaucoup : vérifiez que c'est voulu.", "es": "Un descuento del 50 % o más es mucho: comprueba que es lo que quieres." },
+                    "others": { "en": "You have :count other active promotions here: a customer gets the best one unless they can be combined.", "it": "Hai :count altre promozioni attive qui: il cliente ottiene la migliore, a meno che si possano sommare.", "de": "Du hast hier :count weitere aktive Aktionen: Kunden erhalten die beste, außer sie sind kombinierbar.", "fr": "Vous avez :count autres promotions actives ici : le client obtient la meilleure, sauf si elles se cumulent.", "es": "Tienes :count promociones activas más aquí: el cliente recibe la mejor, salvo que se puedan combinar." }
                 }
             },
             "results": {
@@ -1237,7 +1241,8 @@
                 "budget": { "en": "Budget used", "it": "Budget usato", "de": "Budget verbraucht", "fr": "Budget utilisé", "es": "Presupuesto usado" },
                 "limit": { "en": "Uses of the limit", "it": "Utilizzi del limite", "de": "Einlösungen des Limits", "fr": "Utilisations de la limite", "es": "Usos del límite" },
                 "byWeekday": { "en": "Uses by day", "it": "Utilizzi per giorno", "de": "Einlösungen pro Tag", "fr": "Utilisations par jour", "es": "Usos por día" },
-                "busiestHour": { "en": "Busiest hour: :hour", "it": "Ora più frequente: :hour", "de": "Meistgenutzte Stunde: :hour", "fr": "Heure la plus fréquente : :hour", "es": "Hora más frecuente: :hour" }
+                "busiestHour": { "en": "Busiest hour: :hour", "it": "Ora più frequente: :hour", "de": "Meistgenutzte Stunde: :hour", "fr": "Heure la plus fréquente : :hour", "es": "Hora más frecuente: :hour" },
+                "archived": { "en": "This campaign is old: only its totals are kept, not the single orders.", "it": "Questa campagna è vecchia: restano solo i totali, non i singoli ordini.", "de": "Diese Aktion ist alt: nur die Summen sind gespeichert, nicht die einzelnen Bestellungen.", "fr": "Cette campagne est ancienne : seuls les totaux sont conservés, pas les commandes.", "es": "Esta campaña es antigua: solo se conservan los totales, no los pedidos." }
             }
         }
     },

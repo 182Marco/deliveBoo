@@ -22,6 +22,10 @@
         </div>
     </div>
 
+    @if (! empty($metrics['archived']))
+        <p class="ui-notice">{{ $r('archived') }}</p>
+    @endif
+
     @if ($metrics['uses'] === 0)
         <div class="ui-empty">
             <img class="ui-empty-mark" src="{{ asset('images/foodsy-mark.svg') }}" alt="">

@@ -58,6 +58,9 @@
                     @endforeach
                 </div>
                 <x-field name="value" :label="$f('value')" type="number" step="0.01" min="0" inputmode="decimal" :value="$v('value')" />
+                {{-- warnings filled by jsBack/promotionForm.js; the texts travel as data so the script has no words of its own --}}
+                <p class="ui-notice ui-notice--info" role="status" data-warning="high" data-text="{{ $f('warn.high') }}" hidden></p>
+                <p class="ui-notice ui-notice--info" data-warning="others" data-count="{{ $others }}" data-text="{{ $f('warn.others', ['count' => $others]) }}" @if ($others < 1) hidden @endif>{{ $f('warn.others', ['count' => $others]) }}</p>
             </fieldset>
 
             <fieldset class="adm-fieldset" data-target-fieldset>

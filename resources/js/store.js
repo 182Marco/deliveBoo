@@ -359,6 +359,9 @@ const createCartActions = () => {
         // the departure of the bag changes (or is forgotten): the bag is priced again on the new time
         chooseDeparture: async ({ state, commit, dispatch, getters }, departure) => {
             commit("setDeparture", departure);
+            // the menu on screen shows the offers of the new time
+            const open = state.restaurant?.location?.slug;
+            if (open && departure?.slug === open) dispatch("getMenuAndDetails", { slug: open, page: state.menuPagination.current ?? 1 });
             if (state.cartMode !== "server") return;
             setCartAt(chosenDeparture(departure, getters.cartRestaurant?.slug));
             await dispatch("loadCart");
@@ -597,9 +600,9 @@ const actions = {
             commit("setUser", null);
         }
     },
-    getMenuAndDetails: async ({ commit }, { slug, page }) => {
+    getMenuAndDetails: async ({ commit, state }, { slug, page }) => {
         try {
-            const restaurant = await fetchRestaurantMenu(slug, page);
+            const restaurant = await fetchRestaurantMenu(slug, page, chosenDeparture(state.departure, slug));
             commit("fillRest", restaurant);
             commit("setMenuPagination", toPagination(restaurant.menu));
         } catch (error) {

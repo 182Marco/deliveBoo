@@ -278,6 +278,10 @@ class PromotionController extends Controller
             'courses' => Plate::where('restaurant_id', $restaurant->id)->whereNotNull('course')->distinct()->pluck('course')
                 ->sortBy(fn ($c) => array_search($c, Plate::COURSES, true))->values()->all(),
             'reach' => $this->reachOf($restaurant),
+            // the other promotions that could apply at the same time: the form warns about them
+            'others' => Promotion::where('restaurant_id', $restaurant->id)->where('status', Promotion::ACTIVE)
+                ->when($promotion, fn ($q) => $q->where('id', '!=', $promotion->id))
+                ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()))->count(),
         ]);
     }
 

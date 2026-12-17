@@ -21,6 +21,29 @@ final class PromotionMetrics
     public const RETURN_DAYS = 30;
 
     /**
+     * What the demo archive kept of a campaign whose detail is gone (promotion_stats, written by App\Demo\Campaigns::archive):
+     * the totals only, the figures that need the orders (tickets, returns, days, hours) are null or empty. Null when there is none.
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function archived(string $promotionKey): ?array
+    {
+        $row = DB::table('promotion_stats')->where('promotion_key', $promotionKey)->first();
+        if (! $row) {
+            return null;
+        }
+
+        return [
+            'uses' => (int) $row->redemptions, 'customers' => (int) $row->customers, 'discount' => round((float) $row->discount_total, 2),
+            'gross' => round((float) $row->gross_value, 2), 'paid' => round((float) $row->paid_value, 2),
+            'rate' => (float) $row->gross_value > 0 ? round((float) $row->discount_total / (float) $row->gross_value, 4) : null,
+            'average_with' => null, 'average_without' => null, 'new_customers' => (int) $row->new_customers, 'returning' => null,
+            'budget_used' => null, 'limit_used' => null, 'by_weekday' => array_fill(0, 7, 0), 'by_hour' => array_fill(0, 24, 0),
+            'archived' => true,
+        ];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public static function forPromotion(Promotion $promotion, ?CarbonImmutable $now = null): array
@@ -38,6 +61,9 @@ final class PromotionMetrics
             .'COALESCE(SUM(CASE WHEN r.first_order THEN 1 ELSE 0 END), 0) AS new_customers'
         )->first();
         $uses = (int) $totals->uses;
+        if ($uses === 0 && $promotion->demo_key && ($kept = self::archived($promotion->demo_key)) && $kept['uses'] > 0) {
+            return $kept;
+        }
 
         [$withTicket, $withoutTicket] = self::tickets($promotion, $now);
         [$byDay, $byHour] = self::distribution($base()->pluck('r.served_at'));

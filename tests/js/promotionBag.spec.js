@@ -102,3 +102,17 @@ describe("checkout", () => {
         expect(generalErrors({ total: ["The total changed."] })).toEqual(["The total changed."]);
     });
 });
+
+describe("the menu follows the chosen departure", () => {
+    it("asks the menu with `at` only for the restaurant the departure was chosen for", async () => {
+        const { fetchRestaurantMenu } = await import("../../resources/js/api/catalog.js");
+        axios.get.mockReset();
+        axios.get.mockResolvedValue({ data: {} });
+
+        await fetchRestaurantMenu("mc", 2, "2030-01-01T18:00:00Z");
+        await fetchRestaurantMenu("mc", 1);
+
+        expect(axios.get).toHaveBeenNthCalledWith(1, "/api/restaurantsMenu/mc?page=2&at=2030-01-01T18%3A00%3A00Z");
+        expect(axios.get).toHaveBeenNthCalledWith(2, "/api/restaurantsMenu/mc?page=1");
+    });
+});

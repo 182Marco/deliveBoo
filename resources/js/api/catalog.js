@@ -7,8 +7,9 @@ const fetchTypes = async () => (await axios.get("/api/types")).data.types;
 const fetchRestaurantsByTypes = async (typeIds, page) =>
     (await axios.get(`/api/restaurants/${typeIds.join(",")}?page=${page}`)).data;
 
-const fetchRestaurantMenu = async (slug, page) =>
-    (await axios.get(`/api/restaurantsMenu/${slug}?page=${page}`)).data;
+// `at`: the departure chosen in the bag, so the offers on the menu are the ones of that time (the server checks it)
+const fetchRestaurantMenu = async (slug, page, at = null) =>
+    (await axios.get(`/api/restaurantsMenu/${slug}?page=${page}${at ? `&at=${encodeURIComponent(at)}` : ""}`)).data;
 
 // suggestions of the header search; `signal` (AbortController) drops a request made obsolete by typing
 const searchRestaurants = async (query, signal) =>

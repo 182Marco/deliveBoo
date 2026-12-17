@@ -23,6 +23,18 @@ if (form) {
         panels.forEach(panel => (panel.hidden = panel.dataset.targetPanel !== target));
     };
 
+    // "this is a lot": a percentage of 50 or more. The text comes from the page (data-text), never from here
+    const high = form.querySelector("[data-warning=high]");
+    const value = form.querySelector("[name=value]");
+    const warn = () => {
+        if (!high || !value) return;
+        high.textContent = high.dataset.text;
+        high.hidden = !(checkedValue(kinds) === "percent" && Number(value.value) >= 50);
+    };
+    value?.addEventListener("input", warn);
+    kinds.forEach(input => input.addEventListener("change", warn));
+    warn();
+
     kinds.forEach(input => input.addEventListener("change", showTargets));
     targets.forEach(input => input.addEventListener("change", showTargets));
     showTargets();
