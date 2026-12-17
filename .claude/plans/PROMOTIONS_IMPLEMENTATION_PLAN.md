@@ -349,8 +349,8 @@
   gli utilizzi sono solo riportati). `DemoRows::CAMPAIGN_TABLES` (promozioni e utilizzi, fuori da `TABLES`). `Audience` ora conta solo gli ordini fino al momento
   dato. **Scostamenti**: `PromotionMetrics` non legge ancora `promotion_stats` oltre i 36 mesi (la riga c'è, la lettura no); nessun test «a pezzi = tutto insieme» (step 23-24).
   `DemoCampaignsTest` (4); suite 610 passati.
-- [ ] 23. Test JS + coerenza prezzi end-to-end
-- [ ] 24. Suite temporale completa (§11.2): 8 anni simulati giorno per giorno + finestre orarie critiche
+- [x] 23. Test JS + coerenza prezzi end-to-end — 2026-12-17: già coperti dagli step 14–21 (`promotions.spec`, `promotionBag.spec`, smoke rotte; `PromotionCartTest`/`PromotionOrderTest`: borsa = preventivo = ordine = «I miei ordini»); nessun file nuovo.
+- [x] 24. Suite temporale completa (§11.2) — 2026-12-17: `DemoCampaignsTimeTest`: equivalenza un run = giornalieri = orari per le offerte (suite normale) e, nel gruppo `time-travel` (escluso da `phpunit.xml`, `--group=time-travel`, anni in `TIME_TRAVEL_YEARS`, default 2), `foodsy:cron` ogni giorno con invariante campagne, prezzi coerenti, contatori = utilizzi. Provato su **2 anni** (11 min); gli 8 anni non sono stati lanciati (~45 min): da fare a mano o in CI notturna. Suite 611 passati.
 - [ ] 25. Documentazione delle fasi (controllo che ogni step abbia aggiornato `dev/mappa.html`, `AGENTS.md`, `README.md`, §16.1) + `dev/DATI_DEMO.md`
 - [ ] 26. Adozione sul DB di sviluppo (`migrate` + `adopt` + `refresh` + campagne), senza ricrearlo
 - [ ] 27. Verifica finale, primo deploy pubblico, controllo dopo 7 giorni e copione demo

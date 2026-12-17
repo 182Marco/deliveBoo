@@ -12,6 +12,12 @@
             <directory>tests/Feature</directory>
         </testsuite>
     </testsuites>
+    <groups>
+        <!-- years of simulated days (§11.2 L3): by hand and in the nightly CI, TIME_TRAVEL_YEARS sets the span -->
+        <exclude>
+            <group>time-travel</group>
+        </exclude>
+    </groups>
     <source>
         <include>
             <directory>app</directory>
