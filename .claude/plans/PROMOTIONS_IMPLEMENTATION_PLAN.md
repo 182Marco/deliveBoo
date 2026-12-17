@@ -318,7 +318,17 @@
   **Scostamenti**: il menu non riceve ancora `at` (partenza scelta in borsa): le offerte della pagina sono sulla partenza predefinita;
   nessuna frecce nella rail delle offerte. `tests/js/promotions.spec.js` (8) + smoke home; Vitest 466/466 (con `plateOptions.spec.js`
   «adds the line…» instabile in corsa completa, passa da solo), PHP 598, build ok.
-- [ ] 20. Sito: borsa, checkout, ricevuta, «I miei ordini»
+- [x] 20. Sito: borsa, checkout, ricevuta, «I miei ordini» — 2026-12-17, su `main`.
+  Store: getter `cartPricing` (solo dal server, `null` per carrello locale e finché ci sono modifiche in viaggio: il browser non calcola
+  mai uno sconto), `pricingPending`, `cartDiscount`, `cartPayable`, `cartHints`; `snapshotLines` porta `pricing` per riga; azione
+  `chooseDeparture` (cambia/dimentica la partenza e ricarica la borsa), `api/cart.js` aggiunge `?at=` a ogni chiamata (`setCartAt`).
+  `OrderSummary` e pagina `Cart`: prezzo barrato + nuovo, righe delle offerte (olive, «−€x»), «Risparmi €x», hint (`min_subtotal`,
+  `min_items`, `ends_before_departure`); intestazione, barra borsa e «Paga» usano `cartPayable`; `Payment` manda `expected_total` e su
+  `errors.total` ricarica la borsa e mostra il messaggio. `GET /api/me/orders`: `subtotal`, `discount`, `discount` per riga
+  (`Order::plates()` con `discount`/`promotion_id` nel pivot). **Scostamenti**: nessun componente `PromoHint` separato (un paragrafo
+  in `OrderSummary`/`Cart`); nessuna hint «programma per le 18:00» (il motore non la produce); la ricevuta di successo non mostra lo
+  sconto (il Transaction ID resta); nessuna notice `promoEnded` (vedi step 14: basta `errors.total` + hint). `promotionBag.spec.js` (8);
+  Vitest 474/474, PHP 599, build ok.
 - [ ] 21. Risultati delle campagne (`PromotionMetrics`, anche oltre 36 mesi tramite aggregati), ordine partner, email
 
 **Fase D — Campagne demo, verifica, deploy e documentazione** (nessuno step iniziato)
