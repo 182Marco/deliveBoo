@@ -268,7 +268,11 @@
   (su MySQL ~1,5). Test: `AudienceTest` (13) e `SegmentExamplesCommandTest` (3); suite 554 passati, 1 saltato. Nota: un
   test esistente (`CustomerOrdersTest`, «my orders is paginated…») è fallito una volta in una corsa completa e poi mai più,
   da solo e nelle corse successive: probabile instabilità già presente, da tenere d'occhio.
-- [ ] 13. Ordine: `Api\OrderController`, utilizzi, `expected_total` + test
+- [x] 13. Ordine: `Api\OrderController`, utilizzi, `expected_total` + test — 2026-12-17, su `main` (commit `65de1fb`, `feb1547`).
+  `App\Promotions\Pricing` (unico punto che prepara il motore), `TotalChanged`, importo = quote lato server alla partenza,
+  `expected_total`, promo bloccate e ricalcolate nella transazione (le `pending` contano nei limiti), `orders.subtotal/discount`,
+  `order_plate.discount/promotion_id`, redemption `pending`→`paid` (+`first_order`, contatori) o cancellate se il pagamento è
+  rifiutato. `PromotionOrderTest` (9); suite 563 passati. **Ripresa: vedi `.claude/plans/PROMOTIONS_RESUME_CONTEXT.md`.**
 - [ ] 14. Carrello: `pricing`, parametro `at`, preventivo + test
 - [ ] 15. Menu, catalogo e `GET /api/deals` + test
 
