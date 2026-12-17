@@ -240,6 +240,10 @@
   «Nothing to do: Demo data is switched off (DEMO_DATA_REFRESH=false)». Lo step resta `[!]` finché il proprietario non mette
   `DEMO_DATA_REFRESH=true` (e `DEMO_VISITOR_CLEANUP=true`) nel secret group `foodsy-env` e un nuovo run stampa «Cron done».
 
+> **2026-12-17 · produzione = Hetzner, non più Northflank.** Il cron dei dati demo su Hetzner è un timer systemd
+> (`deploy/host/foodsy-cron.*`, `deploy/scripts/foodsy_cron.sh`), non `demo-cron.yml`. Piano di lavoro attuale:
+> `~/.claude/plans/crea-un-piano-step-recursive-karp-of-6ef8093c-4255-4933-9b66-9963cc292321.md` (branch `feat/demo-hetzner`).
+
 **Fase B — Promozioni** (nessuno step iniziato)
 - [ ] 10. Migration e modelli delle promozioni, `config/promotions.php`
 - [ ] 11. Motore `PromotionEngine` + `PromotionSchedule` + `OpeningSchedule::servedAt` + test
