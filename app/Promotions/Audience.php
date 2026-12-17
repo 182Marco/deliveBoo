@@ -183,6 +183,8 @@ final class Audience
         }
         $rows = DB::table('orders')->selectRaw(implode(', ', $select), $bindings)
             ->where('restaurant_id', $restaurantId)->whereNotNull('user_id')->where('status', Order::PAID)
+            // what the customer did before this moment (the demo prices its past orders one by one)
+            ->where('created_at', '<=', $now->toDateTimeString())
             ->where(fn ($q) => $q->whereNull('fulfillment_status')->orWhere('fulfillment_status', '!=', Order::CANCELLED))
             ->when($userId, fn ($q) => $q->where('user_id', $userId))
             ->groupBy('user_id')->get();

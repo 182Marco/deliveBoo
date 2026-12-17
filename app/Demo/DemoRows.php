@@ -16,13 +16,17 @@ final class DemoRows
     // tables with the demo_key column (migration add_demo_key_to_demo_tables)
     public const TABLES = ['users', 'restaurants', 'plates', 'orders', 'reviews'];
 
+    // the campaign tables (promotions and their redemptions) have a demo_key too, but stay out of TABLES: the seeders,
+    // the adoption and the visitor cleanup do not write them, only App\Demo\Campaigns does
+    public const CAMPAIGN_TABLES = ['promotions', 'promotion_redemptions'];
+
     // rows of the original 2021 project (OrdersTableSeeder): marked, never pruned
     public const LEGACY_PREFIX = 'legacy:';
 
     /** the demo rows of a table, optionally narrowed by $scope(Builder) */
     public static function query(string $table, ?Closure $scope = null): Builder
     {
-        if (! in_array($table, self::TABLES, true)) {
+        if (! in_array($table, [...self::TABLES, ...self::CAMPAIGN_TABLES], true)) {
             throw new InvalidArgumentException("Table \"$table\" has no demo_key column.");
         }
 

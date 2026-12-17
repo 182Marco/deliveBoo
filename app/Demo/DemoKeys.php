@@ -40,6 +40,18 @@ final class DemoKeys
         return ($legacy ? DemoRows::LEGACY_PREFIX : 'ord:').$hash;
     }
 
+    /** the key of a demo campaign: the restaurant and its number in the calendar (App\Demo\Campaigns) */
+    public static function campaign(string $slug, string|int $n): string
+    {
+        return self::make('camp:', $slug.':'.$n);
+    }
+
+    /** the key of the use of a campaign by an order */
+    public static function redemption(string $campaignKey, string $orderKey): string
+    {
+        return 'use:'.substr(sha1($campaignKey.'|'.$orderKey), 0, 40);
+    }
+
     /** the key of the review of an order, from the order's key */
     public static function review(string $orderKey): string
     {

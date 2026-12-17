@@ -155,6 +155,11 @@ class DemoMaintain extends Command
         $command->line(sprintf('  pruning     %d months, %d orders, %d lines, %d reviews%s', $pruned['months'], $pruned['orders'],
             $pruned['lines'], $pruned['reviews'], $pruned['finished'] ? '' : ' (time limit: continues next run)'));
 
+        // 4b. results of the campaigns kept as aggregates; the ended ones with no use left in detail are removed
+        [$campaignRows, $campaignsRemoved] = \App\Demo\Campaigns::archive(\Carbon\CarbonImmutable::now(), $dryRun);
+        $counts['campaigns_archived'] = $campaignRows;
+        $command->line(sprintf('  campaigns   %d results kept, %d ended removed', $campaignRows, $campaignsRemoved));
+
         // 5. statistics of the planner and size
         if (! $dryRun) {
             if ($pruned['orders'] > 0) {

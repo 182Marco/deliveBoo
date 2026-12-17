@@ -63,6 +63,7 @@ final class Pruning
                     $touched[(int) $id] = true;
                 }
                 DB::transaction(function () use ($ids, &$out) {
+                    DemoRows::delete('promotion_redemptions', fn (Builder $q) => $q->whereIn('order_id', $ids));
                     $out['reviews'] += DemoRows::delete('reviews', fn (Builder $q) => $q->whereIn('order_id', $ids));
                     $out['lines'] += DB::table('order_plate')->whereIn('order_id', $ids)->delete();
                     $out['orders'] += DemoRows::delete('orders', fn (Builder $q) => $q->whereIn('id', $ids));

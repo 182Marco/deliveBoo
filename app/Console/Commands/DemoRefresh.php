@@ -50,6 +50,8 @@ class DemoRefresh extends Command
         $started = microtime(true);
         try {
             $counts = Continuation::forInstalled()->run(CarbonImmutable::now(), $maxDays ?? (int) config('demo_data.max_catchup_days'), $deadline);
+            // the campaigns follow the days just written: new campaigns of the calendar, and the new orders priced by them
+            $counts += \App\Demo\Campaigns::run(CarbonImmutable::now());
             RunLog::record('refresh', true, microtime(true) - $started, $counts);
             $command->info(sprintf('Demo refreshed in %.1f s: %s.', microtime(true) - $started,
                 collect($counts)->map(fn ($n, $what) => "{$n} {$what}")->implode(', ')));

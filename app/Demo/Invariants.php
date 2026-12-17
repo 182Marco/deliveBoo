@@ -86,6 +86,17 @@ final class Invariants
         $month = $paid()->where('created_at', '>=', $at(30))->count();
         $out['recent_stats'] = self::result($month > 0, "{$month} paid orders in 30 days");
 
+        // the demo campaigns (App\Demo\Campaigns), once they exist: one running or scheduled and one paused (the uses depend on the volume of the history, they are only reported)
+        $campaigns = DB::table('promotions')->where('demo_key', 'like', 'camp:%')->whereNull('deleted_at');
+        if ((clone $campaigns)->exists()) {
+            $nowSql = $now->toDateTimeString();
+            $running = (clone $campaigns)->where('status', 'active')->where('starts_at', '<=', $nowSql)->where('ends_at', '>', $nowSql)->count();
+            $paused = (clone $campaigns)->where('status', 'paused')->count();
+            $scheduled = (clone $campaigns)->where('status', 'active')->where('starts_at', '>', $nowSql)->count();
+            $ended = (clone $campaigns)->where('ends_at', '<=', $nowSql)->whereExists(fn ($q) => $q->from('promotion_redemptions')->whereColumn('promotion_redemptions.promotion_id', 'promotions.id'))->count();
+            $out['campaigns'] = self::result($running + $scheduled > 0 && $paused > 0, "{$ended} ended with uses, {$running} running, {$scheduled} scheduled, {$paused} paused");
+        }
+
         return $out;
     }
 
