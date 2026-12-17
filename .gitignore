@@ -13,3 +13,6 @@ npm-debug.log
 yarn-error.log
 resources/js/pages/Menu.vue
 resources/js/components/ExampleComponent.vue
+
+.DS_Store
+**/__pycache__/
