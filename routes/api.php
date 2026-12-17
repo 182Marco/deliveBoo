@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\CartController;
+use App\Http\Controllers\Api\DealController;
 use App\Http\Controllers\Api\MeController;
 use App\Http\Controllers\Api\MyOrdersController;
 use App\Http\Controllers\Api\OrderController;
@@ -33,6 +34,8 @@ Route::controller(RestaurantController::class)->group(function () {
     // restaurant menu
     Route::get('/restaurantsMenu/{slug}', 'restMunu');
 });
+// offers of the home page (.claude/plans/PROMOTIONS_IMPLEMENTATION_PLAN.md §7.1); own throttle counter
+Route::get('/deals', [DealController::class, 'index'])->middleware('throttle:60,1,deals');
 // reviews of the restaurant page: summary and the visible reviews with a text, 4 per page
 Route::get('/restaurants/{slug}/reviews', [RestaurantReviewController::class, 'index'])->middleware('throttle:60,1');
 // departure times of the bag: open now, next opening, quarters of an hour up to 7 days ahead (.claude/plans/PIANO_PARTENZA_ORDINI.md)

@@ -5,8 +5,11 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Plate;
 use App\Plates\PlateOptions;
+use App\Promotions\Deals;
+use App\Promotions\Pricing;
 use App\Restaurant;
 use App\Restaurants\OpeningSchedule;
+use App\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -21,12 +24,13 @@ class RestaurantController extends Controller
 
     // "Guest favourites": the 12 restaurants with the best Bayesian score (stored on the restaurant
     // by App\Reviews\RestaurantRating). average = arithmetic mean shown to people, count = reviews
-    public function restTopRated(): JsonResponse
+    public function restTopRated(Request $r): JsonResponse
     {
         $top = Restaurant::topRated()
             ->take(self::TOP_LIMIT)
             ->get()
             ->each(fn (Restaurant $rest) => $rest->setAttribute('average', $rest->rating_avg)->setAttribute('count', $rest->rating_count));
+        $this->withDeals($top, $r->user());
 
         return response()->json($top);
     }
@@ -62,19 +66,25 @@ class RestaurantController extends Controller
     }
 
     // restaurants having at least one of the chosen types, 4 per page
-    public function restByTypes(string $ids): JsonResponse
+    public function restByTypes(Request $r, string $ids): JsonResponse
     {
         $rests = Restaurant::whereHas('types', fn ($q) => $q->whereIn('type_id', explode(',', $ids)))
             ->paginate(4);
+        $this->withDeals($rests->getCollection(), $r->user());
 
         return response()->json($rests);
     }
 
     // restaurant details, rating (average and number of reviews), type names and menu (4 plates per page, by course).
     // Every plate also says whether it can be ordered now and lists its structured ingredients.
-    public function restMunu(string $slug): JsonResponse
+    public function restMunu(Request $r, string $slug): JsonResponse
     {
         $rest = Restaurant::where('slug', $slug)->firstOrFail();
+        // the promotions on the departure of the page (`at` = the one chosen in the bag, checked by the server)
+        $customer = $r->user()?->hasRole(User::CUSTOMER) ? $r->user() : null;
+        $at = is_string($r->query('at')) && strlen($r->query('at')) <= 40 && strtotime($r->query('at')) !== false ? $r->query('at') : null;
+        $deals = (new Deals)->forRestaurant($rest->load('openingHours'), $customer, $at);
+        $pricing = new Pricing;
 
         $menu = $rest->plates()
             ->with(PlateOptions::MENU_RELATIONS)
@@ -84,6 +94,7 @@ class RestaurantController extends Controller
             ->paginate(4)
             ->through(fn (Plate $p) => $p->setAttribute('restaurant_slug', $rest->slug)
                 ->setAttribute('orderable', $p->isOrderable())
+                ->setAttribute('promo', $this->plateDeal($pricing, $rest, $p, $customer, $deals))
                 ->setAttribute('ingredient_list', $p->ingredientList->pluck('name'))
                 // what the customer can leave out (free) and add (with a surcharge): .claude/plans/PIANO_PERSONALIZZAZIONE.md
                 // (the relations are dropped after use: the "extras" attribute is the payload, not the models)
@@ -96,8 +107,37 @@ class RestaurantController extends Controller
             'location' => $rest,
             'types' => $rest->types()->pluck('name'),
             'menu' => $menu,
+            'promotions' => $deals['promotions'],
             'opening' => $this->opening(OpeningSchedule::of($rest), CarbonImmutable::now()),
         ]);
+    }
+
+    // the plate on its own, one portion as on the menu: what the best promotion of the plate leaves to pay (a promotion
+    // with a minimum order or a spend that depends on the bag cannot be shown here: it is explained by the promotions)
+    private function plateDeal(Pricing $pricing, Restaurant $rest, Plate $plate, ?User $customer, array $deals): ?array
+    {
+        if ($deals['models']->isEmpty()) {
+            return null;
+        }
+        $line = ['plate' => $plate, 'options' => PlateOptions::for($plate, null), 'quantity' => 1];
+        $quote = $pricing->quote($rest, [$line], $customer, $deals['served_at'], null, $deals['models']);
+        $row = $quote->lines[0] ?? null;
+        if ($row === null || $row['unit_discount'] <= 0) {
+            return null;
+        }
+
+        return [
+            'promotion_id' => $row['promotion_id'], 'label' => collect($quote->applied)->firstWhere('id', $row['promotion_id'])['label'] ?? null,
+            'list_price' => $row['unit_price'], 'price' => round($row['unit_price'] - $row['unit_discount'], 2),
+            'discount' => $row['unit_discount'],
+        ];
+    }
+
+    // `deal` of each restaurant card: the best offer valid on its departure for this customer, or null
+    private function withDeals($restaurants, $user): void
+    {
+        $best = (new Deals)->best($restaurants->pluck('id'), $user);
+        $restaurants->each(fn (Restaurant $rest) => $rest->setAttribute('deal', $best[$rest->id] ?? null));
     }
 
     // departure times of the bag (.claude/plans/PIANO_PARTENZA_ORDINI.md): open now, next opening and the

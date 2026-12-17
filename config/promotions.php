@@ -26,4 +26,7 @@ return [
 
     // how far ahead an order can be scheduled, hence how far a promotion is evaluated on the departure time (§2.2)
     'horizon_days' => 7,
+
+    // offers on the home page (GET /api/deals): at most one per restaurant
+    'deals_limit' => 10,
 ];
