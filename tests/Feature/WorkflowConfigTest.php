@@ -20,7 +20,7 @@ class WorkflowConfigTest extends TestCase
     public function testDailyCron()
     {
         $yml = $this->workflow('demo-cron.yml');
-        $this->assertStringContainsString("- cron: '23 3 * * *'", $yml);
+        $this->assertStringNotContainsString('schedule:', $yml, 'obsolete on Hetzner: the daily job is deploy/host/foodsy-cron.timer');
         $this->assertStringContainsString('workflow_dispatch:', $yml);
         $this->assertStringContainsString("group: foodsy-demo-cron\n  cancel-in-progress: false", $yml);
         $this->assertStringContainsString('timeout-minutes: 20', $yml);

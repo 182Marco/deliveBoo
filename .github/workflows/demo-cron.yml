@@ -6,9 +6,10 @@
 # Actions tab or with `gh workflow enable demo-cron.yml`; the next run catches up (card «Demo data» in /platform).
 name: Demo data (daily)
 
+# OBSOLETE since 2026-12-17: production is Hetzner, where the daily job is the systemd timer
+# deploy/host/foodsy-cron.timer (deploy/scripts/foodsy_cron.sh). No schedule here: it would fail every day on the
+# retired Northflank service. Kept only for a manual run against Northflank, should it be needed again.
 on:
-  schedule:
-    - cron: '23 3 * * *'
   workflow_dispatch:
 
 permissions:
