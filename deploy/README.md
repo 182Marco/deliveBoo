@@ -188,3 +188,26 @@ Nota: `MYSQL_PASSWORD` in `db.env` resta letto dal container `db` solo all'inizi
 - **Workflow Northflank disattivati**: `deploy.yml`, `demo-install.yml`, `demo-cron.yml` (non possono più deployare o scrivere su Northflank per errore).
 - **Non verificato**: login con account reale e ordini end-to-end (non fatti per non scrivere nel database di produzione); carico simultaneo.
 - **Dismissione Northflank**: dopo il 2026-12-15, se Foodsy è stabile. Il secret `foodsy-env` va salvato prima, senza stamparlo; poi si eliminano `foodsy-mysql` e `foodsy-web`. Dettagli in `INFRASTRUCTURE_COST_AUDIT_2026-12-08.md`.
+
+## Dati demo: cron giornaliero (aggiunto 2026-12-17)
+
+Il lavoro che tiene i dati demo sempre attuali (`foodsy:cron`: nuovi giorni di ordini, recensioni, aggregati mensili,
+potatura oltre i 36 mesi, pulizia visitatori) su Hetzner è un **timer systemd**, non GitHub Actions (`demo-cron.yml` è
+obsoleto e non ha più la pianificazione). Il job salta da solo se è in corso un rilascio e recupera i giorni persi.
+
+**Attenzione:** il cutover del 2026-12-08 dice che un `foodsy-cron.timer` è **già installato** sul server, ma i suoi file non
+erano nel repository. I file `deploy/host/foodsy-cron.*` e `deploy/scripts/foodsy_cron.sh` lo versionano: prima di installarli
+confronta con quello in uso (`systemctl cat foodsy-cron.service foodsy-cron.timer`) e controlla `DEMO_DATA_REFRESH` in `/srv/foodsy/.env`.
+
+Installazione (se il timer non c'è o va sostituito; sul server, **dopo** un backup):
+```bash
+sudo install -d -m 700 /srv/foodsy/scripts
+sudo install -m 755 foodsy_cron.sh /srv/foodsy/scripts/foodsy_cron.sh      # da deploy/scripts/, alla versione approvata
+sudo install -m 644 foodsy-cron.service foodsy-cron.timer /etc/systemd/system/   # da deploy/host/
+sudo systemctl daemon-reload && sudo systemctl enable --now foodsy-cron.timer
+```
+In `/srv/foodsy/.env`: `DEMO_DATA_REFRESH=true`, `DEMO_INSTANCE=true`, `DEMO_VISITOR_CLEANUP=true` (e, se vuoi un tetto allo
+spazio, `DEMO_DB_WARN_MB` / `DEMO_DB_MAX_MB`). Poi `docker compose … up -d` per rileggerlo.
+Controlli: `systemctl list-timers foodsy-cron.timer`, `journalctl -u foodsy-cron.service -n 50`,
+`docker compose -p foodsy -f /srv/foodsy/docker-compose.prod.yml --env-file /srv/foodsy/deploy.env exec -T app php artisan foodsy:demo:status`.
+Mai `foodsy:demo:install` (il marcatore c'è già), mai `migrate:fresh` o `db:seed`.
