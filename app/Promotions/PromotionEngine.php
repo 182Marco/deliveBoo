@@ -26,14 +26,15 @@ final class PromotionEngine
      * @param  iterable<Promotion>  $promotions  of ONE restaurant, with their targets loaded
      * @param  array<int, array{line: string, plate_id: int, course: ?string, base: float, extras: float, quantity: int}>  $lines
      *         base = price of the dish, extras = surcharge of the extras of one portion
-     * @param  array<int, string>  $segments  the segments the customer belongs to ('all' is always implied)
+     * @param  array<int, string>|\Closure(Promotion): bool  $segments  the segments the customer belongs to ('all' is always implied),
+     *         or the qualifier of App\Promotions\Audience, which also honours the thresholds of each promotion
      * @param  array<int, int>  $usedByCustomer  promotion id => paid redemptions of this customer
      * @param  CarbonInterface|null  $now  only to explain a promotion that ends before a later departure
      */
-    public function quote(iterable $promotions, array $lines, CarbonInterface $servedAt, array $segments = [], array $usedByCustomer = [], ?CarbonInterface $now = null): Quote
+    public function quote(iterable $promotions, array $lines, CarbonInterface $servedAt, array|\Closure $segments = [], array $usedByCustomer = [], ?CarbonInterface $now = null): Quote
     {
         $servedAt = CarbonImmutable::instance($servedAt);
-        $segments = [...$segments, Promotion::ALL];
+        $inSegment = $segments instanceof \Closure ? $segments : fn (Promotion $p) => in_array($p->audience, [...$segments, Promotion::ALL], true);
         $hints = [];
 
         $rows = [];
@@ -49,7 +50,7 @@ final class PromotionEngine
         $itemPromos = [];
         $orderPromos = [];
         foreach ($promotions as $p) {
-            if ($p->status !== Promotion::ACTIVE || ! $this->hasRoom($p, $usedByCustomer) || ! in_array($p->audience, $segments, true)) {
+            if ($p->status !== Promotion::ACTIVE || ! $this->hasRoom($p, $usedByCustomer) || ! $inSegment($p)) {
                 continue;
             }
             if (! PromotionSchedule::isWithin($p, $servedAt)) {
