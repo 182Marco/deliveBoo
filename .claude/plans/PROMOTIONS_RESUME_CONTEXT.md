@@ -36,7 +36,7 @@
 Pushati: P1 (config + 2 migration + 3 modelli), P2 (motore, calendario, `servedAt`), P3 (`Audience`, `segment-examples`) fino a `a52045b`.
 **Non pushati**: `65de1fb` (Pricing), `feb1547` (ordine con promozioni), il commit di questo file e quello del carrello (P5). Il proprietario deve dire «push».
 
-## Cosa esiste (fatto e testato; suite 580 passati, 1 saltato)
+## Cosa esiste (fatto e testato; suite 588 passati, 1 saltato)
 | Pezzo | File | Note |
 |---|---|---|
 | Config | `config/promotions.php` | soglie segmenti, range % (1–90), orizzonte 7 giorni |
@@ -57,7 +57,7 @@ Misure sul seed full (33 locali di Federico): regular min 98/media 131, frequent
 ## Prossimi step (dal piano §13) — nell'ordine
 - ~~**14 (P5) Carrello**~~ FATTO 2026-12-17 (vedi piano, step 14): `CartService::snapshot` prezzato con `Pricing` (`pricing` nel JSON del carrello: righe con sconto, totale, `applied`, `hints`), parametro `at` (partenza scelta, ignorata se non valida con `OpeningSchedule::servedAt`) sulle rotte `/api/cart*`, endpoint **preventivo** (quote), nota `promoEnded`; `PromotionCartTest`; riordino (`CartService::reorder`) coerente. Regole del carrello in `AGENTS.md` (riga «Carrello»): risposte sempre col carrello intero `{cart, notices}`, throttle su contatore proprio.
 - ~~**15 (P6)**~~ FATTO 2026-12-17: `restMunu` (menu ristorante) con prezzi scontati/`deal`, `GET /api/deals` per la home; `PromotionMenuTest`, `DealsTest`.
-- **16–17 (P7)** area partner (Blade): elenco/azioni, form a due livelli, `PromotionPolicy` (abilità `manage`, come `RestaurantPolicy`), `StorePromotionRequest` (default server, valori 1–90%, target dello stesso ristorante), preset, `reach` (usa `Audience::counts`), regole **congelate dopo il primo utilizzo**.
+- **16–17 (P7)** (step 16 FATTO 2026-12-17: elenco, azioni, policy, `PromotionSummary`; resta il form, step 17) area partner (Blade): elenco/azioni, form a due livelli, `PromotionPolicy` (abilità `manage`, come `RestaurantPolicy`), `StorePromotionRequest` (default server, valori 1–90%, target dello stesso ristorante), preset, `reach` (usa `Audience::counts`), regole **congelate dopo il primo utilizzo**.
 - **18–20 (P8)** sito Vue (stringhe in 5 lingue in `strings.json`, un solo CSS per classe, ecc. — vedi `AGENTS.md`): home «Offerte», card, prezzi barrati, borsa/checkout (`expected_total`, `scheduled_for`), ricevuta, «I miei ordini».
 - **21 (P9)** `PromotionMetrics` (anche oltre 36 mesi via `promotion_stats`), email. **22 (P10)** `App\Demo\Campaigns` (campagne demo sullo storico, reversibili, continuità col cron, potatura). **23–24 (P11)** suite temporale (8 anni). **25 (P12)** documentazione: `dev/mappa.html` (solo blocco DATI, una riga `F(...)` per ogni file nuovo, anche per questo file), `AGENTS.md` (righe «Dove mettere cosa» per le promozioni + trappole), `README.md`. **26–28 (P13)** verifica finale.
 - Poi fase 3 (👤): PR/CI, backup + `migrate --force` sul server, `cd-release`, deploy, applicazione campagne demo, prova a mano (Federico crea una promo → home «Offerte» → Mario ordina con sconto).

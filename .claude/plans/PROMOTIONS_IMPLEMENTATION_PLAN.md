@@ -292,7 +292,13 @@
   per te → valide ora → % maggiore → `rating_score` → id. `PromotionMenuTest` (5), `DealsTest` (5); suite 580 passati.
 
 **Fase C — Interfacce** (nessuno step iniziato)
-- [ ] 16. Area partner: elenco e azioni + test
+- [x] 16. Area partner: elenco e azioni + test — 2026-12-17, su `main`.
+  `Admin\PromotionController` (`promotions/{slug}` elenco con chip di stato; `POST promotions/{id}/duplicate|pause|resume|activate`,
+  `DELETE promotions/{id}`: con utilizzi soft, senza forzata), `PromotionPolicy` (`manage`), vista `admin/promotions/index` e
+  `admin/notYours/promotion`, `App\Promotions\PromotionSummary::sentence()` (frase in 5 lingue da `partner.promotions.summary.*`),
+  bottone «Promozioni» nell'hub del locale, icona `tag`, `max_live_per_restaurant` (20) in config. **Scostamenti**: nessun
+  `preset` nello stato vuoto (arrivano con il form, step 17); attivare una promo già finita è rifiutato («duplicala»);
+  `resume` = `activate`. `PromotionHubTest` (8); suite 588 passati.
 - [ ] 17. Area partner: form rapido + endpoint `reach`
 - [ ] 18. Verifica UX §6.4 (numeri annotati)
 - [ ] 19. Sito: home «Offerte», card ristorante, pagina ristorante, card piatto
