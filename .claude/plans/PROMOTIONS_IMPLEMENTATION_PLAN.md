@@ -245,7 +245,12 @@
 > `~/.claude/plans/crea-un-piano-step-recursive-karp-of-6ef8093c-4255-4933-9b66-9963cc292321.md` (branch `feat/demo-hetzner`).
 
 **Fase B — Promozioni** (nessuno step iniziato)
-- [ ] 10. Migration e modelli delle promozioni, `config/promotions.php`
+- [x] 10. Migration e modelli delle promozioni, `config/promotions.php` — 2026-12-17, su `main`. Due migration additive
+  (`2026_12_18_000000_create_promotions_tables`, `…_010000_add_discount_to_orders_and_order_plate`), modelli `Promotion`,
+  `PromotionTarget`, `PromotionRedemption`, relazioni su `Restaurant`/`Order`, `PromotionSchemaTest`. **Scostamento da §3**:
+  l'UNIQUE di `promotion_targets` non può stare su `(promotion_id, plate_id, course, excluded)` (i NULL non sono mai uguali:
+  i doppioni passerebbero); c'è la colonna derivata `target_key` (`p:<id>` / `c:<corso>`) con UNIQUE `(promotion_id, target_key)`,
+  quindi un piatto o un corso non è mai sia incluso sia escluso. Verifica: suite 504 passati, rollback e rimigrazione ok.
 - [ ] 11. Motore `PromotionEngine` + `PromotionSchedule` + `OpeningSchedule::servedAt` + test
 - [ ] 12. Segmenti `Audience` + comando `foodsy:segment-examples` + test sui dati
 - [ ] 13. Ordine: `Api\OrderController`, utilizzi, `expected_total` + test
