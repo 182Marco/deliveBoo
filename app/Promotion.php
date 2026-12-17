@@ -83,6 +83,38 @@ class Promotion extends Model
         return $query->where('status', self::ACTIVE);
     }
 
+    // switched on, started, not ended and with room left in its limits and budget. The weekdays and the time slot are
+    // checked on the departure time by PromotionSchedule (the engine), they cannot be a simple query
+    public function scopeLiveAt(Builder $query, \Carbon\CarbonInterface $moment): Builder
+    {
+        return $query->where('status', self::ACTIVE)
+            ->where(fn ($q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', $moment))
+            ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', $moment))
+            ->where(fn ($q) => $q->whereNull('max_redemptions')->orWhereColumn('redemptions_count', '<', 'max_redemptions'))
+            ->where(fn ($q) => $q->whereNull('budget')->orWhereColumn('discount_total', '<', 'budget'));
+    }
+
+    // what the restaurateur sees: draft / paused as saved, otherwise scheduled / expired / exhausted / live from the dates
+    // and the counters (never stored)
+    public function state(\Carbon\CarbonInterface $now): string
+    {
+        if ($this->status !== self::ACTIVE) {
+            return $this->status;
+        }
+        if ($this->starts_at && $now < $this->starts_at) {
+            return 'scheduled';
+        }
+        if ($this->ends_at && $now >= $this->ends_at) {
+            return 'expired';
+        }
+        if (($this->max_redemptions !== null && $this->redemptions_count >= $this->max_redemptions)
+            || ($this->budget !== null && $this->discount_total >= $this->budget)) {
+            return 'exhausted';
+        }
+
+        return 'live';
+    }
+
     // a promotion that has redemptions keeps its rules (§2.4): only the name, the end, the limits and the status change
     public function isFrozen(): bool
     {
