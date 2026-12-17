@@ -72,6 +72,11 @@ Route::prefix('admin')
         // promotions of a restaurant (.claude/plans/PROMOTIONS_IMPLEMENTATION_PLAN.md §6)
         Route::controller(AdminPromotionController::class)->group(function () {
             Route::get('promotions/{slug}', 'index')->name('promotions.index');
+            Route::get('promotions/create/{slug}', 'create')->name('promotions.create');
+            Route::post('promotions/store/{slug}', 'store')->name('promotions.store');
+            Route::get('promotions/edit/{id}', 'edit')->whereNumber('id')->name('promotions.edit');
+            Route::put('promotions/{id}', 'update')->whereNumber('id')->name('promotions.update');
+            Route::get('promotions/reach/{slug}', 'reach')->name('promotions.reach');
             Route::post('promotions/{id}/duplicate', 'duplicate')->whereNumber('id')->name('promotions.duplicate');
             Route::post('promotions/{id}/pause', 'pause')->whereNumber('id')->name('promotions.pause');
             Route::post('promotions/{id}/resume', 'resume')->whereNumber('id')->name('promotions.resume');

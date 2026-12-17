@@ -18,6 +18,9 @@
             <h1 class="ui-title">{{ $r('title') }}</h1>
             <p class="ui-muted">{{ $r('lead') }}</p>
         </div>
+        <div class="adm-actions">
+            <a class="ui-btn ui-btn--primary" href="{{ route('admin.promotions.create', $restaurant->slug) }}"><x-icon name="plus" size="18" /> {{ $r('new') }}</a>
+        </div>
     </div>
 
     @if (session('promotionFlash'))
@@ -42,6 +45,11 @@
             <img class="ui-empty-mark" src="{{ asset('images/foodsy-mark.svg') }}" alt="">
             <p class="ui-subtitle">{{ $r('emptyTitle') }}</p>
             <p class="ui-muted">{{ $r('emptyText') }}</p>
+            <div class="adm-promo-filters">
+                @foreach (array_keys(\App\Promotions\Presets::all()) as $key)
+                    <a class="ui-chip" href="{{ route('admin.promotions.create', [$restaurant->slug, 'preset' => $key]) }}">{{ __("partner.promotions.form.preset.{$key}") }}</a>
+                @endforeach
+            </div>
         </div>
     @else
         <ul class="adm-promos">
@@ -68,6 +76,7 @@
                                     <button class="ui-btn ui-btn--primary ui-btn--sm" type="submit">{{ $r($promotion->status === 'paused' ? 'action.resume' : 'action.activate') }}</button>
                                 </form>
                             @endif
+                        <a class="ui-btn ui-btn--outline ui-btn--sm" href="{{ route('admin.promotions.edit', $promotion->id) }}">{{ $r('action.edit') }}</a>
                         <form class="adm-inline-form" method="POST" action="{{ route('admin.promotions.duplicate', $promotion->id) }}">@csrf
                             <button class="ui-btn ui-btn--outline ui-btn--sm" type="submit">{{ $r('action.duplicate') }}</button>
                         </form>

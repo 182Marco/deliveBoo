@@ -3,9 +3,15 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\StorePromotionRequest;
+use App\Plate;
 use App\Promotion;
+use App\Promotions\Audience;
+use App\Promotions\Presets;
+use App\Promotions\PromotionSummary;
 use App\PromotionRedemption;
 use App\Restaurant;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -45,6 +51,79 @@ class PromotionController extends Controller
             'state' => $state,
             'value' => $value,
         ]);
+    }
+
+    // GET promotions/create/{slug}?preset=: the form, with a ready-made offer filled in when a preset is asked
+    public function create(Request $request, string $slug): View
+    {
+        $restaurant = Restaurant::where('slug', $slug)->firstOrFail();
+        if ($request->user()->cannot('manage', $restaurant)) {
+            return view('admin.notYours.restaurant');
+        }
+
+        return $this->form($restaurant, null, Presets::find($request->query('preset')));
+    }
+
+    public function store(StorePromotionRequest $request, string $slug): RedirectResponse|View
+    {
+        $restaurant = Restaurant::where('slug', $slug)->firstOrFail();
+        if ($request->user()->cannot('manage', $restaurant)) {
+            return view('admin.notYours.restaurant');
+        }
+        $payload = $request->payload($restaurant);
+
+        $promotion = DB::transaction(function () use ($restaurant, $payload) {
+            $promotion = new Promotion($payload['attributes']);
+            $promotion->restaurant_id = $restaurant->id;
+            $promotion->status = Promotion::DRAFT;
+            $promotion->save();
+            $this->syncTargets($promotion, $payload['targets']);
+
+            return $promotion;
+        });
+
+        return $this->saved($request, $promotion, $payload['activate']);
+    }
+
+    public function edit(Request $request, int $id): View
+    {
+        $promotion = Promotion::with(['restaurant', 'targets'])->findOrFail($id);
+        if ($request->user()->cannot('manage', $promotion)) {
+            return view('admin.notYours.promotion');
+        }
+
+        return $this->form($promotion->restaurant, $promotion, null);
+    }
+
+    public function update(StorePromotionRequest $request, int $id): RedirectResponse|View
+    {
+        $promotion = Promotion::with(['restaurant', 'targets'])->findOrFail($id);
+        if ($request->user()->cannot('manage', $promotion)) {
+            return view('admin.notYours.promotion');
+        }
+        $payload = $request->payload($promotion->restaurant, $promotion);
+
+        DB::transaction(function () use ($promotion, $payload) {
+            $promotion->fill($payload['attributes']);
+            if ($payload['attributes']['name'] === '') {
+                $promotion->name = $promotion->getOriginal('name');
+            }
+            $promotion->save();
+            if ($payload['targets'] !== null) {
+                $this->syncTargets($promotion, $payload['targets']);
+            }
+        });
+
+        return $this->saved($request, $promotion->fresh(['restaurant', 'targets']), $payload['activate']);
+    }
+
+    // GET promotions/reach/{slug}: the customers each segment reaches in this restaurant and the spend thresholds, numbers only
+    public function reach(Request $request, string $slug): JsonResponse
+    {
+        $restaurant = Restaurant::where('slug', $slug)->firstOrFail();
+        abort_if($request->user()->cannot('manage', $restaurant), 403);
+
+        return response()->json($this->reachOf($restaurant));
     }
 
     public function activate(Request $request, int $id): RedirectResponse|View
@@ -128,5 +207,82 @@ class PromotionController extends Controller
 
         return redirect()->route('admin.promotions.index', $slug)
             ->with($key, __('partner.promotions.flash.' . $message, $replace));
+    }
+
+    // the segments of the form: customers reached and the euros that split the top and the low spenders
+    private function reachOf(Restaurant $restaurant): array
+    {
+        $audience = new Audience;
+        $spend = $audience->spendCutoffs($restaurant->id);
+
+        return ['counts' => $audience->counts($restaurant->id), 'spend' => $spend];
+    }
+
+    // the name is written from the summary when left empty; a promotion switched on at once goes live (or says why not)
+    private function saved(Request $request, Promotion $promotion, bool $activate): RedirectResponse|View
+    {
+        if (trim($promotion->name) === '') {
+            $promotion->name = mb_substr(PromotionSummary::sentence($promotion->load('targets')), 0, 150);
+            $promotion->save();
+        }
+        if ($activate && $promotion->status !== Promotion::ACTIVE) {
+            return $this->activate($request, $promotion->id);
+        }
+
+        return redirect()->route('admin.promotions.index', $promotion->restaurant->slug)
+            ->with('promotionFlash', __('partner.promotions.form.saved'));
+    }
+
+    private function syncTargets(Promotion $promotion, array $targets): void
+    {
+        $promotion->targets()->delete();
+        foreach ($targets as $target) {
+            $promotion->targets()->create($target);
+        }
+    }
+
+    // what the form shows: the saved promotion, or the preset, or the defaults of the server
+    private function form(Restaurant $restaurant, ?Promotion $promotion, ?array $preset): View
+    {
+        $values = $promotion ? $this->valuesOf($promotion) : ($preset ?? []) + [
+            'kind' => Promotion::PERCENT, 'value' => 15, 'target' => 'all', 'audience' => Promotion::ALL, 'weekdays' => range(0, 6),
+        ];
+        $values += ['kind' => Promotion::PERCENT, 'target' => 'all', 'audience' => Promotion::ALL, 'weekdays' => range(0, 6),
+            'courses' => [], 'plates' => [], 'exclude_drinks' => false, 'stackable' => false];
+
+        return view('admin.promotions.form', [
+            'restaurant' => $restaurant,
+            'promotion' => $promotion,
+            'values' => $values,
+            'frozen' => $promotion?->isFrozen() ?? false,
+            'presets' => array_keys(Presets::all()),
+            'presetKey' => request()->query('preset'),
+            'plates' => Plate::where('restaurant_id', $restaurant->id)->orderBy('course')->orderBy('name')->get(['id', 'name', 'course', 'price']),
+            'courses' => Plate::where('restaurant_id', $restaurant->id)->whereNotNull('course')->distinct()->pluck('course')
+                ->sortBy(fn ($c) => array_search($c, Plate::COURSES, true))->values()->all(),
+            'reach' => $this->reachOf($restaurant),
+        ]);
+    }
+
+    // the saved promotion as the form fields (days of Zurich, the last day included)
+    private function valuesOf(Promotion $p): array
+    {
+        $day = fn ($at) => $at?->copy()->setTimezone(Restaurant::TIMEZONE)->format('Y-m-d');
+        $included = $p->targets->where('excluded', false);
+        $mask = (int) ($p->weekdays ?? Promotion::EVERY_DAY);
+
+        return [
+            'name' => $p->name, 'kind' => $p->kind, 'value' => $p->value, 'audience' => $p->audience,
+            'target' => $included->whereNotNull('plate_id')->isNotEmpty() ? 'plates' : ($included->isNotEmpty() ? 'courses' : 'all'),
+            'courses' => $included->whereNotNull('course')->pluck('course')->all(),
+            'plates' => $included->whereNotNull('plate_id')->pluck('plate_id')->all(),
+            'exclude_drinks' => $p->targets->where('excluded', true)->isNotEmpty(),
+            'starts_on' => $day($p->starts_at), 'ends_on' => $day($p->ends_at?->copy()->subSecond()),
+            'weekdays' => array_values(array_filter(range(0, 6), fn ($i) => $mask & (1 << $i))),
+            'time_from' => $p->time_from ? substr($p->time_from, 0, 5) : null,
+            'time_to' => $p->time_to ? substr($p->time_to, 0, 5) : null,
+            'min_subtotal' => $p->min_subtotal, 'min_items' => $p->min_items, 'stackable' => $p->stackable,
+            'max_redemptions' => $p->max_redemptions, 'max_per_customer' => $p->max_per_customer, 'budget' => $p->budget,
+        ];
     }
 }
