@@ -339,7 +339,16 @@
   dettaglio; nessun grafico a ore (solo l'ora più frequente). `PromotionMetricsTest` (7); suite 606 passati.
 
 **Fase D — Campagne demo, verifica, deploy e documentazione** (nessuno step iniziato)
-- [ ] 22. `App\Demo\Campaigns`: calendario, applicazione reversibile allo storico demo, continuità, aggregati delle campagne
+- [x] 22. `App\Demo\Campaigns`: calendario, applicazione reversibile allo storico demo, continuità, aggregati delle campagne — 2026-12-17, su `main`.
+  Calendario puro `calendar()` (6 locali del ristoratore demo per id, una campagna ogni 42 giorni di 21/28 giorni, preset a rotazione, una
+  «stagionale» in pausa, chiavi `camp:<slug>:<n>`); `run()` = `sync` (scrive le mancanti fino a +14 giorni) + `price` (ordini demo pagati non
+  legacy, senza `subtotal`, dentro la finestra: motore reale con i segmenti calcolati un secondo prima dell'ordine, scrive `subtotal`/`discount`/`price`,
+  sconto di riga e utilizzo `use:` pagato). `rollback()` (`foodsy:demo:campaigns --rollback [--dry-run]`) rimette `price = subtotal` ed elimina utilizzi e
+  campagne demo. `refresh` chiama `run` dopo la `Continuation`; `maintain` scrive `promotion_stats` (`archive`, congelate se finite prima della finestra) e
+  rimuove le campagne finite senza utilizzi; `Pruning` elimina gli utilizzi demo con gli ordini; invariante `campaigns` (una in corso o programmata e una in pausa;
+  gli utilizzi sono solo riportati). `DemoRows::CAMPAIGN_TABLES` (promozioni e utilizzi, fuori da `TABLES`). `Audience` ora conta solo gli ordini fino al momento
+  dato. **Scostamenti**: `PromotionMetrics` non legge ancora `promotion_stats` oltre i 36 mesi (la riga c'è, la lettura no); nessun test «a pezzi = tutto insieme» (step 23-24).
+  `DemoCampaignsTest` (4); suite 610 passati.
 - [ ] 23. Test JS + coerenza prezzi end-to-end
 - [ ] 24. Suite temporale completa (§11.2): 8 anni simulati giorno per giorno + finestre orarie critiche
 - [ ] 25. Documentazione delle fasi (controllo che ogni step abbia aggiornato `dev/mappa.html`, `AGENTS.md`, `README.md`, §16.1) + `dev/DATI_DEMO.md`
