@@ -61,7 +61,7 @@ class PromotionEngineTest extends TestCase
         $this->assertSame(24.0, $q->subtotal);
         $this->assertSame(4.8, $q->discount);
         $this->assertSame(19.2, $q->total);
-        $this->assertSame([['id' => 1, 'label' => 'Promo', 'amount' => 4.8]], $q->applied);
+        $this->assertSame([['id' => 1, 'label' => 'Promo', 'amount' => 4.8, 'eligible' => 24.0]], $q->applied);
     }
 
     public function testThePercentIsRoundedHalfUpOnTheUnitAndMultipliedByTheQuantity()

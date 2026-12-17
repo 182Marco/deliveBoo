@@ -131,6 +131,7 @@ final class PromotionEngine
     {
         $lines = [];
         $byPromotion = [];
+        $eligible = [];
         $names = [];
         foreach ($rows as $i => $r) {
             [$p, $unit] = $best['rows'][$i] ?? [null, 0];
@@ -143,17 +144,20 @@ final class PromotionEngine
             ];
             if ($p) {
                 $byPromotion[$p->id] = ($byPromotion[$p->id] ?? 0) + $unit * $r['qty'];
+                $eligible[$p->id] = ($eligible[$p->id] ?? 0) + $r['base'] * $r['qty'];
                 $names[$p->id] = $p->name;
             }
         }
         if ($best['order']) {
             [$o, $amount] = $best['order'];
             $byPromotion[$o->id] = ($byPromotion[$o->id] ?? 0) + $amount;
+            // an order promotion acts on what is left after the line discounts
+            $eligible[$o->id] = $gross - self::sum($best['rows']);
             $names[$o->id] = $o->name;
         }
         $applied = [];
         foreach ($byPromotion as $id => $cents) {
-            $applied[] = ['id' => $id, 'label' => $names[$id], 'amount' => self::money($cents)];
+            $applied[] = ['id' => $id, 'label' => $names[$id], 'amount' => self::money($cents), 'eligible' => self::money($eligible[$id])];
         }
         $discount = $best['total'];
 

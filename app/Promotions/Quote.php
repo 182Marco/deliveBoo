@@ -10,7 +10,7 @@ use Carbon\CarbonImmutable;
  * (unit_price - unit_discount) x quantity; the discount of an order promotion is not split over the lines.
  *
  * lines:   [{line, plate_id, quantity, unit_price, unit_discount, discount, total, promotion_id}]
- * applied: [{id, label, amount}] one per promotion that gave a discount
+ * applied: [{id, label, amount, eligible}] one per promotion that gave a discount; eligible = the value it acted on
  * hints:   [{id, code, params}] why a promotion did not apply (min_subtotal, min_items, ends_before_departure)
  */
 final class Quote
