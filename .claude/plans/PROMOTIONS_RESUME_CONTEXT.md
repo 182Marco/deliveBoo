@@ -36,7 +36,7 @@
 Pushati: P1 (config + 2 migration + 3 modelli), P2 (motore, calendario, `servedAt`), P3 (`Audience`, `segment-examples`) fino a `a52045b`.
 **Non pushati**: `65de1fb` (Pricing), `feb1547` (ordine con promozioni), il commit di questo file e quello del carrello (P5). Il proprietario deve dire «push».
 
-## Cosa esiste (fatto e testato; suite 606 passati (Vitest 474), 1 saltato)
+## Cosa esiste (fatto e testato; suite 610 passati (Vitest 474), 1 saltato)
 | Pezzo | File | Note |
 |---|---|---|
 | Config | `config/promotions.php` | soglie segmenti, range % (1–90), orizzonte 7 giorni |
