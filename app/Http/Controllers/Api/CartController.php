@@ -9,7 +9,13 @@ use App\Http\Middleware\EnsureCartToken;
 use App\Order;
 use App\Plate;
 use App\PlateExtra;
+use App\Plates\InvalidPlateOptions;
 use App\Plates\PlateOptions;
+use App\Promotions\Pricing;
+use App\Restaurant;
+use App\Restaurants\OpeningSchedule;
+use App\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -22,6 +28,7 @@ class CartController extends Controller
     {
     }
 
+    // GET /api/cart?at=: the same cart priced for a departure time (also for the other routes: `at` in the body or query)
     // GET /api/cart: never creates a cart; the notices are shown once
     public function show(Request $request): JsonResponse
     {
@@ -127,6 +134,48 @@ class CartController extends Controller
         return $this->answer($request, $cart, notices: $notices);
     }
 
+    // POST /api/cart/quote { restaurant_id, lines: [{ plate_id, quantity, options? }], at? }: prices a bag that is not in the
+    // database (the old localStorage cart, CART_SERVER=false) exactly like the cart and the order do. Never writes.
+    public function quote(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'restaurant_id' => ['required', 'integer'],
+            'lines' => ['required', 'array', 'min:1', 'max:100'],
+            'lines.*.plate_id' => ['required', 'integer'],
+            'lines.*.quantity' => ['required', 'integer', 'min:1', 'max:' . config('cart.max_quantity')],
+            'at' => ['sometimes', 'nullable', 'string', 'max:40'],
+            ...collect($this->optionRules())->mapWithKeys(fn ($rule, $key) => ['lines.*.' . $key => $rule])->all(),
+        ]);
+        $restaurant = Restaurant::with('openingHours')->findOrFail($data['restaurant_id']);
+        $plates = Plate::with(PlateOptions::MENU_RELATIONS)
+            ->where('restaurant_id', $restaurant->id)->whereIn('id', array_column($data['lines'], 'plate_id'))->get()->keyBy('id');
+
+        $lines = [];
+        try {
+            foreach ($data['lines'] as $line) {
+                $plate = $plates[$line['plate_id']] ?? null;
+                if ($plate === null || ! $plate->isOrderable()) {
+                    continue;
+                }
+                $options = PlateOptions::for($plate, $line['options'] ?? null);
+                $key = $plate->id . ':' . $options->key();
+                $lines[$key] ??= ['plate' => $plate, 'options' => $options, 'quantity' => 0];
+                $lines[$key]['quantity'] += $line['quantity'];
+            }
+        } catch (InvalidPlateOptions $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+        if ($lines === []) {
+            return response()->json(['message' => 'No plate of this restaurant can be ordered.'], 422);
+        }
+
+        $now = CarbonImmutable::now();
+        $servedAt = OpeningSchedule::of($restaurant)->servedAt($this->at($request), $now);
+        $customer = $request->user()?->hasRole(User::CUSTOMER) ? $request->user() : null;
+
+        return response()->json(['pricing' => (new Pricing)->quote($restaurant, $lines, $customer, $servedAt, $now)->toArray()]);
+    }
+
     private function remove(Request $request, Plate $plate, string $key = ''): JsonResponse
     {
         $cart = $this->carts->find($request->user(), $this->token($request));
@@ -146,6 +195,14 @@ class CartController extends Controller
         ];
     }
 
+    // the departure the customer chose in the bag (ISO 8601): the server validates it, a bad one is ignored
+    private function at(Request $request): ?string
+    {
+        $at = $request->input('at', $request->query('at'));
+
+        return is_string($at) && strlen($at) <= 40 && strtotime($at) !== false ? $at : null;
+    }
+
     private function token(Request $request): string
     {
         return $request->attributes->get(EnsureCartToken::ATTRIBUTE);
@@ -153,7 +210,7 @@ class CartController extends Controller
 
     private function answer(Request $request, $cart, ?CartException $error = null, array $notices = []): JsonResponse
     {
-        $body = ['cart' => $this->carts->snapshot($cart, $request->user() !== null), 'notices' => $notices];
+        $body = ['cart' => $this->carts->snapshot($cart, $request->user() !== null, $this->at($request)), 'notices' => $notices];
         if ($error !== null) {
             $body = ['code' => $error->errorCode, 'message' => $error->getMessage(), ...$body];
         }

@@ -8,8 +8,11 @@ use App\Order;
 use App\Plate;
 use App\Plates\InvalidPlateOptions;
 use App\Plates\PlateOptions;
+use App\Promotions\Pricing;
 use App\Restaurant;
+use App\Restaurants\OpeningSchedule;
 use App\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
@@ -343,8 +346,10 @@ class CartService
     /**
      * What the site shows: lines with the current prices and availability of the plates. A line whose
      * options the plate no longer offers is priced with what is left and marked not orderable.
+     * `pricing` is the bag priced with the promotions at the departure time ($at, the departure chosen by the customer:
+     * a value that is not valid is ignored, see OpeningSchedule::servedAt), the same total POST /api/orders charges.
      */
-    public function snapshot(?Cart $cart, bool $forUser): array
+    public function snapshot(?Cart $cart, bool $forUser, ?string $at = null): array
     {
         $items = $cart?->items()->with(['plate.restaurant:id,slug,name', ...array_map(fn ($r) => 'plate.' . $r, PlateOptions::MENU_RELATIONS)])->get() ?? collect();
         // the lines of the same dish together: every dish where it first entered the cart,
@@ -378,6 +383,10 @@ class CartService
             ];
         })->values();
         $restaurant = $lines->isEmpty() ? null : $items->first()->plate->restaurant;
+        $pricing = $restaurant ? $this->pricing($cart, $restaurant, $items, $at) : null;
+        if ($pricing !== null) {
+            $lines = $lines->map(fn (array $line, int $i) => $line + ['pricing' => $pricing['byItem'][$i] ?? null]);
+        }
 
         return [
             'owner' => $forUser ? 'user' : 'guest',
@@ -386,7 +395,47 @@ class CartService
             'items' => $lines->all(),
             'count' => (int) $lines->sum('quantity'),
             'total' => round($lines->sum('line_total'), 2),
+            'pricing' => $pricing['quote'] ?? null,
         ];
+    }
+
+    /**
+     * The orderable lines of the bag priced by the engine: the quote and, for every cart item (by position), what
+     * its line costs after the discount. Null when nothing in the bag can be ordered.
+     *
+     * @param  \Illuminate\Support\Collection<int, CartItem>  $items
+     */
+    private function pricing(?Cart $cart, Restaurant $restaurant, $items, ?string $at): ?array
+    {
+        $priced = [];
+        $position = [];
+        foreach ($items as $i => $item) {
+            [$options, $changed] = PlateOptions::sanitize($item->plate, $item->options);
+            if ($changed || $item->plate->trashed() || ! $item->plate->isOrderable()) {
+                continue;
+            }
+            $position[count($priced)] = $i;
+            $priced[] = ['plate' => $item->plate, 'options' => $options, 'quantity' => $item->quantity];
+        }
+        if ($priced === []) {
+            return null;
+        }
+
+        $now = CarbonImmutable::now();
+        $restaurant->loadMissing('openingHours');
+        $servedAt = OpeningSchedule::of($restaurant)->servedAt($at, $now);
+        $customer = $cart?->user_id ? User::find($cart->user_id) : null;
+        $quote = (new Pricing)->quote($restaurant, $priced, $customer, $servedAt, $now);
+
+        $byItem = [];
+        foreach ($quote->lines as $row) {
+            $byItem[$position[(int) $row['line']]] = [
+                'unit_discount' => $row['unit_discount'], 'discount' => $row['discount'],
+                'total' => $row['total'], 'promotion_id' => $row['promotion_id'],
+            ];
+        }
+
+        return ['quote' => $quote->toArray(), 'byItem' => $byItem];
     }
 
     /**

@@ -65,6 +65,8 @@ Route::prefix('me/saved')->controller(SavedController::class)->middleware(['auth
 // guest cookie. cart.token answers 404 while config cart.server is off and gives every browser its guest id
 // own throttle counter ("cart"): unnamed throttles share one counter per client, and a click on the cart
 // must never use up the 10 requests a minute of POST /api/orders
+// the quote of a bag that is not in the database (CART_SERVER=false): no cart token, same counter as the cart
+Route::post('/cart/quote', [CartController::class, 'quote'])->middleware(['active', 'throttle:120,1,cart']);
 Route::prefix('cart')->controller(CartController::class)->middleware(['cart.token', 'active', 'throttle:120,1,cart'])->group(function () {
     Route::get('/', 'show');
     Route::delete('/', 'clear');
