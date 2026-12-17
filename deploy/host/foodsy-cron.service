@@ -1,0 +1,14 @@
+# Foodsy demo data: the daily `foodsy:cron` (deploy/scripts/foodsy_cron.sh). Installed by deploy/README.md.
+# Does nothing unless DEMO_DATA_REFRESH=true in /srv/foodsy/.env (the command then says so and exits 0).
+[Unit]
+Description=Foodsy: daily demo data job (foodsy:cron)
+After=docker.service
+Requires=docker.service
+RequiresMountsFor=/srv/data
+
+[Service]
+Type=oneshot
+Environment=FOODSY_ROOT=/srv/foodsy
+ExecStart=/srv/foodsy/scripts/foodsy_cron.sh
+# foodsy:cron stops itself after demo_data.max_run_seconds; this is only a ceiling
+TimeoutStartSec=1800

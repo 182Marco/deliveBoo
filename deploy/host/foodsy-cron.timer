@@ -1,0 +1,12 @@
+# Once a day at 04:23 Zurich time. Persistent: if the VM was off at that time, it runs at the next boot
+# (and foodsy:cron catches up the missed days by itself).
+[Unit]
+Description=Foodsy: daily demo data job
+
+[Timer]
+OnCalendar=*-*-* 04:23:00 Europe/Zurich
+Persistent=true
+Unit=foodsy-cron.service
+
+[Install]
+WantedBy=timers.target
