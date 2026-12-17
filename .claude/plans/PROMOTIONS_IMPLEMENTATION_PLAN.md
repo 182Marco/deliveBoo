@@ -299,7 +299,16 @@
   bottone «Promozioni» nell'hub del locale, icona `tag`, `max_live_per_restaurant` (20) in config. **Scostamenti**: nessun
   `preset` nello stato vuoto (arrivano con il form, step 17); attivare una promo già finita è rifiutato («duplicala»);
   `resume` = `activate`. `PromotionHubTest` (8); suite 588 passati.
-- [ ] 17. Area partner: form rapido + endpoint `reach`
+- [x] 17. Area partner: form rapido + endpoint `reach` — 2026-12-17, su `main`.
+  `StorePromotionRequest` (tutto opzionale con default lato server; piatti del locale; `special_price` solo con piatti; `amount_off` =
+  scope ordine, gli altri `items` con 0 target = tutto il menu; giorni di Zurigo → UTC, ultimo giorno incluso; regole congelate dopo il
+  primo utilizzo: solo nome, fine, limiti), `App\Promotions\Presets` (7, link `?preset=`: una pagina, nessun JS per compilare),
+  `PromotionController` create/store/edit/update/reach, vista `admin/promotions/form` (livello 1 + `<details>` Per chi/Quando/Condizioni/
+  Limiti che si aprono da soli), `jsBack/promotionForm.js` (pannelli del target, scorciatoie giorni), stringhe `partner.promotions.form.*`.
+  **Scostamenti**: niente riepilogo live né avvisi (sovrapposizioni, segmento a 0, sconto ≥ 50%) nel form: la frase arriva dal server
+  dopo il salvataggio; niente parametri dei segmenti modificabili (`audience_params` resta null, soglie di default); niente ricerca
+  istantanea tra i piatti (elenco con scroll); nome vuoto = frase del riepilogo. `PromotionFormTest` (10); suite 598 passati,
+  build Vite ok, Vitest 457/458 (`plateOptions.spec.js` «white stepper» fallisce a volte in corsa completa e passa da solo: instabile).
 - [ ] 18. Verifica UX §6.4 (numeri annotati)
 - [ ] 19. Sito: home «Offerte», card ristorante, pagina ristorante, card piatto
 - [ ] 20. Sito: borsa, checkout, ricevuta, «I miei ordini»
