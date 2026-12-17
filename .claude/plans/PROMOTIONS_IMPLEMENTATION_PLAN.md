@@ -251,7 +251,13 @@
   l'UNIQUE di `promotion_targets` non può stare su `(promotion_id, plate_id, course, excluded)` (i NULL non sono mai uguali:
   i doppioni passerebbero); c'è la colonna derivata `target_key` (`p:<id>` / `c:<corso>`) con UNIQUE `(promotion_id, target_key)`,
   quindi un piatto o un corso non è mai sia incluso sia escluso. Verifica: suite 504 passati, rollback e rimigrazione ok.
-- [ ] 11. Motore `PromotionEngine` + `PromotionSchedule` + `OpeningSchedule::servedAt` + test
+- [x] 11. Motore `PromotionEngine` + `PromotionSchedule` + `OpeningSchedule::servedAt` + test — 2026-12-17, su `main`.
+  `OpeningSchedule::departure()` (regola estratta da `OrderController`, che ora la chiama) e `servedAt()` (partenza non valida
+  ignorata); `PromotionSchedule::isWithin` (date, maschera giorni, fascia, mezzanotte, ora di Zurigo); `Promotion::state()` e
+  `scopeLiveAt()`; `PromotionEngine::quote(promozioni, righe, servedAt, segmenti, utilizzi del cliente, now)` → `Quote`.
+  Il motore **non legge il DB**: i segmenti del cliente (`Audience`, step 12) e gli utilizzi per cliente gli arrivano già calcolati.
+  Verifica: 33 test nuovi, suite 538 passati. Scelte: un ordine vince su righe non cumulabili solo se sconta di più; promo
+  su piatti non cumulabile + promo d'ordine cumulabile → solo l'ordine (con le righe cumulabili).
 - [ ] 12. Segmenti `Audience` + comando `foodsy:segment-examples` + test sui dati
 - [ ] 13. Ordine: `Api\OrderController`, utilizzi, `expected_total` + test
 - [ ] 14. Carrello: `pricing`, parametro `at`, preventivo + test
