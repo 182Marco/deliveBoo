@@ -273,7 +273,15 @@
   `expected_total`, promo bloccate e ricalcolate nella transazione (le `pending` contano nei limiti), `orders.subtotal/discount`,
   `order_plate.discount/promotion_id`, redemption `pending`→`paid` (+`first_order`, contatori) o cancellate se il pagamento è
   rifiutato. `PromotionOrderTest` (9); suite 563 passati. **Ripresa: vedi `.claude/plans/PROMOTIONS_RESUME_CONTEXT.md`.**
-- [ ] 14. Carrello: `pricing`, parametro `at`, preventivo + test
+- [x] 14. Carrello: `pricing`, parametro `at`, preventivo + test — 2026-12-17, su `main`.
+  `CartService::snapshot($cart, $forUser, ?$at)` aggiunge `pricing` (il `Quote` alla partenza, stesso totale di `POST /api/orders`)
+  e a ogni riga `pricing` (`unit_discount`, `discount`, `total`, `promotion_id`); `total`/`line_total` restano a prezzo di listino.
+  Solo le righe ordinabili sono prezzate (borsa senza righe ordinabili o vuota = `pricing: null`). `at` = body o query, validato da
+  `OpeningSchedule::servedAt` (non valido = ignorato). `POST /api/cart/quote {restaurant_id, lines, at?}` fuori da `cart.token`
+  (funziona anche con `CART_SERVER=false`), stesso contatore `throttle:120,1,cart`. Il riordino passa dallo stesso snapshot.
+  **Scostamento**: nessuna notice `promoEnded` lato server (il carrello non ha memoria del prezzo mostrato prima): la spiegazione è la
+  `hint` `ends_before_departure` del preventivo e, al pagamento, `errors.total` (step 13); il sito mostrerà la notice confrontando i totali.
+  `PromotionCartTest` (6); suite 570 passati.
 - [ ] 15. Menu, catalogo e `GET /api/deals` + test
 
 **Fase C — Interfacce** (nessuno step iniziato)

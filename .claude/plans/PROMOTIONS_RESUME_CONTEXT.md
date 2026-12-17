@@ -34,9 +34,9 @@
 
 ## Stato dei commit su `main` (da `1fe3094`)
 Pushati: P1 (config + 2 migration + 3 modelli), P2 (motore, calendario, `servedAt`), P3 (`Audience`, `segment-examples`) fino a `a52045b`.
-**Non pushati**: `65de1fb` (Pricing) e `feb1547` (ordine con promozioni) + il commit di questo file. Il proprietario deve dire «push».
+**Non pushati**: `65de1fb` (Pricing), `feb1547` (ordine con promozioni), il commit di questo file e quello del carrello (P5). Il proprietario deve dire «push».
 
-## Cosa esiste (fatto e testato; suite 563 passati, 1 saltato)
+## Cosa esiste (fatto e testato; suite 570 passati, 1 saltato)
 | Pezzo | File | Note |
 |---|---|---|
 | Config | `config/promotions.php` | soglie segmenti, range % (1–90), orizzonte 7 giorni |
@@ -48,12 +48,13 @@ Pushati: P1 (config + 2 migration + 3 modelli), P2 (motore, calendario, `servedA
 | Segmenti | `App\Promotions\Audience` | per ristorante, solo clienti loggati, ordini `paid` non annullati; `qualifier`, `segmentsOf`, `counts`, `examples` (solo account con `demo_key`), `spendCutoffs` (cache); comando `foodsy:segment-examples {slug?} {--customer=} {--limit=}` |
 | Prezzi | `App\Promotions\Pricing::quote($restaurant, $lines, $customer, $servedAt, $now, $promotions?, $email?)`, `livePromotions`, `usedBy` | **unico punto** che prepara il motore; `$lines` = `[['plate'=>Plate,'options'=>PlateOptions,'quantity'=>int], …]` (come in `OrderController`) |
 | Ordine | `Api\OrderController::store` | importo = quote lato server; `expected_total` opzionale → 200 `{errors:{total}, quote}`; promo bloccate con `lockForUpdate` e ricalcolate (pending contano nei limiti); `orders.subtotal/discount`; `order_plate.discount/promotion_id`; redemption `pending` → `paid` (+`first_order`, contatori) dopo l'addebito; pagamento rifiutato = redemption cancellate; stringa `api.order.totalChanged` in 5 lingue |
-| Test | `tests/Feature/Promotions/*` (Schema, Schedule, ServedAt, Engine, Audience, SegmentExamplesCommand, Order) | |
+| Carrello | `CartService::snapshot(..., ?$at)`, `CartController::quote`/`at()` | `pricing` nel carrello e per riga; `POST /api/cart/quote` per `CART_SERVER=false` |
+| Test | `tests/Feature/Promotions/*` (+ `PromotionCartTest`) (Schema, Schedule, ServedAt, Engine, Audience, SegmentExamplesCommand, Order) | |
 
 Misure sul seed full (33 locali di Federico): regular min 98/media 131, frequent 15/36, occasional 66/127, lapsed 202/264, top_spenders 55/87, low_spenders 137/216 (= §4.2).
 
 ## Prossimi step (dal piano §13) — nell'ordine
-- **14 (P5) Carrello**: `CartService::snapshot` prezzato con `Pricing` (`pricing` nel JSON del carrello: righe con sconto, totale, `applied`, `hints`), parametro `at` (partenza scelta, ignorata se non valida con `OpeningSchedule::servedAt`) sulle rotte `/api/cart*`, endpoint **preventivo** (quote), nota `promoEnded`; `PromotionCartTest`; riordino (`CartService::reorder`) coerente. Regole del carrello in `AGENTS.md` (riga «Carrello»): risposte sempre col carrello intero `{cart, notices}`, throttle su contatore proprio.
+- ~~**14 (P5) Carrello**~~ FATTO 2026-12-17 (vedi piano, step 14): `CartService::snapshot` prezzato con `Pricing` (`pricing` nel JSON del carrello: righe con sconto, totale, `applied`, `hints`), parametro `at` (partenza scelta, ignorata se non valida con `OpeningSchedule::servedAt`) sulle rotte `/api/cart*`, endpoint **preventivo** (quote), nota `promoEnded`; `PromotionCartTest`; riordino (`CartService::reorder`) coerente. Regole del carrello in `AGENTS.md` (riga «Carrello»): risposte sempre col carrello intero `{cart, notices}`, throttle su contatore proprio.
 - **15 (P6)** `restMunu` (menu ristorante) con prezzi scontati/`deal`, `GET /api/deals` per la home; `PromotionMenuTest`, `DealsTest`.
 - **16–17 (P7)** area partner (Blade): elenco/azioni, form a due livelli, `PromotionPolicy` (abilità `manage`, come `RestaurantPolicy`), `StorePromotionRequest` (default server, valori 1–90%, target dello stesso ristorante), preset, `reach` (usa `Audience::counts`), regole **congelate dopo il primo utilizzo**.
 - **18–20 (P8)** sito Vue (stringhe in 5 lingue in `strings.json`, un solo CSS per classe, ecc. — vedi `AGENTS.md`): home «Offerte», card, prezzi barrati, borsa/checkout (`expected_total`, `scheduled_for`), ricevuta, «I miei ordini».
