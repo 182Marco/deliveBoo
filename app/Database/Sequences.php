@@ -12,14 +12,15 @@ use Illuminate\Support\Facades\DB;
 final class Sequences
 {
     /** @return int number of sequences set */
-    public static function sync(): int
+    public static function sync(?string $connection = null): int
     {
-        if (! Dialect::isPostgres()) {
+        $db = DB::connection($connection);
+        if ($db->getDriverName() !== 'pgsql') {
             return 0;
         }
 
-        $grammar = DB::connection()->getQueryGrammar();
-        $tables = DB::table('information_schema.columns')
+        $grammar = $db->getQueryGrammar();
+        $tables = $db->table('information_schema.columns')
             ->whereRaw('table_schema = current_schema()')
             ->where('column_name', 'id')
             ->where('column_default', 'like', 'nextval%')
@@ -27,7 +28,7 @@ final class Sequences
 
         foreach ($tables as $table) {
             $wrapped = $grammar->wrap($table);
-            DB::statement(
+            $db->statement(
                 "select setval(pg_get_serial_sequence(?, 'id'), coalesce(max(id), 1), max(id) is not null) from {$wrapped}",
                 [$wrapped],
             );

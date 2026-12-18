@@ -99,6 +99,37 @@ return [
             'sslmode' => env('DB_SSLMODE', 'prefer'),
         ],
 
+        // the two ends of `foodsy:db:copy` (MySQL -> PostgreSQL migration, .claude/plans/PIANO_POSTGRES.md): independent of
+        // DB_CONNECTION, so the application can keep running on its own database while a copy is prepared or verified
+        'copy_mysql' => [
+            'driver' => 'mysql',
+            'host' => env('COPY_MYSQL_HOST', 'db'),
+            'port' => env('COPY_MYSQL_PORT', '3306'),
+            'database' => env('COPY_MYSQL_DATABASE', 'foodsy'),
+            'username' => env('COPY_MYSQL_USERNAME', 'foodsy'),
+            'password' => env('COPY_MYSQL_PASSWORD', ''),
+            'charset' => 'utf8mb4',
+            'collation' => 'utf8mb4_unicode_ci',
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'strict' => true,
+            'engine' => null,
+        ],
+
+        'copy_pgsql' => [
+            'driver' => 'pgsql',
+            'host' => env('COPY_PGSQL_HOST', 'pg'),
+            'port' => env('COPY_PGSQL_PORT', '5432'),
+            'database' => env('COPY_PGSQL_DATABASE', 'foodsy'),
+            'username' => env('COPY_PGSQL_USERNAME', 'foodsy'),
+            'password' => env('COPY_PGSQL_PASSWORD', ''),
+            'charset' => 'utf8',
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'search_path' => 'public',
+            'sslmode' => env('COPY_PGSQL_SSLMODE', 'prefer'),
+        ],
+
         'sqlsrv' => [
             'driver' => 'sqlsrv',
             'url' => env('DB_URL'),

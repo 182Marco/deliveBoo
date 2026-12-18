@@ -37,3 +37,16 @@ Aggiornare questo file a ogni step (spunta + note). Su una sessione pulita: legg
 - Test adattati (non il comportamento): DatabaseSeederTest (`visible = true`), PRAGMA/trigger solo SQLite (`assertForeignKeysIntact`, trigger plpgsql per PG), emptyDatabase con savepoint, fingerprint Continuation per email, orderBy espliciti in VisitorCleanupTest, ordine nomi senza punteggiatura su PG (TablesTabTest), CartTest::concurrent creation saltato su PG (serve una seconda connessione).
 - [x] 8 completato (suite verde su PG).
 - Prossimo: step 9 (`foodsy:cron --all` su PG), step 10 (CI), step 11 (MySQL isolato), step 12 (docs/mappa).
+
+## Fase B (2026-12-18, sessione 2): migrazione completa, produzione inclusa
+Branch di lavoro: `postgres-migration` (pushato; CI GitHub **verde** incluso job PostgreSQL 16, run 50292790877). Non toccare `main` senza OK (ogni push su main genera una release che aspetta l'approvazione di `production`).
+Server: `ssh -i ~/.ssh/netflixscout_hetzner root@37.27.199.103` (condiviso con NetflixScout). Solo letture finora. Stato prod rilevato (2026-12-18): MySQL 8.4.13 `foodsy-db-1`, 60.784 ordini, 10.454 utenti, datadir 485 MB, backup 48 MB in `/srv/data/foodsy/backups`, volume `/srv/data` 9.8 GB (4.1 GB liberi), RAM 3.8 GB (1.9 GB liberi), nessun duplicato email case-insensitive, nessuna data zero. Immagini MySQL sul server ~2×1.1 GB (`mysql:8.4` + una `mysql:<none>`).
+- [x] B1 Build Docker di produzione con pdo_pgsql: `docker build .` ok (964 MB), `php -m` ha pdo_pgsql, container Apache contro PG: `/`, `/api/types`, `/api/restaurants` 200.
+- [x] B2 CI GitHub PG verde.
+- [x] B3 Copia dati: `App\Database\Copier` + `php artisan foodsy:db:copy` (connessioni `copy_mysql`/`copy_pgsql`, variabili `COPY_*`). Copia in una transazione sul target, sorgente in snapshot read-only, verifica a righe (digest canonici, somme decimali, sequenze). Provata MySQL→PG e PG→MySQL (rollback), la verifica rileva modifiche di 1 centesimo e di 1 carattere.
+- [ ] B4 Seed full su PG + cron/maintenance/prune (DB `foodsy_full`, log /tmp/fullseed.log)
+- [ ] B5 Migrazione full MySQL→PG (rehearsal a scala)
+- [ ] B6 compose prod dual (db MySQL + pg profilo `pg`), script: pg_backup / pg_restore_check / pg_monitor / switch_to_postgres / rollback_to_mysql / decommission_mysql (solo preparato), preflight, prepare_dirs, test Python
+- [ ] B7 Verifica locale persistenza (restart PG), backup+restore, e switch/rollback simulati con compose locale
+- [ ] B8 Documentazione runbook, AGENTS.md, mappa
+Helper locali (non nel repo): /tmp/cp.sh (COPY_* → foodsy-pg-mysql/foodsy_src → foodsy_mig), container `foodsy-pg-mysql` (mysql:8.4 di prova, rete foodsy-pg_default).
