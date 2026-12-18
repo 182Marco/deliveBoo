@@ -216,7 +216,8 @@ class CartService
             $removed = [];
             $priceChanged = false;
             $optionsChanged = false;
-            foreach ($order->plates()->with(PlateOptions::MENU_RELATIONS)->get() as $plate) {
+            // in the order the lines were written: the cap of the versions keeps the first ones, whatever the database returns
+            foreach ($order->plates()->with(PlateOptions::MENU_RELATIONS)->orderBy('order_plate.id')->get() as $plate) {
                 if ($plate->trashed() || ! $plate->isOrderable() || $plate->restaurant_id !== $order->restaurant_id) {
                     $removed[] = $plate->name;
 

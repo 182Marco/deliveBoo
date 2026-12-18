@@ -2,6 +2,7 @@
 
 namespace App\Demo;
 
+use App\Database\Dialect;
 use App\Order;
 use App\Promotion;
 use App\Promotions\Audience;
@@ -250,7 +251,7 @@ final class Campaigns
             $m = DB::table('promotion_redemptions as r')->join('orders as o', 'o.id', '=', 'r.order_id')
                 ->where('r.promotion_id', $c->id)->where('r.status', PromotionRedemption::PAID)
                 ->whereRaw(\App\Analytics\OrderMetrics::GROSS)
-                ->selectRaw('COUNT(*) AS n, COUNT(DISTINCT COALESCE(r.user_id, r.customer_email)) AS customers, COALESCE(SUM(r.discount),0) AS discount, '
+                ->selectRaw('COUNT(*) AS n, COUNT(DISTINCT COALESCE('.Dialect::text('r.user_id').', r.customer_email)) AS customers, COALESCE(SUM(r.discount),0) AS discount, '
                     .'COALESCE(SUM(COALESCE(o.subtotal, o.price)),0) AS gross, COALESCE(SUM(o.price),0) AS paid, COALESCE(SUM(CASE WHEN r.first_order THEN 1 ELSE 0 END),0) AS fresh')->first();
             if (! $dryRun) {
                 $existing = DB::table('promotion_stats')->where('promotion_key', $c->demo_key)->first();

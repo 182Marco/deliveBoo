@@ -65,7 +65,7 @@ class DemoPruneTest extends TestCase
         $this->assertSame(0, $this->prunable()->count());
         $this->assertSame(0, DB::table('reviews')->whereIn('id', $demoReviews)->count(), 'demo reviews of pruned orders');
         $this->assertSame(0, DB::table('order_plate')->whereIn('order_id', $prunableIds)->count(), 'lines of pruned orders');
-        $this->assertSame([], DB::select('PRAGMA foreign_key_check'));
+        $this->assertForeignKeysIntact();
         $this->assertSame($legacy, DB::table('orders')->where('demo_key', 'like', 'legacy:%')->count(), '2021 history');
         $this->assertSame($kept, DB::table('orders')->where('created_at', '>=', '2026-10-01')->count(), 'months inside the window');
         $this->assertTrue(DB::table('orders')->where('id', $personal)->exists(), "a person's order");
@@ -95,10 +95,20 @@ class DemoPruneTest extends TestCase
     public function testAMonthThatStillDiffersAfterARewriteStopsFreezingAndPruning()
     {
         // something keeps changing the stored row of June 2026: the verification can never agree
-        DB::unprepared("CREATE TRIGGER stats_tamper AFTER UPDATE ON stats_monthly WHEN NEW.month = '2026-06' AND NEW.scope_key = 'all'
-            BEGIN UPDATE stats_monthly SET gross_orders = gross_orders + 1 WHERE id = NEW.id; END");
-        DB::unprepared("CREATE TRIGGER stats_tamper_insert AFTER INSERT ON stats_monthly WHEN NEW.month = '2026-06' AND NEW.scope_key = 'all'
-            BEGIN UPDATE stats_monthly SET gross_orders = gross_orders + 1 WHERE id = NEW.id; END");
+        if (DB::connection()->getDriverName() === 'sqlite') {
+            DB::unprepared("CREATE TRIGGER stats_tamper AFTER UPDATE ON stats_monthly WHEN NEW.month = '2026-06' AND NEW.scope_key = 'all'
+                BEGIN UPDATE stats_monthly SET gross_orders = gross_orders + 1 WHERE id = NEW.id; END");
+            DB::unprepared("CREATE TRIGGER stats_tamper_insert AFTER INSERT ON stats_monthly WHEN NEW.month = '2026-06' AND NEW.scope_key = 'all'
+                BEGIN UPDATE stats_monthly SET gross_orders = gross_orders + 1 WHERE id = NEW.id; END");
+        } elseif (DB::connection()->getDriverName() === 'pgsql') {
+            // PostgreSQL: a trigger on write (the transaction of the test also undoes the DDL)
+            DB::unprepared("CREATE FUNCTION stats_tamper() RETURNS trigger AS $$ BEGIN
+                IF NEW.month = '2026-06' AND NEW.scope_key = 'all' THEN NEW.gross_orders := NEW.gross_orders + 1; END IF;
+                RETURN NEW; END $$ LANGUAGE plpgsql");
+            DB::unprepared('CREATE TRIGGER stats_tamper BEFORE INSERT OR UPDATE ON stats_monthly FOR EACH ROW EXECUTE FUNCTION stats_tamper()');
+        } else {
+            $this->markTestSkipped('the tampering trigger is written for SQLite and PostgreSQL');
+        }
         $after = $this->prunable()->where('created_at', '>=', '2026-06-01')->count();
         $this->assertGreaterThan(0, $after);
 

@@ -1,0 +1,39 @@
+# Piano migrazione MySQL → PostgreSQL, fase A (file di ripresa)
+
+Obiettivo: codice compatibile con PostgreSQL, MySQL (e SQLite nei test) restano funzionanti. Nessuna modifica ai dati MySQL esistenti, niente agente AI né RLS, nessuna modifica funzionale.
+Aggiornare questo file a ogni step (spunta + note). Su una sessione pulita: leggere «Stato», riprendere dal primo step non spuntato.
+
+## Ambiente di lavoro (PHP non è sull'host: tutto via Docker)
+- Stack isolato: progetto compose `foodsy-pg` (rete `foodsy-pg_default`, volumi `foodsy-pg-src`, `foodsy-pg-vendor`, `foodsy-pg_pg_data`); non tocca i container `foodsy-*` attivi né il MySQL del progetto normale.
+- PG su: `docker compose -p foodsy-pg --profile pg up -d pg` (immagine `deliveboo-php84` da `docker compose -p foodsy-pg --profile pg build app`).
+- **Comandi: `.claude/plans/pg.sh <comando>`**: copia i sorgenti nel volume locale (il bind mount è ~100x più lento su macOS: `composer install` non finiva) e lancia il comando contro il PG isolato. `PGDB=nome` sceglie il database, `DB_CONNECTION=mysql|sqlite` e `NOSYNC=1` per varianti. Prima volta: `.claude/plans/pg.sh composer install --no-interaction`.
+  - es. `.claude/plans/pg.sh php artisan migrate:fresh --seed --force`, `.claude/plans/pg.sh php artisan test`
+- Pulizia totale: `docker compose -p foodsy-pg --profile pg down -v; docker volume rm foodsy-pg-src foodsy-pg-vendor`.
+
+## Stato
+- [x] 1 Ambiente (Dockerfile pdo_pgsql, compose servizio `pg` profilo `pg`, .env.example, pg.sh) — verificato: pdo_pgsql presente, composer install ok
+- [x] 2 SqlBuckets (ramo pgsql, `match` sul driver) — scritto; verificato solo via suite su PG (step 8)
+- [x] 3 DatabaseSize (measure/analyze pgsql) — scritto; da verificare con `foodsy:demo:maintain`/test (step 9)
+- [x] 4 customer_lastName nel SQL grezzo — `App\Database\Dialect::column()` in Tables/RestaurantMetrics
+- [x] 5 Ricerche case-insensitive (`Dialect::like()` = ilike su PG in Tables e Platform/UserController) + email `citext` (migration 2026_12_18_020000)
+- [x] 6 Migration 2026_12_18_020000_postgres_money_and_email_types (prezzi numeric + citext, solo pgsql) — migrate:fresh su PG ok
+- [x] 7 `App\Database\Sequences::sync()` chiamata a fine DatabaseSeeder — verificato: orders_id_seq = max(id) dopo seed (da aggiungere anche a demo:install/adopt)
+- [x] 8 Altri dialetti emersi dalla suite su PG
+- [x] 9 foodsy:cron su PG — `foodsy:cron --all` su DB seminato (test) con adopt: refresh 25 giorni, aggregati, congelamento, campagne, invarianti, size ok; visitors e maintain --dry-run ok; potatura e visitatori reali coperti da DemoPruneTest/VisitorCleanupTest (verdi su PG)
+- [x] 10 CI: job `php-tests-pgsql` in ci.yml (YAML valido; NON eseguito su GitHub, equivalente locale = suite su PG)
+- [x] 11 Verifica finale: PG 612 passed/2 skipped; SQLite 613 passed/1 skipped; MySQL 8.0 isolato 611 passed/2 skipped/1 failed (CartTest `logged in account has its own cart`: `'3' !== 3`, fallisce uguale su HEAD senza le mie modifiche = preesistente)
+- [x] 12 Documentazione (AGENTS.md, README, dev/mappa.html)
+
+## Note e problemi aperti
+- migrate:fresh su PG: ok dopo UNA modifica a migration storica (2026_12_01_000000: `case when is_main then 0 else 1 end` → `then false else true`: letterale boolean valido su MySQL/SQLite/PG, nessun effetto sui DB già migrati).
+- migrate:fresh --seed (SEED_PROFILE=test, SEED_AS_OF=2026-11-23) su PG: ok in 15 s. Usare `env SEED_PROFILE=test SEED_AS_OF=2026-11-23` davanti al comando in pg.sh (il default è full: >10 min).
+- Aperto: restaurants.name / plates.name / ingredients.name unique restano case-sensitive su PG (MySQL no).
+- Prossimo: suite phpunit su PG (`PGDB=foodsy_test .claude/plans/pg.sh php artisan test`; creare prima il DB: `docker exec foodsy-pg-pg-1 createdb -U foodsy foodsy_test`).
+
+## Avanzamento 2026-12-18 (sessione 1)
+- Suite su PG (`APP_ENV=testing PGDB=foodsy_test NOSYNC=1 .claude/plans/pg.sh php artisan test`): **612 passed, 2 skipped, 0 failed** (410 s). Suite SQLite (`DB_CONNECTION=sqlite PGDB=:memory:`): 613 passed, 1 skipped.
+- Incompatibilità risolte nel codice: SqlBuckets, DatabaseSize, customer_lastName (Dialect::column), ilike (Dialect::like), COALESCE(bigint, varchar) (Dialect::text) in Campaigns/PromotionMetrics, GROUP BY di costante in MonthlyStats (`constant`), ordine implicito del riordino (CartService::reorder `orderBy order_plate.id`), prezzi numeric + citext (migration nuova), sequenze.
+- Bug preesistente trovato (non solo PG): `promotions.name` è varchar(80) ma validazione `max:150` e troncamenti a 150 → su MySQL strict e PG errore. Corretto a 80 (StorePromotionRequest, PromotionController).
+- Test adattati (non il comportamento): DatabaseSeederTest (`visible = true`), PRAGMA/trigger solo SQLite (`assertForeignKeysIntact`, trigger plpgsql per PG), emptyDatabase con savepoint, fingerprint Continuation per email, orderBy espliciti in VisitorCleanupTest, ordine nomi senza punteggiatura su PG (TablesTabTest), CartTest::concurrent creation saltato su PG (serve una seconda connessione).
+- [x] 8 completato (suite verde su PG).
+- Prossimo: step 9 (`foodsy:cron --all` su PG), step 10 (CI), step 11 (MySQL isolato), step 12 (docs/mappa).

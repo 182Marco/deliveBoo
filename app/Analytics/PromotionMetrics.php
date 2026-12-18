@@ -2,6 +2,7 @@
 
 namespace App\Analytics;
 
+use App\Database\Dialect;
 use App\Order;
 use App\Promotion;
 use App\PromotionRedemption;
@@ -55,7 +56,7 @@ final class PromotionMetrics
             ->whereRaw(OrderMetrics::GROSS);
 
         $totals = $base()->selectRaw(
-            'COUNT(*) AS uses, COUNT(DISTINCT COALESCE(r.user_id, r.customer_email)) AS customers, '
+            'COUNT(*) AS uses, COUNT(DISTINCT COALESCE('.Dialect::text('r.user_id').', r.customer_email)) AS customers, '
             .'COALESCE(SUM(r.discount), 0) AS discount, COALESCE(SUM(r.eligible_subtotal), 0) AS eligible, '
             .'COALESCE(SUM(COALESCE(o.subtotal, o.price)), 0) AS gross, COALESCE(SUM(o.price), 0) AS paid, '
             .'COALESCE(SUM(CASE WHEN r.first_order THEN 1 ELSE 0 END), 0) AS new_customers'

@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Database\Sequences;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
@@ -50,5 +51,8 @@ class DatabaseSeeder extends Seeder
             // reviews of the delivered orders of those accounts (and the rating of every restaurant)
             ReviewsSeeder::class,
         ]);
+
+        // PostgreSQL keeps each id sequence apart from the rows (no-op on MySQL and SQLite)
+        Sequences::sync();
     }
 }

@@ -78,7 +78,7 @@ class VisitorCleanupTest extends TestCase
         DB::table('order_plate')->insert(['order_id' => $order, 'plate_id' => $plate, 'quantity' => 1, 'unit_price' => 9]);
         $review = DB::table('reviews')->insertGetId(['restaurant_id' => $restaurant, 'order_id' => $order, 'rating' => 5, 'comment' => 'ok',
             'is_current' => true, 'created_at' => $at, 'updated_at' => $at]);
-        $demoRestaurant = DB::table('restaurants')->whereNotNull('demo_key')->value('id');
+        $demoRestaurant = DB::table('restaurants')->whereNotNull('demo_key')->orderBy('id')->value('id');
         DB::table('saved_restaurants')->insert(['user_id' => $user, 'restaurant_id' => $demoRestaurant, 'created_at' => $at, 'updated_at' => $at]);
         $cart = DB::table('carts')->insertGetId(['user_id' => $user, 'restaurant_id' => $restaurant, 'created_at' => $at, 'updated_at' => $at]);
         DB::table('cart_items')->insert(['cart_id' => $cart, 'plate_id' => $plate, 'quantity' => 2, 'created_at' => $at, 'updated_at' => $at]);
@@ -124,7 +124,7 @@ class VisitorCleanupTest extends TestCase
         $this->assertSame(0, DB::table('saved_restaurants')->where('user_id', $gone['user'])->count());
         $this->assertFalse(DB::table('carts')->where('id', $gone['cart'])->exists());
         $this->assertSame(0, DB::table('password_resets')->where('email', 'gone@example.org')->count());
-        $this->assertSame([], DB::select('PRAGMA foreign_key_check'));
+        $this->assertForeignKeysIntact();
 
         foreach (['users' => 'user', 'restaurants' => 'restaurant', 'plates' => 'plate', 'orders' => 'order', 'reviews' => 'review'] as $table => $key) {
             $this->assertTrue(DB::table($table)->where('id', $kept[$key])->exists(), "active visitor: {$table}");
@@ -140,7 +140,8 @@ class VisitorCleanupTest extends TestCase
         $owner = User::where('email', config('demo.accounts.restaurateur.email'))->firstOrFail();
         $admin = User::where('email', config('demo.accounts.admin.email'))->firstOrFail();
         $place = $owner->restaurants()->whereNotNull('demo_key')->orderBy('id')->value('id');
-        $other = DB::table('restaurants')->whereNotNull('demo_key')->where('id', '<>', $place)->value('id');
+        $other = DB::table('restaurants')->whereNotNull('demo_key')->where('id', '<>', $place)
+            ->whereNotIn('id', DB::table('saved_restaurants')->where('user_id', $mario->id)->select('restaurant_id'))->orderBy('id')->value('id');
 
         $old = $this->order(['restaurant_id' => $place, 'user_id' => $mario->id, 'customer_email' => $mario->email], self::OLD);
         $oldReview = DB::table('reviews')->insertGetId(['restaurant_id' => $place, 'user_id' => $mario->id, 'order_id' => $old, 'rating' => 1,

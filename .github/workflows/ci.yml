@@ -57,6 +57,56 @@ jobs:
         # phpunit.xml imposta DB_CONNECTION=sqlite e DB_DATABASE=:memory: e tiene fuori Braintree (PAYMENT_DRIVER=fake)
         run: vendor/bin/phpunit --no-coverage
 
+  php-tests-pgsql:
+    name: PHPUnit (PostgreSQL 16)
+    # la migrazione MySQL -> PostgreSQL è in corso (.claude/plans/PIANO_POSTGRES.md): stessa suite del job sopra,
+    # su un database vero. Il job SQLite resta; MySQL resta il database di produzione.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: foodsy_test
+          POSTGRES_USER: foodsy
+          POSTGRES_PASSWORD: foodsy_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U foodsy -d foodsy_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_pgsql, pdo_sqlite, mbstring, exif, pcntl, bcmath, gd, xml, curl, zip
+          coverage: none
+
+      - name: Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Ambiente di test (.env di prova e chiave, mai nel repository)
+        run: |
+          cp .env.example .env
+          php artisan key:generate --ansi
+
+      - name: PHPUnit su PostgreSQL
+        # le variabili d'ambiente vincono su phpunit.xml (che imposta SQLite senza force); i test non usano Vite (withoutVite)
+        env:
+          DB_CONNECTION: pgsql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          DB_DATABASE: foodsy_test
+          DB_USERNAME: foodsy
+          DB_PASSWORD: foodsy_ci
+        run: vendor/bin/phpunit --no-coverage
+
   js-tests:
     name: Vitest
     runs-on: ubuntu-24.04

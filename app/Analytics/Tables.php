@@ -2,6 +2,7 @@
 
 namespace App\Analytics;
 
+use App\Database\Dialect;
 use App\Order;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Query\Builder;
@@ -58,7 +59,7 @@ final class Tables
             ->when($period->city, fn (Builder $b, string $city) => $b->where('r.city', $city))
             ->when($period->typeId, fn (Builder $b, int $type) => $b->whereExists(fn (Builder $e) => $e
                 ->from('restaurant_type as t')->whereColumn('t.restaurant_id', 'r.id')->where('t.type_id', $type)))
-            ->when($q !== '', fn (Builder $b) => $b->where('r.name', 'like', self::like($q)))
+            ->when($q !== '', fn (Builder $b) => $b->where('r.name', Dialect::like(), self::like($q)))
             ->leftJoinSub($sales, 's', 's.restaurant_id', '=', 'r.id')
             ->select('r.id', 'r.name', 'r.slug', 'r.city', 'r.rating_avg', 'r.rating_count', 's.*')
             ->orderByRaw("{$order} {$dir}")->orderBy('r.id')
@@ -90,10 +91,10 @@ final class Tables
             ->when($visibility === 'hidden', fn (Builder $b) => $b->whereNotNull('v.hidden_at'))
             ->when($withText, fn (Builder $b) => $b->whereNotNull('v.comment'))
             ->when($q !== '', fn (Builder $b) => $b->where(fn (Builder $w) => $w
-                ->orWhere('r.name', 'like', self::like($q))
-                ->orWhere('v.comment', 'like', self::like($q))
-                ->orWhere('u.name', 'like', self::like($q))
-                ->orWhere('u.last_name', 'like', self::like($q))))
+                ->orWhere('r.name', Dialect::like(), self::like($q))
+                ->orWhere('v.comment', Dialect::like(), self::like($q))
+                ->orWhere('u.name', Dialect::like(), self::like($q))
+                ->orWhere('u.last_name', Dialect::like(), self::like($q))))
             ->select('v.id', 'v.rating', 'v.comment', 'v.reply', 'v.created_at', 'v.hidden_at', 'v.order_id', 'v.restaurant_id',
                 'r.name as restaurant_name', 'u.name as author_name', 'u.last_name as author_last_name',
                 'h.name as hidden_by_name', 'h.last_name as hidden_by_last_name')
@@ -112,11 +113,11 @@ final class Tables
             }))
             ->when($q !== '', fn (Builder $b) => $b->where(fn (Builder $w) => $w
                 ->when(ctype_digit($q), fn (Builder $x) => $x->orWhere('o.id', (int) $q))
-                ->orWhere('o.customer_email', 'like', self::like($q))
-                ->orWhere('o.customer_name', 'like', self::like($q))
-                ->orWhere('o.customer_lastName', 'like', self::like($q))
-                ->orWhere('o.transaction_id', 'like', self::like($q))
-                ->orWhere('r.name', 'like', self::like($q))))
+                ->orWhere('o.customer_email', Dialect::like(), self::like($q))
+                ->orWhere('o.customer_name', Dialect::like(), self::like($q))
+                ->orWhere('o.customer_lastName', Dialect::like(), self::like($q))
+                ->orWhere('o.transaction_id', Dialect::like(), self::like($q))
+                ->orWhere('r.name', Dialect::like(), self::like($q))))
             ->select('o.id', 'o.created_at', 'o.price', 'o.status', 'o.fulfillment_status', 'o.customer_name', 'o.customer_lastName',
                 'o.customer_email', 'o.transaction_id', 'o.restaurant_id', 'r.name as restaurant_name')
             // a number is above all an order id: that order first, then the transaction ids containing it
@@ -129,7 +130,7 @@ final class Tables
     public static function customers(Period $period, string $q, string $sort, string $dir): LengthAwarePaginator
     {
         $order = match ($sort) {
-            'name' => 'LOWER(MAX(o.customer_lastName))',
+            'name' => 'LOWER(MAX('.Dialect::column('o.customer_lastName').'))',
             'last_order' => 'MAX(o.created_at)',
             'first_order' => 'MIN(o.created_at)',
             default => $sort,
@@ -138,10 +139,10 @@ final class Tables
         $page = OrderMetrics::orders($period)
             ->leftJoin('users as u', 'u.email', '=', 'o.customer_email')
             ->when($q !== '', fn (Builder $b) => $b->where(fn (Builder $w) => $w
-                ->orWhere('o.customer_email', 'like', self::like($q))
-                ->orWhere('o.customer_name', 'like', self::like($q))
-                ->orWhere('o.customer_lastName', 'like', self::like($q))))
-            ->selectRaw('o.customer_email AS email, MAX(o.customer_name) AS name, MAX(o.customer_lastName) AS last_name, MIN(o.created_at) AS first_order, MAX(o.created_at) AS last_order, MAX(u.id) AS user_id, '.OrderMetrics::aggregates())
+                ->orWhere('o.customer_email', Dialect::like(), self::like($q))
+                ->orWhere('o.customer_name', Dialect::like(), self::like($q))
+                ->orWhere('o.customer_lastName', Dialect::like(), self::like($q))))
+            ->selectRaw('o.customer_email AS email, MAX(o.customer_name) AS name, MAX('.Dialect::column('o.customer_lastName').') AS last_name, MIN(o.created_at) AS first_order, MAX(o.created_at) AS last_order, MAX(u.id) AS user_id, '.OrderMetrics::aggregates())
             ->groupBy('o.customer_email')
             ->orderByRaw("{$order} {$dir}")->orderBy('o.customer_email')
             ->paginate(self::PER_PAGE)->withQueryString();

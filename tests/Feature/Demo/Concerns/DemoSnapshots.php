@@ -34,7 +34,8 @@ trait DemoSnapshots
         for ($pass = 0; $tables && $pass < 10; $pass++) {
             foreach ($tables as $i => $table) {
                 try {
-                    DB::table($table)->delete();
+                    // a savepoint: PostgreSQL aborts the whole transaction of the test on the first foreign key error
+                    DB::transaction(fn () => DB::table($table)->delete());
                     unset($tables[$i]);
                 } catch (\Illuminate\Database\QueryException) {
                     // a table still referenced by another one: next pass

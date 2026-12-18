@@ -2,6 +2,7 @@
 
 namespace App\Analytics;
 
+use App\Database\Dialect;
 use App\Plate;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Cache;
@@ -112,7 +113,7 @@ final class RestaurantMetrics
     public static function topCustomers(Period $period, int $limit = 5): array
     {
         return self::cached($period, "customers-top:{$limit}", fn () => OrderMetrics::orders($period)->whereRaw(OrderMetrics::GROSS)
-            ->selectRaw('MAX(o.customer_name) AS name, MAX(o.customer_lastName) AS last_name, COUNT(*) AS orders, SUM(o.price) AS spent')
+            ->selectRaw('MAX(o.customer_name) AS name, MAX('.Dialect::column('o.customer_lastName').') AS last_name, COUNT(*) AS orders, SUM(o.price) AS spent')
             ->groupBy('o.customer_email')->orderByDesc('spent')->orderByDesc('orders')->limit($limit)->get()
             ->map(fn ($c) => [
                 'name' => self::shortName((string) $c->name, (string) $c->last_name),

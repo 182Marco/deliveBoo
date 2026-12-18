@@ -174,7 +174,7 @@ class DatabaseSeederTest extends TestCase
         $this->assertSame(0, DB::table('restaurants')->whereNotExists(fn ($q) => $q->from('opening_hours')->whereColumn('opening_hours.restaurant_id', 'restaurants.id'))->count());
 
         // "visible" always follows availability
-        $this->assertSame(0, DB::table('plates')->whereRaw("(availability = 'available') <> (visible = 1)")->count());
+        $this->assertSame(0, DB::table('plates')->whereRaw("(availability = 'available') <> (visible = true)")->count());
     }
 
     public function testTheDemoCustomerSavedWhatHeOrdersMost()

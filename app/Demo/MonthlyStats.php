@@ -102,7 +102,9 @@ final class MonthlyStats
                 ->where('o.created_at', '<', $to->toDateTimeString())
                 ->whereIn('o.status', [Order::PAID, Order::FAILED])
                 ->when($scope['where'], fn (Builder $q, string $where) => $q->whereRaw($where));
-            $group = fn (Builder $q) => $q->groupByRaw("{$scope['id']}, {$month}");
+            // the constant of the "all" scope is not a GROUP BY term (PostgreSQL rejects it, MySQL reads a number as a position)
+            $by = $scope['constant'] ?? false ? '' : "{$scope['id']}, ";
+            $group = fn (Builder $q) => $q->groupByRaw("{$by}{$month}");
             $select = "{$scope['id']} AS sid, {$month} AS month";
 
             foreach ($group($base()->selectRaw("{$select}, MAX(r.user_id) AS owner, ".OrderMetrics::aggregates().', COUNT(*) AS n, SUM(o.price) AS total'))->get() as $r) {
@@ -135,7 +137,7 @@ final class MonthlyStats
                 ->where('o.status', Order::PAID)
                 ->when($scope['where'], fn (Builder $q, string $where) => $q->whereRaw($where))
                 ->selectRaw("{$scope['id']} AS sid, o.customer_email, MIN(o.created_at) AS first_at")
-                ->groupByRaw("{$scope['id']}, o.customer_email");
+                ->groupByRaw(($scope['constant'] ?? false ? '' : "{$scope['id']}, ").'o.customer_email');
             $firstMonth = SqlBuckets::period('month', 'f.first_at');
             $add($group($base()->whereRaw(OrderMetrics::GROSS)
                 ->joinSub($first, 'f', fn ($j) => $j->on('f.customer_email', '=', 'o.customer_email')->whereRaw("f.sid = {$scope['id']}"))
@@ -248,7 +250,7 @@ final class MonthlyStats
             ],
             [
                 // a string constant: GROUP BY 0 would mean "the column at position 0"
-                'id' => "'all'", 'where' => null,
+                'id' => "'all'", 'constant' => true, 'where' => null,
                 'key' => fn () => 'all',
                 'restaurant' => fn () => null,
                 'owner' => fn () => null,

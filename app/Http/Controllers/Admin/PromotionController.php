@@ -185,7 +185,9 @@ class PromotionController extends Controller
     {
         return $this->change($request, $id, function (Promotion $p) {
             $copy = $p->replicate(['status', 'activated_at', 'redemptions_count', 'discount_total', 'demo_key']);
-            $copy->fill(['name' => mb_substr($p->name, 0, 150) . ' ' . __('partner.promotions.copySuffix')]);
+            $suffix = ' ' . __('partner.promotions.copySuffix');
+            // promotions.name is a varchar(80): MySQL (strict) and PostgreSQL refuse a longer text
+            $copy->fill(['name' => mb_substr($p->name, 0, 80 - mb_strlen($suffix)) . $suffix]);
             $copy->restaurant_id = $p->restaurant_id;
             $copy->status = Promotion::DRAFT;
             $copy->save();
@@ -239,7 +241,7 @@ class PromotionController extends Controller
     private function saved(Request $request, Promotion $promotion, bool $activate): RedirectResponse|View
     {
         if (trim($promotion->name) === '') {
-            $promotion->name = mb_substr(PromotionSummary::sentence($promotion->load('targets')), 0, 150);
+            $promotion->name = mb_substr(PromotionSummary::sentence($promotion->load('targets')), 0, 80);
             $promotion->save();
         }
         if ($activate && $promotion->status !== Promotion::ACTIVE) {

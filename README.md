@@ -14,7 +14,7 @@ App di food delivery (repository `deliveBoo`): i clienti scelgono un tipo di cuc
 | Pagamenti | Braintree (`braintree-web` hosted fields + `braintree/braintree_php` lato server) dietro un'interfaccia `PaymentGateway`, con driver offline `fake` per demo e test |
 | Build | Vite 8 (laravel-vite-plugin) |
 | Test | PHPUnit 12 (SQLite in memoria), Vitest + @vue/test-utils |
-| Database | MySQL 8.4 in locale; in produzione MySQL 8.4 su Hetzner (container `db`, dati sul Volume) |
+| Database | MySQL 8.4 in locale; in produzione MySQL 8.4 su Hetzner (container `db`, dati sul Volume). Il codice è compatibile anche con PostgreSQL 16 (migrazione in corso, `.claude/plans/PIANO_POSTGRES.md`; servizio `pg` del compose con `--profile pg`) |
 | Deploy | Docker (node:22 per la build + php:8.4-apache) su Hetzner, rilascio da GHCR per digest, approvazione `production` in GitHub Actions |
 
 ## Come funziona

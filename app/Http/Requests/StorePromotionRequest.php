@@ -30,7 +30,7 @@ class StorePromotionRequest extends FormRequest
         $percent = config('promotions.percent');
 
         return [
-            'name' => ['nullable', 'string', 'max:150'],
+            'name' => ['nullable', 'string', 'max:80'],
             'kind' => ['sometimes', Rule::in(Promotion::KINDS)],
             'value' => ['sometimes', 'numeric', $kind === Promotion::PERCENT ? "between:{$percent['min']},{$percent['max']}" : 'between:0.01,999.99'],
             'target' => ['sometimes', Rule::in(['all', 'courses', 'plates'])],

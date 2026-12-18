@@ -45,7 +45,7 @@ class TablesTabTest extends TestCase
 
         $byName = $this->open('/platform/tables/restaurants', ['sort' => 'name', 'dir' => 'asc'])->viewData('rows');
         $names = array_column($byName->items(), 'name');
-        $this->assertSame($names, collect($names)->sortBy(fn ($n) => mb_strtolower($n), SORT_STRING)->values()->all());
+        $this->assertSame($names, collect($names)->sortBy(fn ($n) => $this->sortKey($n), SORT_STRING)->values()->all());
     }
 
     public function testRestaurantSearchEscapesWildcards()
@@ -121,5 +121,13 @@ class TablesTabTest extends TestCase
         foreach (['/platform/tables/orders', "/platform/tables/orders/{$order}", '/platform/tables/customer?email=a@b.test'] as $path) {
             $this->actingAs($owner)->get($path)->assertRedirect('/admin');
         }
+    }
+
+    // MySQL and SQLite sort by the characters; PostgreSQL (en_US) ignores the punctuation, as in "'O vesuvio" between N and P
+    private function sortKey(string $name): string
+    {
+        $name = mb_strtolower($name);
+
+        return DB::connection()->getDriverName() === 'pgsql' ? preg_replace('/[^\p{L}\p{N}]/u', '', $name) : $name;
     }
 }

@@ -30,7 +30,7 @@ return new class extends Migration
             $table->boolean('removable')->default(true)->after('is_main');
         });
         // the ingredients that define the dish stay; the others can be left out
-        DB::table('plate_ingredient')->update(['removable' => DB::raw('case when is_main then 0 else 1 end')]);
+        DB::table('plate_ingredient')->update(['removable' => DB::raw('case when is_main then false else true end')]);
     }
 
     public function down(): void

@@ -11,6 +11,15 @@ abstract class TestCase extends BaseTestCase
     // DatabaseSeederTest empties the tables first, inside its own transaction.
     protected $seed = true;
 
+    // SQLite checks the foreign keys on demand; MySQL and PostgreSQL enforce them on every write, so a broken one would
+    // already have failed the statement
+    protected function assertForeignKeysIntact(): void
+    {
+        if (\DB::connection()->getDriverName() === 'sqlite') {
+            $this->assertSame([], \DB::select('PRAGMA foreign_key_check'));
+        }
+    }
+
     protected function setUp(): void
     {
         parent::setUp();

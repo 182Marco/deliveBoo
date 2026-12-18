@@ -30,5 +30,23 @@ services:
       timeout: 5s
       retries: 20
 
+  # PostgreSQL (migrazione in corso, .claude/plans/PIANO_POSTGRES.md): non parte con `up` normale, solo con --profile pg.
+  # MySQL resta il database predefinito. Usare un progetto isolato: docker compose -p foodsy-pg --profile pg up -d pg
+  pg:
+    image: postgres:16
+    profiles: ["pg"]
+    environment:
+      POSTGRES_DB: foodsy
+      POSTGRES_USER: foodsy
+      POSTGRES_PASSWORD: foodsy_pg
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U foodsy -d foodsy"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
 volumes:
   mysql_data:
+  pg_data:

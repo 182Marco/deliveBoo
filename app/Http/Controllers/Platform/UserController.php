@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Platform;
 
 use App\AuditLog;
+use App\Database\Dialect;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Platform\StoreUserRequest;
 use App\Http\Requests\Platform\UpdateUserRequest;
@@ -39,8 +40,8 @@ class UserController extends Controller
             ->when($words, function (Builder $b) use ($words) {
                 foreach ($words as $word) {
                     $like = '%'.addcslashes($word, '%_\\').'%';
-                    $b->where(fn (Builder $w) => $w->where('name', 'like', $like)->orWhere('last_name', 'like', $like)
-                        ->orWhere('email', 'like', $like)->orWhere('company_name', 'like', $like));
+                    $b->where(fn (Builder $w) => $w->where('name', Dialect::like(), $like)->orWhere('last_name', Dialect::like(), $like)
+                        ->orWhere('email', Dialect::like(), $like)->orWhere('company_name', Dialect::like(), $like));
                 }
             })
             ->when($role, fn (Builder $b, string $r) => $b->where('role', $r))

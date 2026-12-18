@@ -41,8 +41,9 @@ class DemoContinuationTest extends TestCase
     /** everything the generator wrote, with the columns that move over time */
     private function fingerprint(): array
     {
-        $orders = DB::table('orders')->where('demo_key', 'like', 'live:%')->orderBy('demo_key')
-            ->get(['demo_key', 'restaurant_id', 'user_id', 'price', 'status', 'fulfillment_status', 'delivered_at', 'customer_email', 'created_at', 'updated_at'])
+        // the customer by email, not by id: the ids of a sequence (PostgreSQL) do not go back with a rollback
+        $orders = DB::table('orders')->leftJoin('users', 'users.id', '=', 'orders.user_id')->where('orders.demo_key', 'like', 'live:%')->orderBy('orders.demo_key')
+            ->get(['orders.demo_key', 'orders.restaurant_id', 'users.email as user_email', 'orders.price', 'orders.status', 'orders.fulfillment_status', 'orders.delivered_at', 'orders.customer_email', 'orders.created_at', 'orders.updated_at'])
             ->map(fn ($o) => (array) $o)->all();
         $lines = DB::table('order_plate')->join('orders', 'orders.id', '=', 'order_plate.order_id')->where('orders.demo_key', 'like', 'live:%')
             ->orderBy('orders.demo_key')->orderBy('order_plate.plate_id')->orderBy('order_plate.options_key')
