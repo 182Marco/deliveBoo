@@ -6,6 +6,7 @@ export {
     clearServerCart,
     deleteCartItem,
     fetchCart,
+    fillCart,
     importCart,
     putCartItem,
     reorderCart,
@@ -14,4 +15,5 @@ export {
     setCartAt
 } from "./cart.js";
 export { fetchRestaurantReviews, saveReview } from "./reviews.js";
+export { fetchAssistantChat, fetchAssistantChats, removeAssistantChat, streamAssistant } from "./assistant.js";
 export { fetchSaved, saveItem, unsaveItem } from "./saved.js";

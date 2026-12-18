@@ -135,4 +135,28 @@ class ReviewModerationTest extends TestCase
 
         $this->get('/platform/users')->assertOk()->assertSee(__('platform.users.audit.action.review.hidden'))->assertSee($this->restaurant->name);
     }
+
+    public function testTheReviewsPickedByTheAssistantAreShownWhateverTheirDate()
+    {
+        $old = $this->review(1, 'Old and rude, idiots.');
+        DB::table('reviews')->where('id', $old->id)->update(['created_at' => now()->subYears(3)]);
+        $other = $this->review(5, 'Lovely food.');
+        $this->actingAs($this->admin());
+
+        // by default the period (last 12 months) hides the old one
+        $ids = $this->get('/platform/tables/reviews')->assertOk()->viewData('rows')->pluck('id')->all();
+        $this->assertNotContains($old->id, $ids);
+
+        $response = $this->get('/platform/tables/reviews?ids=' . $old->id . ',abc,' . $old->id . ',-3')->assertOk();
+        $this->assertSame([$old->id], $response->viewData('rows')->pluck('id')->all());
+        $response->assertSee(__('platform.reviews.picked', ['count' => 1]));
+        $this->assertNotContains($other->id, $response->viewData('rows')->pluck('id')->all());
+    }
+
+    public function testThePickedReviewsStayHiddenFromEveryoneButAdmins()
+    {
+        $review = $this->review(1, 'Rude.');
+        $owner = $this->restaurant->user ?? User::where('role', User::RESTAURATEUR)->firstOrFail();
+        $this->actingAs($owner)->get('/platform/tables/reviews?ids=' . $review->id)->assertRedirect();
+    }
 }

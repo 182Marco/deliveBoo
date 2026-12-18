@@ -18,7 +18,7 @@ class MeTest extends TestCase
 
     public function testGuestGetsNoUser()
     {
-        $this->getJson('/api/me')->assertOk()->assertExactJson(['user' => null, 'demo_login' => (bool) config('demo.enabled')]);
+        $this->getJson('/api/me')->assertOk()->assertExactJson(['user' => null, 'demo_login' => (bool) config('demo.enabled'), 'assistant' => (bool) config('agent.enabled')]);
     }
 
     public function testLoggedInCustomerGetsOnlyThePublicFields()

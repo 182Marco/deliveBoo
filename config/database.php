@@ -99,6 +99,22 @@ return [
             'sslmode' => env('DB_SSLMODE', 'prefer'),
         ],
 
+        // the AI agent (.claude/plans/PIANO_ASSISTENTE_AI.md): same database, its own read-only role that owns nothing and can
+        // only read the views of the schema `agent` (config/agent.php). Never use it for anything else.
+        'pgsql_agent' => [
+            'driver' => 'pgsql',
+            'host' => env('DB_HOST', '127.0.0.1'),
+            'port' => env('DB_PORT', '5432'),
+            'database' => env('DB_DATABASE', 'laravel'),
+            'username' => env('DB_AGENT_USERNAME', 'foodsy_agent'),
+            'password' => env('DB_AGENT_PASSWORD', ''),
+            'charset' => 'utf8',
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'search_path' => 'agent,pg_catalog',
+            'sslmode' => env('DB_SSLMODE', 'prefer'),
+        ],
+
         // the two ends of `foodsy:db:copy` (MySQL -> PostgreSQL migration, .claude/plans/PIANO_POSTGRES.md): independent of
         // DB_CONNECTION, so the application can keep running on its own database while a copy is prepared or verified
         'copy_mysql' => [

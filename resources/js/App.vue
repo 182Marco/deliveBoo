@@ -11,6 +11,8 @@
         <LoginPrompt />
         <ReorderConfirm />
         <PlateCustomizer />
+        <AssistantShell />
+        <AssistantFab />
     </div>
 </template>
 

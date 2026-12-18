@@ -52,7 +52,7 @@ const reorderConfirmLogic = {
         async confirm() {
             if (this.working) return;
             this.working = true;
-            const { ok } = await this.$store.dispatch("reorder", { orderId: this.reorderAsk.orderId, replace: true });
+            const { ok } = await this.$store.dispatch("reorder", { orderId: this.reorderAsk.orderId, fill: this.reorderAsk.fill, replace: true });
             if (ok) await this.$router.push({ name: "cart" });
             this.working = false;
             this.close({ restoreFocus: !ok });

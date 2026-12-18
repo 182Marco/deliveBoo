@@ -8,6 +8,7 @@ import {
     fetchRestaurantMenu,
     fetchRestaurantsByTypes,
     fetchSaved,
+    fillCart,
     fetchTypes,
     importCart,
     logout,
@@ -19,6 +20,7 @@ import {
     setCartAt,
     unsaveItem
 } from "./api";
+import { assistantMutations, assistantState, createAssistantActions } from "./assistantModule.js";
 import {
     canAddPlate,
     cartLines,
@@ -46,6 +48,7 @@ const CART_CHANNEL = "foodsy-cart";
 const MAX_LINE_QUANTITY = 20;
 
 const state = () => ({
+    ...assistantState(),
     alltypes: [],
     // types the user is selecting to filter the restaurants
     typesSelected: [],
@@ -124,6 +127,7 @@ const getters = {
 };
 
 const mutations = {
+    ...assistantMutations,
     fillTypesArray: (state, types) => {
         state.alltypes = types;
     },
@@ -500,13 +504,14 @@ const createCartActions = () => {
         },
         // one-click reorder (.claude/plans/PIANO_RIORDINO.md): the bag becomes a past order. It waits for the changes
         // already on their way (same queue, no reset). { ok } or { ok: false, code: "local" | "cart_not_empty" | … }
-        reorder: async (context, { orderId, replace = false }) => {
+        reorder: async (context, { orderId, fill = null, replace = false }) => {
             if (loading) await loading;
             if (context.state.cartMode !== "server") return { ok: false, code: "local" };
             if (!canWrite(context)) return { ok: false, code: "offline" };
             let result = { ok: false };
-            await queue.push(`reorder:${orderId}`, async () => {
-                const request = () => reorderCart(orderId, replace);
+            await queue.push(`reorder:${orderId ?? "fill"}`, async () => {
+                // an assistant proposal fills the bag the same way a past order does
+                const request = () => (fill ? fillCart(fill, replace) : reorderCart(orderId, replace));
                 try {
                     try {
                         applyCart(context, await request());
@@ -584,9 +589,10 @@ const actions = {
     // asked on every load: the session lives in the Laravel cookie, not in the store
     loadUser: async ({ commit, dispatch }) => {
         try {
-            const { user, demoLogin } = await fetchMe();
+            const { user, demoLogin, assistant } = await fetchMe();
             commit("setUser", user);
             commit("setDemoLogin", demoLogin);
+            commit("setAssistantEnabled", assistant);
         } catch (error) {
             // 403 = banned account, logged out by the server
             commit("setUser", null);
@@ -625,6 +631,8 @@ const persisted = ({
     demoLogin,
     saved,
     loginPrompt,
+    assistantEnabled,
+    assistant,
     reorderAsk,
     customizing,
     ...rest
@@ -637,7 +645,7 @@ const createAppStore = () =>
         state,
         getters,
         mutations,
-        actions: { ...actions, ...createCartActions(), ...createSavedActions() }
+        actions: { ...actions, ...createCartActions(), ...createSavedActions(), ...createAssistantActions() }
     });
 
 export { createAppStore };

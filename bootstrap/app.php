@@ -28,6 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'active' => App\Http\Middleware\EnsureActive::class,
             'profile.complete' => App\Http\Middleware\EnsureProfileComplete::class,
             'cart.token' => App\Http\Middleware\EnsureCartToken::class,
+            'agent.enabled' => App\Http\Middleware\EnsureAssistantEnabled::class,
         ]);
         // Sanctum SPA mode: requests of the Vue site (same host) to /api get the session cookie and CSRF
         // check of the web group, so /api/me knows the logged-in user (.claude/plans/PIANO_AUTH_CLIENTI.md, 2.3)

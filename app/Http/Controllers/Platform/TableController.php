@@ -74,10 +74,13 @@ class TableController extends Controller
         $stars = $stars >= 1 && $stars <= 5 ? $stars : null;
         $visibility = in_array($request->query('visibility'), Tables::REVIEW_VISIBILITY, true) ? $request->query('visibility') : null;
         $withText = $request->boolean('text');
+        // "1,2,3": the reviews an assistant answer pointed at (at most 200, whole numbers only)
+        $ids = array_values(array_unique(array_map('intval', array_filter(explode(',', (string) $request->query('ids')), 'ctype_digit'))));
+        $ids = array_slice($ids, 0, 200);
 
         return [
-            'rows' => Tables::reviews($period, $q, $stars, $visibility, $withText, $sort, $dir),
-            'sort' => $sort, 'dir' => $dir, 'stars' => $stars, 'visibility' => $visibility, 'withText' => $withText,
+            'rows' => Tables::reviews($period, $q, $stars, $visibility, $withText, $sort, $dir, $ids),
+            'sort' => $sort, 'dir' => $dir, 'stars' => $stars, 'visibility' => $visibility, 'withText' => $withText, 'ids' => $ids,
         ];
     }
 

@@ -98,13 +98,16 @@
         @endif
         <div class="plat-filters-actions">
             <button type="submit" class="ui-btn ui-btn--outline">{{ $t('search') }}</button>
-            @if ($q !== '' || ($state ?? null) || ($stars ?? null) || ($visibility ?? null) || ($withText ?? false))
+            @if ($q !== '' || ($state ?? null) || ($stars ?? null) || ($visibility ?? null) || ($withText ?? false) || ! empty($ids))
                 <a class="ui-btn ui-btn--ghost" href="{{ url()->current().'?'.http_build_query($period->query()) }}">{{ $t('clear') }}</a>
             @endif
         </div>
     </form>
 
     @php($count = $rows instanceof \Illuminate\Contracts\Pagination\LengthAwarePaginator ? $rows->total() : count($rows))
+    @if ($section === 'reviews' && ! empty($ids))
+        <p class="ui-notice ui-notice--info" role="status">{{ __('platform.reviews.picked', ['count' => count($ids)]) }}</p>
+    @endif
     <p class="plat-note" role="status">{{ trans_choice('platform.tables.results', $count, ['count' => number_format($count)]) }}@if ($section === 'reviews') · {{ __('platform.reviews.note') }}@else · {{ $t('estimateNote', ['rate' => $rate]) }}@endif</p>
 
     @if ($count === 0)

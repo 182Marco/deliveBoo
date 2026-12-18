@@ -94,5 +94,6 @@
         @endif
         @yield('content')
     </main>
+    @include('partials.assistant')
 </body>
 </html>

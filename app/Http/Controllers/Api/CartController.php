@@ -134,6 +134,28 @@ class CartController extends Controller
         return $this->answer($request, $cart, notices: $notices);
     }
 
+    // POST /api/cart/fill { restaurant_id, lines: [{ plate_id, quantity }], replace? }: the bag becomes the dishes of an assistant
+    // proposal (.claude/plans/PIANO_ASSISTENTE_AI.md, H). The proposal is only a suggestion of the browser: CartService::fillFrom checks it all again.
+    public function fill(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'restaurant_id' => ['required', 'integer'],
+            'lines' => ['required', 'array', 'min:1', 'max:30'],
+            'lines.*.plate_id' => ['required', 'integer'],
+            'lines.*.quantity' => ['required', 'integer', 'min:1', 'max:' . config('cart.max_quantity')],
+            'replace' => ['sometimes', 'boolean'],
+        ]);
+        $cart = $this->carts->findOrCreate($request->user(), $this->token($request));
+
+        try {
+            ['cart' => $cart, 'notices' => $notices] = $this->carts->fillFrom($cart, $data['restaurant_id'], $data['lines'], (bool) ($data['replace'] ?? false));
+        } catch (CartException $e) {
+            return $this->answer($request, $cart->fresh(), $e);
+        }
+
+        return $this->answer($request, $cart, notices: $notices);
+    }
+
     // POST /api/cart/quote { restaurant_id, lines: [{ plate_id, quantity, options? }], at? }: prices a bag that is not in the
     // database (the old localStorage cart, CART_SERVER=false) exactly like the cart and the order do. Never writes.
     public function quote(Request $request): JsonResponse

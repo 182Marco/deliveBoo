@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AssistantController;
 use App\Http\Controllers\Api\CartController;
 use App\Http\Controllers\Api\DealController;
 use App\Http\Controllers\Api\MeController;
@@ -76,8 +77,20 @@ Route::prefix('cart')->controller(CartController::class)->middleware(['cart.toke
     Route::post('/import', 'import');
     // one-click reorder of a past order of the account (.claude/plans/PIANO_RIORDINO.md)
     Route::post('/reorder/{order}', 'reorder')->whereNumber('order')->middleware('auth:sanctum');
+    // the dishes of an assistant proposal (same answers as reorder: 409 cart_not_empty until the person confirms the replacement)
+    Route::post('/fill', 'fill');
     Route::put('/items/{plate}', 'update')->whereNumber('plate');
     Route::delete('/items/{plate}', 'destroy')->whereNumber('plate');
     // "Edit" of a customised line from the bag (.claude/plans/PIANO_PERSONALIZZAZIONE.md)
     Route::put('/items/{plate}/replace', 'replace')->whereNumber('plate');
+});
+
+// AI assistant (.claude/plans/PIANO_ASSISTENTE_AI.md): one streamed answer per call. 404 while AGENT_ENABLED is off, 503 when the database
+// perimeter is not sound; "active" ends the session of a banned account; own named limiters (per hour by level, then quotas in agent_usage)
+Route::post('/assistant/chat', [AssistantController::class, 'chat'])->middleware(['agent.enabled', 'active', 'throttle:assistant']);
+// the saved conversations of a signed-in account (ConversationPolicy: someone else's id is a 404)
+Route::prefix('assistant/conversations')->controller(AssistantController::class)->middleware(['agent.enabled', 'auth:sanctum', 'active', 'throttle:60,1,assistant-conversations'])->group(function () {
+    Route::get('/', 'conversations');
+    Route::get('/{id}', 'conversation');
+    Route::delete('/{id}', 'destroy');
 });

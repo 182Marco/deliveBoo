@@ -147,7 +147,9 @@ class OpeningSchedule
                 $start = $day->setTimeFromTimeString($service->opens_at);
                 $end = $day->setTimeFromTimeString($service->closes_at);
                 if ($end <= $start) {
-                    $end = $end->addDay();
+                    // a service that ends after midnight: the closing time is read on the NEXT day's clock (adding a day to this day's
+                    // closing time would be an hour late on the night the clocks go forward, when 02:00 does not exist on the first day)
+                    $end = $day->addDay()->setTimeFromTimeString($service->closes_at);
                 }
                 $intervals[] = [$start->utc(), $end->utc()];
             }

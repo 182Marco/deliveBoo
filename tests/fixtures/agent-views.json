@@ -1,0 +1,347 @@
+{
+    "restaurants": [
+        "id:bigint",
+        "name:character varying(50)",
+        "slug:character varying(255)",
+        "description:text",
+        "segment:character varying(20)",
+        "price_range:smallint",
+        "city:character varying(50)",
+        "address:character varying(50)",
+        "postal_code:character varying(10)",
+        "province:character varying(2)",
+        "latitude:numeric(9,6)",
+        "longitude:numeric(9,6)",
+        "delivery_fee:numeric(5,2)",
+        "min_order:numeric(6,2)",
+        "prep_minutes:smallint",
+        "accepting_orders:boolean",
+        "rating_avg:numeric(3,2)",
+        "rating_count:integer",
+        "open_now:boolean"
+    ],
+    "types": [
+        "id:bigint",
+        "name:character varying(50)"
+    ],
+    "restaurant_types": [
+        "restaurant_id:bigint",
+        "type_id:bigint"
+    ],
+    "opening_hours": [
+        "restaurant_id:bigint",
+        "weekday:smallint",
+        "opens_at:time(0) without time zone",
+        "closes_at:time(0) without time zone"
+    ],
+    "plates": [
+        "id:bigint",
+        "restaurant_id:bigint",
+        "name:character varying(80)",
+        "slug:character varying(255)",
+        "ingredients:text",
+        "description:text",
+        "course:character varying(20)",
+        "availability:character varying(12)",
+        "available_from_month:smallint",
+        "available_to_month:smallint",
+        "price:numeric(8,2)",
+        "serves:smallint",
+        "calories:smallint",
+        "allergen_info:character varying(10)",
+        "orderable:boolean"
+    ],
+    "ingredients": [
+        "id:bigint",
+        "name:character varying(80)",
+        "category:character varying(20)",
+        "origin:character varying(20)",
+        "contains_lactose:boolean",
+        "nickel_level:character varying(10)",
+        "info_status:character varying(12)"
+    ],
+    "plate_ingredients": [
+        "plate_id:bigint",
+        "ingredient_id:bigint",
+        "is_main:boolean",
+        "removable:boolean",
+        "position:smallint"
+    ],
+    "plate_extras": [
+        "plate_id:bigint",
+        "ingredient_id:bigint",
+        "price:numeric(8,2)",
+        "max_quantity:smallint",
+        "position:smallint"
+    ],
+    "allergens": [
+        "id:bigint",
+        "code:character varying(20)",
+        "name:character varying(80)",
+        "annex_number:smallint",
+        "description:character varying(255)"
+    ],
+    "allergen_ingredients": [
+        "allergen_id:bigint",
+        "ingredient_id:bigint"
+    ],
+    "plate_allergens": [
+        "plate_id:bigint",
+        "allergen_id:bigint",
+        "status:character varying(12)"
+    ],
+    "plate_allergen_safety": [
+        "plate_id:bigint",
+        "allergen_id:bigint",
+        "allergen_code:character varying(20)",
+        "status:text"
+    ],
+    "dietary_tags": [
+        "id:bigint",
+        "code:character varying(30)",
+        "name:character varying(80)",
+        "kind:character varying(20)",
+        "description:character varying(255)"
+    ],
+    "plate_dietary_tags": [
+        "plate_id:bigint",
+        "dietary_tag_id:bigint",
+        "status:character varying(10)",
+        "source:character varying(12)"
+    ],
+    "restaurant_reviews": [
+        "id:bigint",
+        "restaurant_id:bigint",
+        "rating:smallint",
+        "comment:text",
+        "reply:text",
+        "replied_at:timestamp(0) without time zone",
+        "is_current:boolean",
+        "created_at:timestamp(0) without time zone"
+    ],
+    "promotions": [
+        "id:bigint",
+        "restaurant_id:bigint",
+        "name:character varying(80)",
+        "kind:character varying(16)",
+        "scope:character varying(10)",
+        "value:numeric(8,2)",
+        "min_subtotal:numeric(8,2)",
+        "min_items:smallint",
+        "stackable:boolean",
+        "starts_at:timestamp(0) without time zone",
+        "ends_at:timestamp(0) without time zone",
+        "weekdays:smallint",
+        "time_from:time(0) without time zone",
+        "time_to:time(0) without time zone"
+    ],
+    "promotion_targets": [
+        "promotion_id:bigint",
+        "plate_id:bigint",
+        "course:character varying(20)",
+        "excluded:boolean"
+    ],
+    "me": [
+        "id:bigint",
+        "name:character varying(255)",
+        "role:character varying(20)",
+        "created_at:timestamp(0) without time zone"
+    ],
+    "my_orders": [
+        "id:bigint",
+        "restaurant_id:bigint",
+        "status:character varying(20)",
+        "fulfillment_status:character varying(20)",
+        "outcome:text",
+        "price:numeric(10,2)",
+        "subtotal:numeric(10,2)",
+        "discount:numeric(10,2)",
+        "created_at:timestamp(0) without time zone",
+        "delivered_at:timestamp(0) without time zone",
+        "scheduled_for:timestamp(0) without time zone"
+    ],
+    "my_order_items": [
+        "id:bigint",
+        "order_id:bigint",
+        "plate_id:bigint",
+        "plate_name:character varying(80)",
+        "quantity:smallint",
+        "unit_price:numeric(8,2)",
+        "discount:numeric(10,2)",
+        "options:json"
+    ],
+    "my_taste_profile": [
+        "course:character varying(20)",
+        "cuisine:character varying(50)",
+        "orders:bigint",
+        "portions:integer",
+        "avg_unit_price:numeric",
+        "last_ordered_at:timestamp without time zone"
+    ],
+    "my_reviews": [
+        "id:bigint",
+        "restaurant_id:bigint",
+        "order_id:bigint",
+        "rating:smallint",
+        "comment:text",
+        "reply:text",
+        "replied_at:timestamp(0) without time zone",
+        "hidden_at:timestamp(0) without time zone",
+        "created_at:timestamp(0) without time zone",
+        "updated_at:timestamp(0) without time zone"
+    ],
+    "my_saved_restaurants": [
+        "restaurant_id:bigint",
+        "created_at:timestamp(0) without time zone"
+    ],
+    "my_saved_plates": [
+        "plate_id:bigint",
+        "created_at:timestamp(0) without time zone"
+    ],
+    "biz_restaurants": [
+        "id:bigint",
+        "name:character varying(50)",
+        "slug:character varying(255)",
+        "city:character varying(50)",
+        "accepting_orders:boolean",
+        "rating_avg:numeric(3,2)",
+        "rating_count:integer",
+        "rating_score:numeric(4,3)"
+    ],
+    "biz_orders": [
+        "id:bigint",
+        "restaurant_id:bigint",
+        "status:character varying(20)",
+        "fulfillment_status:character varying(20)",
+        "outcome:text",
+        "price:numeric(10,2)",
+        "subtotal:numeric(10,2)",
+        "discount:numeric(10,2)",
+        "created_at:timestamp(0) without time zone",
+        "delivered_at:timestamp(0) without time zone",
+        "scheduled_for:timestamp(0) without time zone",
+        "local_date:date",
+        "local_hour:integer",
+        "local_weekday:integer",
+        "customer_ref:text"
+    ],
+    "biz_order_items": [
+        "id:bigint",
+        "order_id:bigint",
+        "restaurant_id:bigint",
+        "plate_id:bigint",
+        "plate_name:character varying(80)",
+        "course:character varying(20)",
+        "quantity:smallint",
+        "unit_price:numeric(8,2)",
+        "discount:numeric(10,2)",
+        "promotion_id:bigint",
+        "options:json"
+    ],
+    "biz_promotions": [
+        "id:bigint",
+        "restaurant_id:bigint",
+        "name:character varying(80)",
+        "kind:character varying(16)",
+        "scope:character varying(10)",
+        "value:numeric(8,2)",
+        "audience:character varying(12)",
+        "min_subtotal:numeric(8,2)",
+        "min_items:smallint",
+        "stackable:boolean",
+        "starts_at:timestamp(0) without time zone",
+        "ends_at:timestamp(0) without time zone",
+        "weekdays:smallint",
+        "time_from:time(0) without time zone",
+        "time_to:time(0) without time zone",
+        "max_redemptions:integer",
+        "max_per_customer:smallint",
+        "budget:numeric(10,2)",
+        "redemptions_count:integer",
+        "discount_total:numeric(10,2)",
+        "status:character varying(10)",
+        "activated_at:timestamp(0) without time zone",
+        "state:text"
+    ],
+    "biz_promotion_targets": [
+        "promotion_id:bigint",
+        "plate_id:bigint",
+        "course:character varying(20)",
+        "excluded:boolean"
+    ],
+    "biz_redemptions": [
+        "id:bigint",
+        "promotion_id:bigint",
+        "order_id:bigint",
+        "restaurant_id:bigint",
+        "discount:numeric(10,2)",
+        "eligible_subtotal:numeric(10,2)",
+        "first_order:boolean",
+        "served_at:timestamp(0) without time zone",
+        "status:character varying(10)",
+        "created_at:timestamp(0) without time zone",
+        "customer_ref:text"
+    ],
+    "biz_promotion_stats": [
+        "promotion_id:bigint",
+        "restaurant_id:bigint",
+        "name:character varying(255)",
+        "type:character varying(32)",
+        "value:numeric(8,2)",
+        "scope:character varying(32)",
+        "audience:character varying(32)",
+        "starts_at:timestamp(0) without time zone",
+        "ends_at:timestamp(0) without time zone",
+        "redemptions:integer",
+        "customers:integer",
+        "new_customers:integer",
+        "repeat_customers:integer",
+        "discount_total:numeric(12,2)",
+        "gross_value:numeric(12,2)",
+        "paid_value:numeric(12,2)",
+        "status:character varying(10)"
+    ],
+    "biz_stats_monthly": [
+        "scope_key:character varying(32)",
+        "month:character(7)",
+        "restaurant_id:bigint",
+        "owner_id:bigint",
+        "completed_orders:integer",
+        "completed_value:numeric(12,2)",
+        "in_progress_orders:integer",
+        "in_progress_value:numeric(12,2)",
+        "cancelled_orders:integer",
+        "cancelled_value:numeric(12,2)",
+        "failed_orders:integer",
+        "failed_value:numeric(12,2)",
+        "gross_orders:integer",
+        "gross_value:numeric(12,2)",
+        "customers:integer",
+        "new_customers:integer",
+        "reviews:integer",
+        "rating_sum:integer",
+        "delivered:integer",
+        "delivery_minutes_sum:bigint",
+        "status:character varying(10)"
+    ],
+    "biz_reviews": [
+        "id:bigint",
+        "restaurant_id:bigint",
+        "order_id:bigint",
+        "rating:smallint",
+        "comment:text",
+        "reply:text",
+        "replied_at:timestamp(0) without time zone",
+        "is_current:boolean",
+        "hidden_at:timestamp(0) without time zone",
+        "created_at:timestamp(0) without time zone",
+        "author_id:bigint"
+    ],
+    "biz_accounts": [
+        "id:bigint",
+        "role:character varying(20)",
+        "created_at:timestamp(0) without time zone",
+        "last_login_at:timestamp(0) without time zone",
+        "is_banned:boolean"
+    ]
+}

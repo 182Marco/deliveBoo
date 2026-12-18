@@ -17,4 +17,5 @@ fi
 docker run --rm -t --network "$NET" -v foodsy-pg-src:/app -v foodsy-pg-vendor:/app/vendor -w /app \
   -e APP_KEY="base64:$(printf 'a%.0s' {1..43})=" -e APP_ENV="${APP_ENV:-local}" -e COMPOSER_ROOT_VERSION=1.0.0 -e COMPOSER_ALLOW_SUPERUSER=1 \
   -e DB_CONNECTION="${DB_CONNECTION:-pgsql}" -e DB_HOST="${DB_HOST:-pg}" -e DB_PORT="${DB_PORT:-5432}" -e DB_DATABASE="${PGDB:-foodsy}" -e DB_USERNAME="${DB_USERNAME:-foodsy}" -e DB_PASSWORD="${DB_PASSWORD:-foodsy_pg}" \
+  -e DB_AGENT_USERNAME=foodsy_agent -e DB_AGENT_PASSWORD="${DB_AGENT_PASSWORD:-foodsy_agent_test}" -e AGENT_CTX_SECRET="${AGENT_CTX_SECRET:-test-only-agent-context-secret-0123456789abcdef}" -e AGENT_ENABLED=true ${OPENAI_API_KEY:+-e OPENAI_API_KEY} ${AGENT_LLM_DRIVER:+-e AGENT_LLM_DRIVER} ${AGENT_MODEL:+-e AGENT_MODEL} ${AGENT_UPDATE_FIXTURES:+-e AGENT_UPDATE_FIXTURES=$AGENT_UPDATE_FIXTURES} ${SEED_PROFILE:+-e SEED_PROFILE=$SEED_PROFILE} ${SEED_AS_OF:+-e SEED_AS_OF=$SEED_AS_OF} \
   "$IMG" "$@"

@@ -1,0 +1,162 @@
+/* the box fades (and gives its room back) when the person hides the reasoning: opacity and the height of a grid track, 200 ms like the windows.
+   Height has no transform equivalent: this and the open/close of the panel are the only places that animate a size */
+.assistant-trace {
+    display: grid;
+    grid-template-rows: 1fr;
+    align-self: flex-start;
+    width: 100%;
+    max-width: 34rem;
+    opacity: 1;
+    transition:
+        opacity var(--duration-overlay) var(--ease-enter),
+        grid-template-rows var(--duration-overlay) var(--ease-enter);
+}
+
+.assistant-trace-enter-from,
+.assistant-trace-leave-to {
+    grid-template-rows: 0fr;
+    opacity: 0;
+}
+
+.assistant-trace-leave-active {
+    transition:
+        opacity var(--duration-overlay) var(--ease-exit),
+        grid-template-rows var(--duration-overlay) var(--ease-exit);
+}
+
+.assistant-trace-clip {
+    min-height: 0;
+    overflow: hidden;
+}
+
+.assistant-trace-box {
+    border: 1px dashed var(--line);
+    border-radius: var(--radius-md);
+    background: var(--paper);
+    color: var(--ink-soft);
+    font-size: var(--text-xs);
+    line-height: var(--leading-normal);
+}
+
+.assistant-trace-head {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    width: 100%;
+    padding: var(--space-2) var(--space-3);
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.assistant-trace-head:focus-visible {
+    outline: 2px solid var(--brand-strong);
+    outline-offset: 2px;
+    border-radius: var(--radius-md);
+}
+
+.assistant-trace-chevron {
+    flex: none;
+    transition: transform var(--duration-overlay) var(--ease-enter);
+}
+
+.assistant-trace-chevron--open {
+    transform: rotate(180deg);
+}
+
+.assistant-trace-title {
+    font-weight: var(--weight-bold);
+    color: var(--ink);
+}
+
+.assistant-trace-count {
+    color: var(--ink-muted);
+}
+
+.assistant-trace-panel {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows var(--duration-overlay) var(--ease-exit);
+}
+
+.assistant-trace-panel--open {
+    grid-template-rows: 1fr;
+    transition: grid-template-rows var(--duration-overlay) var(--ease-enter);
+}
+
+.assistant-trace-panel-in {
+    min-height: 0;
+    overflow: hidden;
+}
+
+.assistant-trace-steps {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0 var(--space-3) var(--space-3);
+    list-style: none;
+}
+
+.assistant-trace-step {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.assistant-trace-label {
+    margin: 0;
+    color: var(--ink-muted);
+    font-weight: var(--weight-bold);
+}
+
+.assistant-trace-bad {
+    color: var(--tomato);
+}
+
+.assistant-trace-thought {
+    margin: 0;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+.assistant-trace-sql {
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    overflow-x: auto;
+    border-radius: var(--radius-sm);
+    background: var(--oat);
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    line-height: 1.6;
+    tab-size: 2;
+}
+
+.assistant-trace-line {
+    display: block;
+    white-space: pre;
+}
+
+.assistant-trace-tok--keyword {
+    color: var(--forest);
+    font-weight: var(--weight-bold);
+}
+
+.assistant-trace-tok--string {
+    color: var(--brand-strong);
+}
+
+.assistant-trace-tok--number {
+    color: var(--olive);
+}
+
+.assistant-trace-error {
+    margin: 0;
+    color: var(--tomato);
+    overflow-wrap: anywhere;
+}

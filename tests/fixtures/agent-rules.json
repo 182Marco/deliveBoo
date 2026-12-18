@@ -1,0 +1,16 @@
+{
+    "Plate::isOrderable": "787c711d3078013b",
+    "Plate::scopeOrderable": "c20be93eab325330",
+    "Plate::scopeFreeFrom": "c7bf0f61b5afc196",
+    "Plate::scopeWithDiet": "4ffb86ef1dbe6813",
+    "OpeningSchedule::isOpenAt": "9a8dad7a1915e88e",
+    "OpeningSchedule::intervals": "b48358c19bdd6e91",
+    "Promotion::scopeLiveAt": "39a89e999a475ad9",
+    "Promotion::state": "ae6e2ce56ac55b97",
+    "OrderMetrics::COMPLETED": "b7c39d34ea387614",
+    "OrderMetrics::IN_PROGRESS": "9b85186dbd350cde",
+    "OrderMetrics::CANCELLED": "598ff8587fb621fd",
+    "OrderMetrics::FAILED": "70b7eedd3001e4a4",
+    "OrderMetrics::GROSS": "aca8d01b5e51f2b5",
+    "Restaurant::TIMEZONE": "650575e62b1f4a47"
+}

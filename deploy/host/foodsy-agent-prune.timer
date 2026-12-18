@@ -1,0 +1,11 @@
+# Every day at 05:41 Europe/Zurich (a different minute from foodsy-cron.timer, which is left alone).
+[Unit]
+Description=Foodsy: AI assistant retention
+
+[Timer]
+OnCalendar=*-*-* 05:41:00 Europe/Zurich
+Persistent=true
+Unit=foodsy-agent-prune.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,206 @@
+<?php
+
+namespace App\Agent;
+
+use App\Agent\Llm\LlmClient;
+use App\Agent\Llm\LlmRequest;
+use App\Agent\Llm\LlmTurn;
+use App\Agent\Prompt\PromptBuilder;
+use App\Agent\Sql\Actor;
+use App\Agent\Tools\ProposeOrderTool;
+use App\Agent\Tools\ReportFindingsTool;
+use App\Agent\Tools\RunSqlTool;
+
+/**
+ * One answer of the agent (.claude/plans/PIANO_ASSISTENTE_AI.md, B): the model asks for statements, the executor runs them for the actor, the
+ * results go back, until the model answers. Everything the model may do is bounded here: rounds, statements, time, bytes, consecutive errors.
+ * It never writes anywhere; what it says reaches the caller only through $emit.
+ */
+final class AgentRunner
+{
+    public function __construct(private LlmClient $llm, private ?RunSqlTool $sql = null, private ?PromptBuilder $prompt = null, private ?ProposeOrderTool $propose = null, private ?ReportFindingsTool $report = null)
+    {
+        $this->report ??= new ReportFindingsTool;
+        $this->propose ??= new ProposeOrderTool;
+        $this->sql ??= new RunSqlTool;
+        $this->prompt ??= new PromptBuilder;
+    }
+
+    /**
+     * @param  list<array{role: string, content: string}>  $history  earlier turns: only role and text are used, whatever else a client sends is dropped
+     * @param  callable(array<string, mixed>): void  $emit  events: text, thinking, demote, tool, usage, error, done
+     */
+    public function run(Actor $actor, array $history, string $message, callable $emit, ?string $conversationId = null, string $locale = 'en', array $context = []): RunResult
+    {
+        $cfg = config('agent.llm');
+        $level = $actor->level;
+        $started = microtime(true);
+        $messages = [...$this->cleanHistory($history, (int) $cfg['max_history_turns'], (int) $cfg['max_message_chars']), ['role' => 'user', 'content' => mb_substr($message, 0, (int) $cfg['max_message_chars'])]];
+        $system = $this->prompt->system($actor, $locale, null, $context);
+        $tools = [RunSqlTool::definition(), ProposeOrderTool::definition(), ...($level === Actor::ADMIN ? [ReportFindingsTool::definition()] : [])];
+
+        $result = new RunResult;
+        $maxRounds = (int) ($cfg['max_rounds'][$level] ?? 7);
+        $maxCalls = (int) config("agent.sql.max_calls.{$level}", 6);
+        $errors = 0;
+        $toolBytes = 0;
+
+        for ($round = 1; $round <= $maxRounds; $round++) {
+            if (microtime(true) - $started > (int) $cfg['max_seconds']) {
+                return $this->stop($result, $emit, 'too_slow');
+            }
+            $request = new LlmRequest((string) $cfg['model'], $system, $tools, $messages, (int) $cfg['max_tokens'], (string) ($cfg['effort'][$level] ?? 'low'));
+            $thought = '';
+            try {
+                $turn = $this->llm->turn(
+                    $request,
+                    fn (string $delta) => $emit(['type' => 'text', 'delta' => $delta]),
+                    function (string $delta) use (&$thought, $emit) {
+                        $thought .= $delta;
+                        $emit(['type' => 'thinking', 'delta' => $delta]);
+                    },
+                );
+            } catch (\Throwable $e) {
+                report($e);
+
+                return $this->stop($result, $emit, 'model_unavailable');
+            }
+            $result->addUsage($turn->usage);
+            // what the model says before it calls a tool is its reasoning, not the answer: it goes to the visible trace and the client moves it there
+            $spoken = $turn->toolCalls ? trim($turn->text) : '';
+            if ($spoken !== '') {
+                $thought = trim($thought) === '' ? $spoken : trim($thought)."\n\n".$spoken;
+                $emit(['type' => 'demote', 'text' => $turn->text]);
+            }
+            if (trim($thought) !== '') {
+                $result->trace[] = ['type' => 'thought', 'text' => mb_substr(trim($thought), 0, 4000)];
+            }
+            $result->rounds = $round;
+            if (! $turn->toolCalls) {
+                $result->text .= $turn->text;
+            }
+
+            if ($turn->stopReason === 'refusal') {
+                return $this->stop($result, $emit, 'refused');
+            }
+            if ($turn->stopReason === 'max_tokens') {
+                $result->truncated = true;
+            }
+            if (! $turn->toolCalls) {
+                return $this->finish($result, $emit);
+            }
+
+            $messages[] = ['role' => 'assistant', 'content' => $turn->raw];
+            $results = [];
+            foreach ($turn->toolCalls as $call) {
+                [$content, $isError] = $this->dispatch($call, $actor, $conversationId, $result, $maxCalls, $errors, $toolBytes, (int) $cfg['max_tool_bytes'], (int) $cfg['max_consecutive_errors']);
+                $step = $call['name'] === RunSqlTool::NAME ? $this->sql->last : null;
+                if ($step !== null) {
+                    $step = ['type' => 'query', 'sql' => mb_substr((string) $step['sql'], 0, 3000), 'rows' => $step['rows'], 'ms' => $step['ms'], 'error' => $step['error'] !== null ? mb_substr((string) $step['error'], 0, 300) : null];
+                    $result->trace[] = $step;
+                }
+                $emit(['type' => 'tool', 'name' => $call['name'], 'ok' => ! $isError] + ($step !== null ? ['sql' => $step['sql'], 'rows' => $step['rows'], 'ms' => $step['ms'], 'error' => $step['error']] : []));
+                if ($call['name'] === ProposeOrderTool::NAME && ! $isError && $result->proposal) {
+                    $emit(['type' => 'proposal', 'proposal' => $result->proposal]);
+                }
+                if ($call['name'] === ReportFindingsTool::NAME && ! $isError && $result->findings) {
+                    $emit(['type' => 'findings', 'findings' => $result->findings]);
+                }
+                $results[] = ['type' => 'tool_result', 'tool_use_id' => $call['id'], 'content' => $content, 'is_error' => $isError];
+            }
+            $messages[] = ['role' => 'user', 'content' => $results];
+        }
+
+        return $this->stop($result, $emit, 'too_many_rounds');
+    }
+
+    /** @return array{0: string, 1: bool} */
+    private function dispatch(array $call, Actor $actor, ?string $conversationId, RunResult $result, int $maxCalls, int &$errors, int &$toolBytes, int $maxBytes, int $maxErrors): array
+    {
+        if ($call['name'] === ProposeOrderTool::NAME) {
+            [$content, $isError, $proposal] = $this->propose->execute($call['input']);
+            if ($proposal !== null) {
+                $result->proposal = $proposal;
+            }
+
+            return [$content, $isError];
+        }
+        // the moderation report exists for administrators only: for anybody else the tool is as unknown as any other name
+        if ($call['name'] === ReportFindingsTool::NAME && $actor->level === Actor::ADMIN) {
+            [$content, $isError, $findings] = $this->report->execute($call['input']);
+            if ($findings !== null) {
+                $result->findings = $findings;
+            }
+
+            return [$content, $isError];
+        }
+        if ($call['name'] !== RunSqlTool::NAME) {
+            return ['Unknown tool: '.mb_substr((string) $call['name'], 0, 40).'. Unknown tool.', true];
+        }
+        if ($result->sqlCalls >= $maxCalls) {
+            return ['You reached the limit of statements for this answer. Answer now with what you have, and say what is missing.', true];
+        }
+        if ($errors >= $maxErrors) {
+            return ['Too many failed statements. Stop and tell the user you could not get the data.', true];
+        }
+        if ($toolBytes >= $maxBytes) {
+            return ['You already received the maximum amount of data for this answer. Answer now with what you have.', true];
+        }
+        $result->sqlCalls++;
+        [$content, $isError] = $this->sql->execute($call['input'], $actor, $conversationId);
+        $errors = $isError ? $errors + 1 : 0;
+        $toolBytes += strlen($content);
+
+        return [$content, $isError];
+    }
+
+    /** history from a client or a store: roles user/assistant with plain text only (never tool results, never proposals) */
+    private function cleanHistory(array $history, int $turns, int $chars): array
+    {
+        $clean = [];
+        foreach ($history as $m) {
+            if (! is_array($m) || ! in_array($m['role'] ?? null, ['user', 'assistant'], true) || ! is_string($m['content'] ?? null) || trim($m['content']) === '') {
+                continue;
+            }
+            $clean[] = ['role' => $m['role'], 'content' => mb_substr($m['content'], 0, $chars)];
+        }
+        $clean = array_slice($clean, -$turns);
+        // the conversation must start with the user
+        while ($clean && $clean[0]['role'] !== 'user') {
+            array_shift($clean);
+        }
+        // and alternate: two messages in a row from the same side are merged
+        $merged = [];
+        foreach ($clean as $m) {
+            if ($merged && end($merged)['role'] === $m['role']) {
+                $merged[count($merged) - 1]['content'] .= "\n".$m['content'];
+            } else {
+                $merged[] = $m;
+            }
+        }
+        if ($merged && end($merged)['role'] === 'user') {
+            // the new user message follows: fold a dangling user turn into it by dropping it from the history
+            array_pop($merged);
+        }
+
+        return $merged;
+    }
+
+    private function finish(RunResult $result, callable $emit): RunResult
+    {
+        $emit(['type' => 'usage'] + $result->usage);
+        $emit(['type' => 'done']);
+
+        return $result;
+    }
+
+    private function stop(RunResult $result, callable $emit, string $code): RunResult
+    {
+        $result->error = $code;
+        $emit(['type' => 'error', 'code' => $code]);
+        $emit(['type' => 'usage'] + $result->usage);
+        $emit(['type' => 'done']);
+
+        return $result;
+    }
+}

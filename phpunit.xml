@@ -41,6 +41,11 @@
         <env name="PAYMENT_DRIVER" value="fake"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
+        <!-- the AI agent (config/agent.php): fixed test secrets, never used outside the suite -->
+        <env name="AGENT_ENABLED" value="true"/>
+        <env name="AGENT_CTX_SECRET" value="test-only-agent-context-secret-0123456789abcdef"/>
+        <env name="DB_AGENT_USERNAME" value="foodsy_agent"/>
+        <env name="DB_AGENT_PASSWORD" value="foodsy_agent_test"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>

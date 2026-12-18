@@ -18,4 +18,21 @@ const startReorder = async ({ store, router }, order) => {
     else if (result.code === "local") await router.push({ name: "restMenu", params: { slug: order.restaurant.slug } });
 };
 
-export { startReorder };
+// "Go to the bag" of an assistant proposal: the same steps as startReorder, with the dishes of the card instead of a past order.
+// proposal = the card validated by the server ({ restaurant: { id, name, slug }, lines: [{ plate_id, quantity }] })
+const startFill = async ({ store, router }, proposal) => {
+    const fill = { restaurant_id: proposal.restaurant.id, lines: proposal.lines.map(({ plate_id, quantity }) => ({ plate_id, quantity })) };
+    const ask = () => store.commit("askReorder", { fill, restaurant: { name: proposal.restaurant.name, slug: proposal.restaurant.slug } });
+    const menu = () => router.push({ name: "restMenu", params: { slug: proposal.restaurant.slug } });
+    if (store.state.cartMode === "local") return { ok: false, code: "local", done: await menu() };
+    if (store.getters.cartCount > 0) {
+        ask();
+        return { ok: false, code: "cart_not_empty", asked: true };
+    }
+    const result = await store.dispatch("reorder", { fill });
+    if (result.ok) await router.push({ name: "cart" });
+    else if (result.code === "cart_not_empty") ask();
+    return result;
+};
+
+export { startFill, startReorder };

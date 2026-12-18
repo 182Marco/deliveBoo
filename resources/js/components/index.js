@@ -1,4 +1,10 @@
 export { AccountMenu } from "./AccountMenu";
+export { AssistantFab } from "./AssistantFab";
+export { AssistantFindings } from "./AssistantFindings";
+export { AssistantTrace } from "./AssistantTrace";
+export { AssistantMessage } from "./AssistantMessage";
+export { AssistantProposal } from "./AssistantProposal";
+export { AssistantShell } from "./AssistantShell";
 export { CartNotice } from "./CartNotice";
 export { Content } from "./Content";
 export { DealsSection } from "./DealsSection";

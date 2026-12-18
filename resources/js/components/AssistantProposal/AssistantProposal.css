@@ -1,0 +1,78 @@
+.assistant-prop {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    padding: var(--space-4);
+}
+
+.assistant-prop-name {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: var(--text-lg);
+}
+
+.assistant-prop-lines {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.assistant-prop-line {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: var(--space-2);
+    align-items: baseline;
+}
+
+.assistant-prop-qty {
+    color: var(--ink-soft);
+}
+
+.assistant-prop-dish {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.assistant-prop-declared {
+    display: block;
+    color: var(--ink-muted);
+    font-size: var(--text-xs);
+}
+
+.assistant-prop-total {
+    display: flex;
+    justify-content: space-between;
+    margin: 0;
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--line);
+    font-weight: var(--weight-bold);
+}
+
+.assistant-prop-note {
+    margin: 0;
+    color: var(--ink-muted);
+    font-size: var(--text-xs);
+}
+
+.assistant-prop-notes {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    align-items: flex-start;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.assistant-prop-warning {
+    white-space: normal;
+}
+
+.assistant-prop-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}

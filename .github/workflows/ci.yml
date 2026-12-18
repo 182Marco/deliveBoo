@@ -96,6 +96,24 @@ jobs:
           cp .env.example .env
           php artisan key:generate --ansi
 
+      - name: Database di prova seminato (ruoli, schema `agent` e RLS dell'assistente AI inclusi)
+        # il ruolo `foodsy` del servizio è superuser: la migrazione crea da sé i ruoli dell'assistente (in produzione lo fa
+        # deploy/scripts/pg_agent_roles.sh). I test in tests/Feature/Agent leggono questo database (connessione separata).
+        env:
+          DB_CONNECTION: pgsql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          DB_DATABASE: foodsy_test
+          DB_USERNAME: foodsy
+          DB_PASSWORD: foodsy_ci
+          DB_AGENT_USERNAME: foodsy_agent
+          DB_AGENT_PASSWORD: foodsy_agent_ci
+          AGENT_CTX_SECRET: ci-only-agent-context-secret-0123456789abcdef
+          SEED_PROFILE: test
+        run: |
+          php artisan migrate:fresh --seed --force
+          php artisan foodsy:agent:check
+
       - name: PHPUnit su PostgreSQL
         # le variabili d'ambiente vincono su phpunit.xml (che imposta SQLite senza force); i test non usano Vite (withoutVite)
         env:
@@ -105,6 +123,9 @@ jobs:
           DB_DATABASE: foodsy_test
           DB_USERNAME: foodsy
           DB_PASSWORD: foodsy_ci
+          DB_AGENT_USERNAME: foodsy_agent
+          DB_AGENT_PASSWORD: foodsy_agent_ci
+          AGENT_CTX_SECRET: ci-only-agent-context-secret-0123456789abcdef
         run: vendor/bin/phpunit --no-coverage
 
   js-tests:

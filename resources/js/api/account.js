@@ -4,7 +4,7 @@ import axios from "axios";
 // and whether the login invites may offer the demo accounts (config/demo.php)
 const fetchMe = async () => {
     const { data } = await axios.get("/api/me");
-    return { user: data.user ?? null, demoLogin: !!data.demo_login };
+    return { user: data.user ?? null, demoLogin: !!data.demo_login, assistant: !!data.assistant };
 };
 
 // laravel/ui logout; axios adds the X-XSRF-TOKEN header itself (same origin)

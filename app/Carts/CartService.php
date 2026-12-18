@@ -270,6 +270,66 @@ class CartService
     }
 
     /**
+     * "Go to the bag" of an assistant proposal (.claude/plans/PIANO_ASSISTENTE_AI.md, H): the bag becomes these dishes of one restaurant, as
+     * they are on the menu (no options). Everything is checked again here, whatever the browser sends: restaurant accepting orders, every dish
+     * of that restaurant, orderable, quantities within the limits. Dishes that cannot be ordered any more are skipped (notice "removed");
+     * a bag with dishes is replaced only with $replace (409 otherwise), exactly like reorder().
+     *
+     * @param  array<int, array{plate_id:int, quantity:int}>  $items
+     * @return array{cart: Cart, notices: array<int, array{code:string, params:array}>}
+     *
+     * @throws CartException
+     */
+    public function fillFrom(Cart $cart, int $restaurantId, array $items, bool $replace): array
+    {
+        $notices = [];
+        $cart = $this->write($cart, function (Cart $cart) use ($restaurantId, $items, $replace, &$notices) {
+            if (! Restaurant::whereKey($restaurantId)->exists() || $this->restaurantRefusesOrders($restaurantId)
+                || Restaurant::whereKey($restaurantId)->where('accepting_orders', false)->exists()) {
+                throw new CartException(CartException::NOT_ACCEPTING, 422, __('api.order.notAccepting'));
+            }
+            $quantities = collect($items)->groupBy('plate_id')->map(fn ($lines) => (int) $lines->sum('quantity'));
+            $plates = Plate::where('restaurant_id', $restaurantId)->whereIn('id', $quantities->keys())->get()->keyBy('id');
+            $removed = [];
+            $lines = [];
+            foreach ($quantities as $plateId => $quantity) {
+                $plate = $plates->get($plateId);
+                if ($plate === null) {
+                    continue;
+                }
+                if (! $plate->isOrderable()) {
+                    $removed[] = $plate->name;
+
+                    continue;
+                }
+                $lines[] = [$plate, $quantity];
+            }
+            if ($lines === []) {
+                throw new CartException(CartException::NOTHING_LEFT, 422, __('api.cart.nothingToReorder'));
+            }
+            if (! $replace && $cart->items()->exists()) {
+                throw new CartException(CartException::NOT_EMPTY, 409, __('api.cart.notEmpty'));
+            }
+
+            $cart->items()->delete();
+            $total = 0;
+            foreach ($lines as [$plate, $quantity]) {
+                $quantity = min($quantity, config('cart.max_quantity'), config('cart.max_portions') - $total);
+                if ($quantity < 1) {
+                    break;
+                }
+                $cart->items()->create(['plate_id' => $plate->id, 'quantity' => $quantity, 'options_key' => '']);
+                $total += $quantity;
+            }
+            if ($removed) {
+                $notices[] = ['code' => 'removed', 'params' => ['plates' => implode(', ', array_values(array_unique($removed)))]];
+            }
+        });
+
+        return ['cart' => $cart, 'notices' => $notices];
+    }
+
+    /**
      * Login after shopping as a guest (.claude/plans/PIANO_CARRELLO.md, Fase 3): "the recent guest cart wins,
      * the same restaurant merges". Idempotent: afterwards the guest cart no longer exists.
      *  - guest cart empty or missing   → the account keeps its cart

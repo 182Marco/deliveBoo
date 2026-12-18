@@ -40,6 +40,10 @@ const importCart = async items => (await axios.post("/api/cart/import", { items 
 // that the dishes in the bag go away; without it a bag with dishes answers 409 cart_not_empty
 const reorderCart = async (orderId, replace = false) => (await axios.post(`/api/cart/reorder/${orderId}`, { replace }, ...withAt())).data;
 
+// "Go to the bag" of an assistant proposal (.claude/plans/PIANO_ASSISTENTE_AI.md, H): { restaurant_id, lines: [{ plate_id, quantity }] }.
+// The server checks everything again; a bag with dishes answers 409 cart_not_empty until replace is sent
+const fillCart = async (fill, replace = false) => (await axios.post("/api/cart/fill", { ...fill, replace }, ...withAt())).data;
+
 // the CSRF token Laravel leaves in the XSRF-TOKEN cookie (axios reads it by itself; fetch does not)
 const xsrfToken = () =>
     decodeURIComponent(
@@ -65,4 +69,4 @@ const sendCartItemOnUnload = (plateId, quantity, options = null, key = "") =>
         body: quantity > 0 ? JSON.stringify(options ? { quantity, options } : { quantity }) : undefined
     }).catch(() => {});
 
-export { clearServerCart, deleteCartItem, fetchCart, importCart, putCartItem, reorderCart, replaceCartLine, sendCartItemOnUnload, setCartAt };
+export { clearServerCart, deleteCartItem, fetchCart, fillCart, importCart, putCartItem, reorderCart, replaceCartLine, sendCartItemOnUnload, setCartAt };

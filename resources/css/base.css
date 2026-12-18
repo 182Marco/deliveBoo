@@ -107,3 +107,8 @@ table {
 [hidden] {
     display: none !important;
 }
+
+/* the AI assistant covers the page: the page underneath does not scroll (AssistantShell) */
+.assistant-lock {
+    overflow: hidden;
+}

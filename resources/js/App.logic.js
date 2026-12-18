@@ -1,4 +1,6 @@
 import { mapActions } from "vuex";
+import { AssistantFab } from "./components/AssistantFab";
+import { AssistantShell } from "./components/AssistantShell";
 import { CartNotice } from "./components/CartNotice";
 import { Header } from "./components/Header";
 import { LoginPrompt } from "./components/LoginPrompt";
@@ -9,7 +11,7 @@ import { t } from "./utils";
 
 const appLogic = {
     name: "App",
-    components: { CartNotice, Header, Footer, LoginPrompt, PlateCustomizer, ReorderConfirm },
+    components: { AssistantFab, AssistantShell, CartNotice, Header, Footer, LoginPrompt, PlateCustomizer, ReorderConfirm },
     created() {
         this.getTypes();
         this.loadUser();

@@ -20,6 +20,8 @@ class MeController extends Controller
             'user' => $user ? self::payload($user) : null,
             // the site offers "log in with a test user" next to every login invite (config/demo.php)
             'demo_login' => (bool) config('demo.enabled'),
+            // the AI assistant button of the site (AGENT_ENABLED; the API itself answers 404 while it is off)
+            'assistant' => (bool) config('agent.enabled'),
         ]);
     }
 

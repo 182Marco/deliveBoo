@@ -76,13 +76,15 @@ final class Tables
      * Reviews written in the period (moderation): search in the restaurant name, the author and the
      * text, filters on stars, visibility and "with text only". Never the author's email.
      */
-    public static function reviews(Period $period, string $q, ?int $stars, ?string $visibility, bool $withText, string $sort, string $dir): LengthAwarePaginator
+    public static function reviews(Period $period, string $q, ?int $stars, ?string $visibility, bool $withText, string $sort, string $dir, array $ids = []): LengthAwarePaginator
     {
         return DB::table('reviews as v')
             ->leftJoin('restaurants as r', 'r.id', '=', 'v.restaurant_id')
             ->leftJoin('users as u', 'u.id', '=', 'v.user_id')
             ->leftJoin('users as h', 'h.id', '=', 'v.hidden_by')
-            ->whereBetween('v.created_at', [$period->from, $period->to])
+            // the reviews picked by the AI assistant (?ids=) are shown whatever their date: the period does not apply to them
+            ->when($ids === [], fn (Builder $b) => $b->whereBetween('v.created_at', [$period->from, $period->to]))
+            ->when($ids !== [], fn (Builder $b) => $b->whereIn('v.id', $ids))
             ->when($period->city, fn (Builder $b, string $city) => $b->where('r.city', $city))
             ->when($period->typeId, fn (Builder $b, int $type) => $b->whereExists(fn (Builder $e) => $e
                 ->from('restaurant_type as t')->whereColumn('t.restaurant_id', 'v.restaurant_id')->where('t.type_id', $type)))

@@ -92,5 +92,6 @@
             @yield('content')
         </div>
     </main>
+    @include('partials.assistant')
 </body>
 </html>
