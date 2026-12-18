@@ -1,0 +1,13 @@
+# Foodsy PostgreSQL: health check (deploy/scripts/pg_monitor.sh). A failed run shows in
+# `systemctl status foodsy-pgmonitor.service` and in `journalctl -u foodsy-pgmonitor.service`.
+[Unit]
+Description=Foodsy: PostgreSQL health check
+After=docker.service
+Requires=docker.service
+RequiresMountsFor=/srv/data
+
+[Service]
+Type=oneshot
+Environment=FOODSY_ROOT=/srv/foodsy
+ExecStart=/srv/foodsy/scripts/pg_monitor.sh
+TimeoutStartSec=120

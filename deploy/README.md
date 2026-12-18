@@ -211,3 +211,22 @@ spazio, `DEMO_DB_WARN_MB` / `DEMO_DB_MAX_MB`). Poi `docker compose … up -d` pe
 Controlli: `systemctl list-timers foodsy-cron.timer`, `journalctl -u foodsy-cron.service -n 50`,
 `docker compose -p foodsy -f /srv/foodsy/docker-compose.prod.yml --env-file /srv/foodsy/deploy.env exec -T app php artisan foodsy:demo:status`.
 Mai `foodsy:demo:install` (il marcatore c'è già), mai `migrate:fresh` o `db:seed`.
+
+## Migrazione a PostgreSQL 16 (preparata 2026-12-18, **non ancora eseguita in produzione**)
+Stato e storia: `.claude/plans/PIANO_POSTGRES.md`. Finché `deploy.env` non dice `DB_CONNECTION=pgsql` l'app usa MySQL come sempre: il compose ha il servizio `pg` dietro il profilo `pg` e ogni variabile ha il default MySQL, quindi una release non cambia mai il database da sola. Tutti gli script stanno in `deploy/scripts/` (libreria comune `lib_foodsy.sh`), si copiano a mano in `/srv/foodsy/scripts/` come gli altri; le unit systemd in `deploy/host/` (`foodsy-pgbackup.*`, `foodsy-pgmonitor.*`) si copiano in `/etc/systemd/system/`. MySQL è solo **letto** da tutta la procedura, mai modificato.
+
+**Prima dello switch** (una volta): release di `main` che contiene `foodsy:db:copy`; `prepare_dirs.sh --apply` (crea `/srv/data/foodsy/postgres`); creare `/srv/foodsy/pg.env` (600) con `POSTGRES_USER=foodsy_admin`, `POSTGRES_PASSWORD=$(openssl rand -hex 24)`, `FOODSY_APP_PASSWORD=$(openssl rand -hex 24)`; `preflight.sh`.
+
+| Passo | Comando (sulla VM, come root) | Cosa fa |
+|---|---|---|
+| Stato | `switch_to_postgres.sh status` | database in uso, ultima prova |
+| **Prova generale** | `switch_to_postgres.sh rehearse` | backup MySQL verificato, avvia `pg`, schema + copia + verifica riga per riga del MySQL **vivo** in un database di prova (`foodsy_rehearsal`, eliminato alla fine), con l'app in funzione; registra i tempi |
+| **Switch** | `switch_to_postgres.sh apply --yes-switch` | richiede una prova riuscita da ≤ 7 giorni; ferma timer cron e app, backup MySQL, schema, copia con verifica, `deploy.env` → pgsql, `up`, controlli (`/api/types`, conteggi uguali a MySQL, `foodsy:demo:status`), primo backup PG con prova di ripristino, abilita i timer. **Qualsiasi errore dopo l'arresto dell'app ripristina `deploy.env` e riavvia su MySQL** |
+| Backup | `pg_backup.sh [--prune-days N]` (timer `foodsy-pgbackup.timer`, 02:30 UTC) | `pg_dump -Fc`, lista dell'archivio, `.sha256`; la potatura non tocca i 3 più recenti né i dump MySQL |
+| Prova di ripristino | `pg_restore_check.sh [file] [--compare-live]` | ripristina in un database di prova, conta le righe di ogni tabella, confronta col vivo |
+| Controllo | `pg_monitor.sh` (timer `foodsy-pgmonitor.timer`, 10 min) | pg_isready, query, dimensione, connessioni, transazioni lunghe, spazio libero, età e checksum dell'ultimo backup; exit 1 se qualcosa non va |
+| **Rollback** | `rollback_to_mysql.sh fast --yes-rollback` | ricolloca l'app sul MySQL ancora presente (dati allo switch; stampa quanti ordini nati su PG si perdono dalla vista, restano nel backup PG). `full` copia prima PG → MySQL (verificata) e non perde nulla |
+| Rimozione MySQL | `decommission_mysql.sh` (elenca) · `--apply --owner-authorized=DELETE-MYSQL-FOODSY` | **solo dopo decisione esplicita del proprietario**: richiede ≥ 7 giorni su PG, monitor verde, backup PG recente con ripristino provato; fa un dump MySQL finale (`foodsy-mysql-FINAL-*.sql.gz`), poi rimuove container, immagini `mysql:*` e `/srv/data/foodsy/mysql`; **tutti i backup restano** |
+
+Spazio che libera la rimozione (misurato 2026-12-18): datadir MySQL 485 MB + due immagini MySQL ~2,2 GB (sul disco di sistema); PG occupa dati simili sul Volume (~0,5 GB) e la sua immagine ~0,45 GB.
+Come si prova in locale senza il server: `.claude/plans/PIANO_POSTGRES.md` (sezione «Prova generale locale»).

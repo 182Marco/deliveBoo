@@ -46,7 +46,12 @@ Server: `ssh -i ~/.ssh/netflixscout_hetzner root@37.27.199.103` (condiviso con N
 - [x] B3 Copia dati: `App\Database\Copier` + `php artisan foodsy:db:copy` (connessioni `copy_mysql`/`copy_pgsql`, variabili `COPY_*`). Copia in una transazione sul target, sorgente in snapshot read-only, verifica a righe (digest canonici, somme decimali, sequenze). Provata MySQL→PG e PG→MySQL (rollback), la verifica rileva modifiche di 1 centesimo e di 1 carattere.
 - [ ] B4 Seed full su PG + cron/maintenance/prune (DB `foodsy_full`, log /tmp/fullseed.log)
 - [ ] B5 Migrazione full MySQL→PG (rehearsal a scala)
-- [ ] B6 compose prod dual (db MySQL + pg profilo `pg`), script: pg_backup / pg_restore_check / pg_monitor / switch_to_postgres / rollback_to_mysql / decommission_mysql (solo preparato), preflight, prepare_dirs, test Python
+- [x] B6 (scritto e testato in locale: 83 test Python, shellcheck pulito; NON eseguito in produzione) compose prod dual (db MySQL + pg profilo `pg`), script: pg_backup / pg_restore_check / pg_monitor / switch_to_postgres / rollback_to_mysql / decommission_mysql (solo preparato), preflight, prepare_dirs, test Python
 - [ ] B7 Verifica locale persistenza (restart PG), backup+restore, e switch/rollback simulati con compose locale
 - [ ] B8 Documentazione runbook, AGENTS.md, mappa
 Helper locali (non nel repo): /tmp/cp.sh (COPY_* → foodsy-pg-mysql/foodsy_src → foodsy_mig), container `foodsy-pg-mysql` (mysql:8.4 di prova, rete foodsy-pg_default).
+
+### Note operative Fase B (aggiornate)
+- Il seed full col `memory_limit` di default di PHP (128M) fallisce in `DemoOwnerHistorySeeder` («Allowed memory size exhausted»): lanciarlo con `php -d memory_limit=-1 artisan db:seed` (vale anche per MySQL, non è un problema di PG: verificare nel rehearsal).
+- Script prod: `deploy/scripts/{lib_foodsy,pg_backup,pg_restore_check,pg_monitor,switch_to_postgres,rollback_to_mysql,decommission_mysql}.sh`, unit in `deploy/host/foodsy-pg{backup,monitor}.{service,timer}`, runbook in `deploy/README.md` («Migrazione a PostgreSQL 16»).
+- Prova generale locale: container `foodsy-harness` (ubuntu + docker CLI/compose, socket montato, `/srv` locale) esegue gli script di produzione con `FOODSY_PROJECT=rehearsal`, `FOODSY_SYSTEMCTL` finto e `/srv/{foodsy,data/foodsy}` creati in locale (solo sviluppo: i file stanno in scratchpad).

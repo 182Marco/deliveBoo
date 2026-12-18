@@ -1,0 +1,11 @@
+# Every day at 02:30 UTC, before the demo cron (04:23 Zurich). Persistent: after a night off it runs at the next boot.
+[Unit]
+Description=Foodsy: daily PostgreSQL backup
+
+[Timer]
+OnCalendar=*-*-* 02:30:00 UTC
+Persistent=true
+Unit=foodsy-pgbackup.service
+
+[Install]
+WantedBy=timers.target

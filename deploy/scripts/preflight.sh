@@ -4,7 +4,7 @@
 # Exit 0 = everything is in place; exit 1 at the first failed check (the message names the check, not the value).
 #
 #   FOODSY_ROOT       default /srv/foodsy      (.env, db.env, deploy.env: system disk, 600)
-#   FOODSY_DATA_DIR   default /srv/data/foodsy (Volume: mysql/, storage/, backups/)
+#   FOODSY_DATA_DIR   default /srv/data/foodsy (Volume: mysql/, postgres/, storage/, backups/)
 set -euo pipefail
 
 ROOT="${FOODSY_ROOT:-/srv/foodsy}"
@@ -56,8 +56,38 @@ if [[ -n "$app_image" ]]; then
 fi
 db_user_pw="$(read_var "$ROOT/deploy.env" DB_PASSWORD)"
 [[ -n "$db_user_pw" ]] || fail "DB_PASSWORD is empty in $ROOT/deploy.env"
-[[ "$(sha "$db_user_pw")" == "$(sha "$app_pw")" ]] \
-  || fail "DB_PASSWORD in $ROOT/deploy.env differs from MYSQL_PASSWORD in $ROOT/db.env"
+db_connection="$(read_var "$ROOT/deploy.env" DB_CONNECTION)"
+case "${db_connection:-mysql}" in
+  mysql)
+    [[ "$(sha "$db_user_pw")" == "$(sha "$app_pw")" ]] \
+      || fail "DB_PASSWORD in $ROOT/deploy.env differs from MYSQL_PASSWORD in $ROOT/db.env"
+    ;;
+  pgsql)
+    # after the switch (switch_to_postgres.sh): DB_PASSWORD is the PostgreSQL application password, and the MySQL one is
+    # kept as MYSQL_APP_PASSWORD for the rollback
+    need_private "$ROOT/pg.env"
+    pg_app_pw="$(read_var "$ROOT/pg.env" FOODSY_APP_PASSWORD)"
+    [[ "$(sha "$db_user_pw")" == "$(sha "$pg_app_pw")" ]] \
+      || fail "DB_PASSWORD in $ROOT/deploy.env differs from FOODSY_APP_PASSWORD in $ROOT/pg.env"
+    [[ "$(read_var "$ROOT/deploy.env" DB_HOST)" == "pg" ]] || fail "DB_CONNECTION is pgsql but DB_HOST is not pg in $ROOT/deploy.env"
+    [[ "$(read_var "$ROOT/deploy.env" COMPOSE_PROFILES)" == *pg* ]] || fail "DB_CONNECTION is pgsql but COMPOSE_PROFILES does not include pg"
+    [[ "$(sha "$(read_var "$ROOT/deploy.env" MYSQL_APP_PASSWORD)")" == "$(sha "$app_pw")" ]] \
+      || fail "MYSQL_APP_PASSWORD in $ROOT/deploy.env differs from MYSQL_PASSWORD in $ROOT/db.env (the rollback needs it)"
+    ;;
+  *) fail "DB_CONNECTION in $ROOT/deploy.env is neither mysql nor pgsql" ;;
+esac
+
+# 3b) PostgreSQL credentials, when the migration has started (pg.env exists): private, long, distinct
+if [[ -f "$ROOT/pg.env" ]]; then
+  need_private "$ROOT/pg.env"
+  [[ "$(read_var "$ROOT/pg.env" POSTGRES_USER)" == "foodsy_admin" ]] || fail "POSTGRES_USER is not foodsy_admin in $ROOT/pg.env"
+  pg_admin_pw="$(read_var "$ROOT/pg.env" POSTGRES_PASSWORD)"
+  pg_app_pw="$(read_var "$ROOT/pg.env" FOODSY_APP_PASSWORD)"
+  (( ${#pg_admin_pw} >= 24 )) || fail "POSTGRES_PASSWORD is shorter than 24 characters in $ROOT/pg.env"
+  (( ${#pg_app_pw} >= 24 )) || fail "FOODSY_APP_PASSWORD is shorter than 24 characters in $ROOT/pg.env"
+  [[ "$(sha "$pg_admin_pw")" != "$(sha "$pg_app_pw")" ]] || fail "the PostgreSQL admin and application passwords must differ"
+  [[ -d "$DATA/postgres" ]] || fail "$DATA/postgres does not exist (run deploy/scripts/prepare_dirs.sh)"
+fi
 
 # 4) the data Volume: present, with its directories; nothing is created here
 [[ -d "$DATA" ]] || fail "data directory $DATA does not exist: mount the Volume first, never let compose create it"

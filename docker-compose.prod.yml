@@ -73,7 +73,7 @@ services:
     restart: unless-stopped
     mem_limit: 768m
     shm_size: 256m
-    # sized for 768 MiB: shared_buffers 256 MiB, the rest is the page cache; 60 connections cover 40 Apache workers + the cron
+    # sized for 768 MiB: shared_buffers 256 MiB, the rest is the page cache; 60 connections cover 40 Apache workers + the demo job
     command:
       - postgres
       - -c

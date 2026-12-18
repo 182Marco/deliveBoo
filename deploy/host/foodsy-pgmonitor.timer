@@ -1,0 +1,11 @@
+# Every 10 minutes, starting 5 minutes after the boot.
+[Unit]
+Description=Foodsy: PostgreSQL health check
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=10min
+Unit=foodsy-pgmonitor.service
+
+[Install]
+WantedBy=timers.target

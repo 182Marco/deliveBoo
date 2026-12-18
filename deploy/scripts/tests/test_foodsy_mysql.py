@@ -56,8 +56,24 @@ class ComposeIsMysqlAndPrivate(unittest.TestCase):
     def test_the_application_gets_its_database_password_from_deploy_env_only(self):
         env = self.services["app"]["environment"]
         self.assertIn("${DB_PASSWORD:?", env["DB_PASSWORD"])
-        self.assertEqual(env["DB_CONNECTION"], "mysql")
-        self.assertEqual(env["DB_HOST"], "db")
+        # MySQL unless deploy.env says otherwise: a release never changes the database by itself
+        self.assertEqual(env["DB_CONNECTION"], "${DB_CONNECTION:-mysql}")
+        self.assertEqual(env["DB_HOST"], "${DB_HOST:-db}")
+        self.assertEqual(env["DB_PORT"], "${DB_PORT:-3306}")
+
+    def test_postgresql_is_pinned_private_and_only_started_by_its_profile(self):
+        pg = self.services["pg"]
+        self.assertRegex(pg["image"], r"^postgres:16@sha256:[0-9a-f]{64}$")
+        self.assertEqual(pg["profiles"], ["pg"])
+        self.assertEqual(pg["networks"], ["foodsy_net"])
+        self.assertEqual(pg["env_file"], ["/srv/foodsy/pg.env"])
+        self.assertNotIn("/srv/foodsy/pg.env", self.services["app"].get("env_file", []))
+        self.assertNotIn("POSTGRES_PASSWORD", str(self.services["app"]))
+        self.assertEqual(pg["volumes"][0]["source"], "/srv/data/foodsy/postgres")
+        self.assertEqual(self.services["app"]["depends_on"]["pg"], {"condition": "service_healthy", "required": False})
+        self.assertIn("healthcheck", pg)
+        # the application password is created by the init script from pg.env, never written in the compose file
+        self.assertIn("$$FOODSY_APP_PASSWORD", self.doc["configs"]["pg_init"]["content"])
 
     def test_the_root_password_file_is_read_by_the_database_only(self):
         self.assertEqual(self.services["db"]["env_file"], ["/srv/foodsy/db.env"])

@@ -1,0 +1,13 @@
+# Foodsy PostgreSQL: daily logical backup (deploy/scripts/pg_backup.sh), pruning dumps older than 30 days but never the
+# newest three. Installed and enabled by switch_to_postgres.sh apply (or by hand: deploy/README.md).
+[Unit]
+Description=Foodsy: daily PostgreSQL backup
+After=docker.service
+Requires=docker.service
+RequiresMountsFor=/srv/data
+
+[Service]
+Type=oneshot
+Environment=FOODSY_ROOT=/srv/foodsy
+ExecStart=/srv/foodsy/scripts/pg_backup.sh --prune-days 30
+TimeoutStartSec=1800
