@@ -13,7 +13,7 @@ source "$HERE/lib_foodsy.sh"
 SCRIPTS="${FOODSY_SCRIPTS_DIR:-$HERE}"
 
 kind="${1:-}"
-[[ "$kind" == fast || "$kind" == full ]] && [[ "${2:-}" == "--yes-rollback" && $# -eq 2 ]] || die "usage: $0 fast|full --yes-rollback"
+if [[ "$kind" != fast && "$kind" != full ]] || [[ "${2:-}" != "--yes-rollback" || $# -ne 2 ]]; then die "usage: $0 fast|full --yes-rollback"; fi
 need_private "$ENV_FILE"
 [[ "$(read_var "$ENV_FILE" DB_CONNECTION)" == "pgsql" ]] || die "the application is not on PostgreSQL: nothing to roll back"
 mysql_pw="$(read_var "$ENV_FILE" MYSQL_APP_PASSWORD)"

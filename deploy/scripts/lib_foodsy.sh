@@ -63,6 +63,7 @@ pg_sql() { pg_exec psql -U foodsy_admin -X -A -t -v ON_ERROR_STOP=1 "$@"; }
 
 mysql_root() {
   # root password expanded inside the container
+  # shellcheck disable=SC2016  # the expansion is meant to happen inside the container
   compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot --batch --skip-column-names "$@"' sh "$@"
 }
 
