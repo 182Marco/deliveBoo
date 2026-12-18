@@ -218,17 +218,17 @@ jobs:
       - name: PyYAML per i test del compose (versione fissata)
         run: python3 -m pip install --quiet pyyaml==6.0.2
 
-      - name: Test del manifest, dello script di pull, del compose MySQL, del preflight e del backup
+      - name: Test del manifest, dello script di pull, del compose PostgreSQL, del preflight e dei backup
         run: python3 -m unittest discover -s deploy/scripts/tests -v
 
       - name: shellcheck
-        run: shellcheck -x -P SCRIPTDIR deploy/scripts/pull_release.sh deploy/scripts/preflight.sh deploy/scripts/prepare_dirs.sh deploy/scripts/mysql_backup.sh deploy/scripts/lib_foodsy.sh deploy/scripts/pg_backup.sh deploy/scripts/pg_restore_check.sh deploy/scripts/pg_monitor.sh deploy/scripts/switch_to_postgres.sh deploy/scripts/rollback_to_mysql.sh deploy/scripts/decommission_mysql.sh
+        run: shellcheck -x -P SCRIPTDIR deploy/scripts/pull_release.sh deploy/scripts/preflight.sh deploy/scripts/prepare_dirs.sh deploy/scripts/lib_foodsy.sh deploy/scripts/pg_backup.sh deploy/scripts/pg_restore_check.sh deploy/scripts/pg_monitor.sh
 
       - name: docker compose config (solo interpolazione, nessun servizio avviato)
         run: |
           set -euo pipefail
           # compose legge i file di sistema del VM: qui segnaposto vuoti, solo per validare la sintassi (mai segreti)
-          sudo mkdir -p /srv/foodsy && sudo touch /srv/foodsy/.env /srv/foodsy/db.env /srv/foodsy/pg.env
+          sudo mkdir -p /srv/foodsy && sudo touch /srv/foodsy/.env /srv/foodsy/pg.env
           APP_IMAGE="ghcr.io/182marco/foodsy@sha256:$(printf '0%.0s' $(seq 1 64))" \
           DB_PASSWORD="placeholder-for-syntax-only" \
             docker compose -f docker-compose.prod.yml config --quiet

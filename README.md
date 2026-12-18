@@ -14,7 +14,7 @@ App di food delivery (repository `deliveBoo`): i clienti scelgono un tipo di cuc
 | Pagamenti | Braintree (`braintree-web` hosted fields + `braintree/braintree_php` lato server) dietro un'interfaccia `PaymentGateway`, con driver offline `fake` per demo e test |
 | Build | Vite 8 (laravel-vite-plugin) |
 | Test | PHPUnit 12 (SQLite in memoria), Vitest + @vue/test-utils |
-| Database | MySQL 8.4 in locale; in produzione MySQL 8.4 su Hetzner (container `db`, dati sul Volume). Il codice è compatibile anche con PostgreSQL 16 (migrazione in corso, `.claude/plans/PIANO_POSTGRES.md`; servizio `pg` del compose con `--profile pg`) |
+| Database | MySQL 8.4 in locale (il codice è compatibile anche con SQLite e PostgreSQL); in produzione **PostgreSQL 16** su Hetzner dal 2026-12-18 (servizio `pg`, dati sul Volume; storia in `.claude/plans/PIANO_POSTGRES.md`) |
 | Deploy | Docker (node:22 per la build + php:8.4-apache) su Hetzner, rilascio da GHCR per digest, approvazione `production` in GitHub Actions |
 
 ## Come funziona
@@ -221,7 +221,7 @@ Le foto di piatti, ristoranti e cucine sono **solo link esterni** (Unsplash): il
 
 **Rilascio sul server.** Il server non riceve connessioni dalla CI: `foodsy-release.timer` (systemd, ogni 5 minuti) legge il manifest approvato e lancia `pull_release.sh`, che avvia il digest, attende il controllo di salute e, se fallisce, torna al digest precedente (solo codice, mai dati). Non esegue migrazioni, seeder né `down -v`.
 
-**Compose di produzione** (`/srv/foodsy`, progetto `foodsy`): servizio `app` (Apache + PHP 8.4, digest pinnato, `MaxRequestWorkers 40`) e `db` (MySQL 8.4 pinnato per digest, rete privata `foodsy_net`, nessuna porta pubblicata). I dati stanno sul Volume: MySQL in `/srv/data/foodsy/mysql`, immagini caricate in `/srv/data/foodsy/storage`, dump in `/srv/data/foodsy/backups`. Nessun comando del progetto cancella il Volume.
+**Compose di produzione** (`/srv/foodsy`, progetto `foodsy`): servizio `app` (Apache + PHP 8.4, digest pinnato, `MaxRequestWorkers 40`) e `pg` (PostgreSQL 16 pinnato per digest, rete privata `foodsy_net`, nessuna porta pubblicata). I dati stanno sul Volume: PostgreSQL in `/srv/data/foodsy/postgres`, immagini caricate in `/srv/data/foodsy/storage`, dump in `/srv/data/foodsy/backups`. Nessun comando del progetto cancella il Volume.
 
 **Cron.** Un solo scheduler: `foodsy-cron.timer` sull'host (04:23 Europe/Zurich, `Persistent=false`, `Type=oneshot`) esegue `docker compose exec -T app php artisan foodsy:cron`. Il workflow GitHub `demo-cron.yml` è disattivato: due scheduler sullo stesso database non sono ammessi (il lock di `foodsy:cron` sta nel database).
 

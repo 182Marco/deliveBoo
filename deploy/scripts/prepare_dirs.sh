@@ -2,7 +2,7 @@
 # Prepares the Foodsy directories on the data Volume. DRY RUN by default: prints what it would do, changes nothing.
 #   prepare_dirs.sh                 dry run
 #   prepare_dirs.sh --apply         creates the directories that are missing; sets the owner of storage/ only
-# Ownership: storage/ goes to uid 33 (www-data of the php:8.4-apache image). mysql/ and postgres/ are left to the database images, which
+# Ownership: storage/ goes to uid 33 (www-data of the php:8.4-apache image). postgres/ is left to the database image, which
 # initialise them themselves at the first start; backups/ belongs to the operator.
 # Never formats, never mounts, never deletes. Refuses when the data root is not a mount point (the Volume is not mounted).
 set -euo pipefail
@@ -25,7 +25,7 @@ if ! $MOUNTPOINT_CMD "$DATA_MOUNT"; then
   exit 1
 fi
 
-for dir in mysql postgres storage backups; do
+for dir in postgres storage backups; do
   path="$DATA/$dir"
   if [[ -e "$path" ]]; then
     echo "exists:  $path"

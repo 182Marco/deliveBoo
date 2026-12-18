@@ -1,7 +1,6 @@
-"""Foodsy on MySQL 8.4 (offline): the production compose, the preflight, the data directories and the backup.
+"""Foodsy on PostgreSQL 16 (offline): the production compose, the preflight, the data directories and the cron script.
 
-No Docker daemon is needed: the compose is rendered only when the `docker` CLI exists, and the backup runs with a fake
-`docker`. No secret is used: every password is a fixed test string that must never appear in an output or a log.
+No Docker daemon is needed: the compose is rendered only when the `docker` CLI exists. No secret is used: every password is a fixed test string that must never appear in an output or a log.
 """
 
 from __future__ import annotations
@@ -24,11 +23,9 @@ COMPOSE = REPO / "docker-compose.prod.yml"
 SCRIPTS = HERE.parent
 PREFLIGHT = SCRIPTS / "preflight.sh"
 PREPARE = SCRIPTS / "prepare_dirs.sh"
-BACKUP = SCRIPTS / "mysql_backup.sh"
 
-MYSQL_DIGEST = "sha256:dda33f32f0a2dce4cdbf3ffc3ea4db2a99d8f3fa4f22ad41986995f5b9fa46e5"
 APP_DIGEST = "ghcr.io/182marco/foodsy@sha256:" + "a" * 64
-ROOT_PW = "TEST-root-password-0123456789"
+ROOT_PW = "TEST-admin-password-0123456789"
 APP_PW = "TEST-app-password-0123456789ab"
 
 
@@ -36,7 +33,7 @@ def _compose() -> dict:
     return yaml.safe_load(COMPOSE.read_text(encoding="utf-8"))
 
 
-class ComposeIsMysqlAndPrivate(unittest.TestCase):
+class ComposeIsPostgresAndPrivate(unittest.TestCase):
     def setUp(self):
         self.text = COMPOSE.read_text(encoding="utf-8")
         self.doc = _compose()
@@ -46,9 +43,10 @@ class ComposeIsMysqlAndPrivate(unittest.TestCase):
         self.assertNotIn("sqlite", self.text.lower())
         self.assertNotIn("database.sqlite", self.text)
 
-    def test_the_database_is_mysql_84_pinned_by_digest(self):
-        image = self.services["db"]["image"]
-        self.assertEqual(image, "mysql:8.4@" + MYSQL_DIGEST)
+    def test_the_database_is_postgresql_16_pinned_by_digest_and_there_is_no_mysql(self):
+        self.assertEqual(set(self.services), {"pg", "app"})
+        self.assertRegex(self.services["pg"]["image"], r"^postgres:16@sha256:[0-9a-f]{64}$")
+        self.assertFalse([s for s, v in self.services.items() if "mysql" in str(v).lower()])
 
     def test_the_application_is_required_to_come_from_a_digest_variable(self):
         self.assertIn("${APP_IMAGE:?", self.services["app"]["image"])
@@ -57,36 +55,25 @@ class ComposeIsMysqlAndPrivate(unittest.TestCase):
         env = self.services["app"]["environment"]
         self.assertIn("${DB_PASSWORD:?", env["DB_PASSWORD"])
         # MySQL unless deploy.env says otherwise: a release never changes the database by itself
-        self.assertEqual(env["DB_CONNECTION"], "${DB_CONNECTION:-mysql}")
-        self.assertEqual(env["DB_HOST"], "${DB_HOST:-db}")
-        self.assertEqual(env["DB_PORT"], "${DB_PORT:-3306}")
+        self.assertEqual(env["DB_CONNECTION"], "pgsql")
+        self.assertEqual(env["DB_HOST"], "pg")
+        self.assertEqual(env["DB_PORT"], "5432")
 
-    def test_postgresql_is_pinned_private_and_only_started_by_its_profile(self):
+    def test_postgresql_is_private_and_its_password_file_is_not_given_to_the_app(self):
         pg = self.services["pg"]
-        self.assertRegex(pg["image"], r"^postgres:16@sha256:[0-9a-f]{64}$")
-        self.assertEqual(pg["profiles"], ["pg"])
+        self.assertNotIn("profiles", pg)
         self.assertEqual(pg["networks"], ["foodsy_net"])
         self.assertEqual(pg["env_file"], ["/srv/foodsy/pg.env"])
         self.assertNotIn("/srv/foodsy/pg.env", self.services["app"].get("env_file", []))
         self.assertNotIn("POSTGRES_PASSWORD", str(self.services["app"]))
         self.assertEqual(pg["volumes"][0]["source"], "/srv/data/foodsy/postgres")
-        self.assertEqual(self.services["app"]["depends_on"]["pg"], {"condition": "service_healthy", "required": False})
         self.assertIn("healthcheck", pg)
         # the application password is created by the init script from pg.env, never written in the compose file
         self.assertIn("$$FOODSY_APP_PASSWORD", self.doc["configs"]["pg_init"]["content"])
 
-    def test_the_root_password_file_is_read_by_the_database_only(self):
-        self.assertEqual(self.services["db"]["env_file"], ["/srv/foodsy/db.env"])
-        self.assertNotIn("/srv/foodsy/db.env", self.services["app"].get("env_file", []))
-        self.assertNotIn("MYSQL_ROOT_PASSWORD", str(self.services["app"]))
-
     def test_no_service_publishes_a_port(self):
         for name, service in self.services.items():
             self.assertNotIn("ports", service, name)
-
-    def test_mysql_is_on_the_private_network_only(self):
-        self.assertEqual(self.services["db"]["networks"], ["foodsy_net"])
-        self.assertNotIn("edge", str(self.services["db"]["networks"]))
 
     def test_the_app_is_reachable_only_through_the_edge_alias(self):
         nets = self.services["app"]["networks"]
@@ -94,19 +81,19 @@ class ComposeIsMysqlAndPrivate(unittest.TestCase):
         self.assertEqual(self.doc["networks"]["edge"], {"external": True, "name": "edge"})
 
     def test_the_app_waits_for_a_healthy_database_and_the_database_has_a_healthcheck(self):
-        self.assertEqual(self.services["app"]["depends_on"]["db"]["condition"], "service_healthy")
-        self.assertIn("healthcheck", self.services["db"])
+        self.assertEqual(self.services["app"]["depends_on"]["pg"]["condition"], "service_healthy")
+        self.assertIn("healthcheck", self.services["pg"])
 
     def test_every_service_has_a_memory_limit_and_rotated_logs(self):
         for name, service in self.services.items():
             self.assertIn("mem_limit", service, name)
             self.assertIn("logging", service, name)
 
-    def test_the_database_buffer_pool_fits_its_limit(self):
-        limit_mb = 1024
-        pool = next(c for c in self.services["db"]["command"] if "innodb-buffer-pool-size" in c)
-        pool_mb = int(re.search(r"=(\d+)M", pool).group(1))
-        self.assertLess(pool_mb, limit_mb * 0.6)
+    def test_the_database_memory_settings_fit_its_limit(self):
+        pg = self.services["pg"]
+        self.assertEqual(pg["mem_limit"], "768m")
+        command = " ".join(pg["command"])
+        self.assertLess(int(re.search(r"shared_buffers=(\d+)MB", command).group(1)), 768 * 0.5)
 
     def test_apache_worker_cap_is_mounted_into_the_app_and_fits_its_512_mib_limit(self):
         # measured locally: 150 workers went over 512 MiB at 120 concurrent requests (OOM); 40 workers peaked at 229 MiB
@@ -136,7 +123,7 @@ class ComposeIsMysqlAndPrivate(unittest.TestCase):
     def test_no_migration_seed_or_demo_command_runs_at_start(self):
         self.assertNotIn("command", self.services["app"])
         self.assertNotIn("entrypoint", self.services["app"])
-        self.assertNotIn("migrate", str(self.services["db"]).lower())
+        self.assertNotIn("migrate", str(self.services["pg"]).lower())
 
 
 class ComposeRenders(unittest.TestCase):
@@ -154,7 +141,7 @@ class ComposeRenders(unittest.TestCase):
             compose = pathlib.Path(tmp) / "docker-compose.prod.yml"
             compose.write_text(text, encoding="utf-8")
             (root / ".env").write_text("APP_KEY=base64:AAAA\n", encoding="utf-8")
-            (root / "db.env").write_text(f"MYSQL_ROOT_PASSWORD={ROOT_PW}\nMYSQL_PASSWORD={APP_PW}\n", encoding="utf-8")
+            (root / "pg.env").write_text(f"POSTGRES_USER=foodsy_admin\nPOSTGRES_PASSWORD={ROOT_PW}\nFOODSY_APP_PASSWORD={APP_PW}\n", encoding="utf-8")
             deploy = pathlib.Path(tmp) / "deploy.env"
             deploy.write_text(f"APP_IMAGE={APP_DIGEST}\nDB_PASSWORD={APP_PW}\n", encoding="utf-8")
             result = subprocess.run(
@@ -188,7 +175,7 @@ class Preflight(unittest.TestCase):
         self.root = self.tmp / "foodsy"
         self.data = self.tmp / "data"
         self.root.mkdir()
-        for d in ("mysql", "storage", "backups"):
+        for d in ("postgres", "storage", "backups"):
             (self.data / d).mkdir(parents=True)
         self.env = {
             **os.environ,
@@ -204,7 +191,7 @@ class Preflight(unittest.TestCase):
     def write_good(self, *, root_pw=ROOT_PW, app_pw=APP_PW, deploy_pw=APP_PW, image=APP_DIGEST,
                    app_mode=0o600, db_mode=0o600, deploy_mode=0o600, app_key=True):
         _secret_file(self.root / ".env", ("APP_KEY=base64:AAAA\n" if app_key else "APP_KEY=\n") + "APP_DEBUG=false\n")
-        _secret_file(self.root / "db.env", f"MYSQL_ROOT_PASSWORD={root_pw}\nMYSQL_PASSWORD={app_pw}\n", db_mode)
+        _secret_file(self.root / "pg.env", f"POSTGRES_USER=foodsy_admin\nPOSTGRES_PASSWORD={root_pw}\nFOODSY_APP_PASSWORD={app_pw}\n", db_mode)
         image_line = f"APP_IMAGE={image}\n" if image else ""
         _secret_file(self.root / "deploy.env", f"{image_line}DB_PASSWORD={deploy_pw}\n", deploy_mode)
         os.chmod(self.root / ".env", app_mode)
@@ -234,7 +221,7 @@ class Preflight(unittest.TestCase):
         self.write_good(db_mode=0o644)
         result = self.run_preflight()
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("db.env", result.stderr)
+        self.assertIn("pg.env", result.stderr)
         self.assertNotIn(ROOT_PW, result.stderr)
 
     def test_a_short_password_is_refused_without_printing_it(self):
@@ -250,7 +237,7 @@ class Preflight(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("must differ", result.stderr)
 
-    def test_the_application_password_must_equal_mysql_password(self):
+    def test_the_application_password_must_equal_the_one_of_pg_env(self):
         self.write_good(deploy_pw="TEST-other-password-0123456789")
         result = self.run_preflight()
         self.assertNotEqual(result.returncode, 0)
@@ -264,10 +251,10 @@ class Preflight(unittest.TestCase):
         self.assertIn("APP_KEY", result.stderr)
 
     def test_a_missing_data_directory_is_refused(self):
-        shutil.rmtree(self.data / "mysql")
+        shutil.rmtree(self.data / "postgres")
         result = self.run_preflight()
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("mysql", result.stderr)
+        self.assertIn("postgres", result.stderr)
 
     def test_the_preflight_never_creates_anything(self):
         shutil.rmtree(self.data / "backups")
@@ -301,7 +288,7 @@ class PrepareDirectories(unittest.TestCase):
         keep.write_text("x", encoding="utf-8")
         result = self.run_prepare("--apply")
         self.assertEqual(result.returncode, 0, result.stderr)
-        for d in ("mysql", "storage", "backups"):
+        for d in ("postgres", "storage", "backups"):
             self.assertTrue((self.data / d).is_dir(), d)
         self.assertEqual(keep.read_text(encoding="utf-8"), "x")
         self.assertIn("33:33", result.stdout)
@@ -315,87 +302,6 @@ class PrepareDirectories(unittest.TestCase):
     def test_an_unknown_argument_prints_usage(self):
         result = self.run_prepare("--force")
         self.assertEqual(result.returncode, 2)
-
-
-class Backup(unittest.TestCase):
-    """mysql_backup.sh with a fake `docker` that prints a dump; the root password must never reach the host command."""
-
-    # hex rows do not compress well, so the compressed dump is above the size floor of the script
-    DUMP = "-- MySQL dump (test)\nCREATE TABLE t (id int);\n" + "".join(
-        f"INSERT INTO t VALUES ('{os.urandom(32).hex()}');\n" for _ in range(300)) + \
-        "-- Dump completed on 2026-12-06\n"
-
-    def setUp(self):
-        self.tmp = pathlib.Path(tempfile.mkdtemp())
-        self.root = self.tmp / "foodsy"
-        self.data = self.tmp / "data"
-        (self.data / "backups").mkdir(parents=True)
-        self.root.mkdir()
-        (self.root / "docker-compose.prod.yml").write_text("name: foodsy\n", encoding="utf-8")
-        (self.root / "deploy.env").write_text("APP_IMAGE=x\n", encoding="utf-8")
-        self.log = self.tmp / "docker.log"
-        self.fake = self.tmp / "bin"
-        self.fake.mkdir()
-        self.dump_file = self.tmp / "dump.txt"
-        self.dump_file.write_text(self.DUMP, encoding="utf-8")
-        docker = self.fake / "docker"
-        docker.write_text(
-            "#!/usr/bin/env bash\n"
-            f"echo \"$*\" >> '{self.log}'\n"
-            f"cat '{self.dump_file}'\n",
-            encoding="utf-8",
-        )
-        os.chmod(docker, 0o755)
-        self.env = {
-            **os.environ,
-            "PATH": f"{self.fake}:{os.environ['PATH']}",
-            "FOODSY_ROOT": str(self.root),
-            "FOODSY_DATA_DIR": str(self.data),
-            "FOODSY_COMPOSE_FILE": str(self.root / "docker-compose.prod.yml"),
-            "FOODSY_DEPLOY_ENV": str(self.root / "deploy.env"),
-        }
-
-    def tearDown(self):
-        shutil.rmtree(self.tmp, ignore_errors=True)
-
-    def run_backup(self):
-        return subprocess.run(["bash", str(BACKUP)], capture_output=True, text=True, env=self.env, timeout=60)
-
-    def test_a_complete_dump_is_kept_with_a_checksum_and_the_password_stays_in_the_container(self):
-        result = self.run_backup()
-        self.assertEqual(result.returncode, 0, result.stderr)
-        dumps = list((self.data / "backups").glob("foodsy-*.sql.gz"))
-        self.assertEqual(len(dumps), 1)
-        with gzip.open(dumps[0], "rt", encoding="utf-8") as fh:
-            self.assertIn("Dump completed", fh.read())
-        self.assertTrue(dumps[0].with_name(dumps[0].name + ".sha256").exists())
-        calls = self.log.read_text(encoding="utf-8")
-        self.assertIn("exec -T db sh -c", calls)
-        self.assertIn("$MYSQL_ROOT_PASSWORD", calls)
-        self.assertNotIn(ROOT_PW, calls + result.stdout + result.stderr)
-
-    def test_a_truncated_dump_is_refused_and_no_partial_file_is_left(self):
-        self.dump_file.write_text(self.DUMP.replace("-- Dump completed", "-- cut"), encoding="utf-8")
-        result = self.run_backup()
-        self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(list((self.data / "backups").iterdir()), [])
-
-    def test_an_existing_backup_is_never_overwritten(self):
-        result = self.run_backup()
-        self.assertEqual(result.returncode, 0, result.stderr)
-        first = next((self.data / "backups").glob("foodsy-*.sql.gz"))
-        before = first.read_bytes()
-        self.run_backup()  # same second: refused; another second: a new file. Either way the first one is untouched
-        self.assertEqual(first.read_bytes(), before)
-
-    def test_arguments_are_refused(self):
-        result = subprocess.run(["bash", str(BACKUP), "--all"], capture_output=True, text=True, env=self.env, timeout=60)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertNotIn("mysqldump", self.log.read_text(encoding="utf-8") if self.log.exists() else "")
-
-
-if __name__ == "__main__":
-    unittest.main()
 
 
 class DemoCronScript(unittest.TestCase):

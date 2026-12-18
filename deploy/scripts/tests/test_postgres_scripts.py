@@ -10,7 +10,7 @@ import tempfile
 import unittest
 
 SCRIPTS = pathlib.Path(__file__).resolve().parents[1]
-NAMES = ["lib_foodsy", "pg_backup", "pg_restore_check", "pg_monitor", "switch_to_postgres", "rollback_to_mysql", "decommission_mysql"]
+NAMES = ["lib_foodsy", "pg_backup", "pg_restore_check", "pg_monitor"]
 
 
 class PostgresScripts(unittest.TestCase):
@@ -45,44 +45,6 @@ class PostgresScripts(unittest.TestCase):
         for name in NAMES:
             r = subprocess.run(["bash", "-n", str(SCRIPTS / f"{name}.sh")], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, f"{name}: {r.stderr}")
-
-    def test_the_destructive_scripts_ask_for_their_explicit_flag(self):
-        for name, args in [("rollback_to_mysql", []), ("rollback_to_mysql", ["fast"]), ("switch_to_postgres", []), ("switch_to_postgres", ["apply", "--bogus"])]:
-            r = self.run_script(name, *args)
-            self.assertNotEqual(r.returncode, 0, (name, args))
-            self.assertEqual(self.docker_calls(), "", (name, args))
-
-    def test_decommission_needs_the_owner_authorization_string(self):
-        for args in (["--apply"], ["--apply", "--owner-authorized=yes"], ["--apply", "--owner-authorized=DELETE-MYSQL-FOODSY", "x"]):
-            r = self.run_script("decommission_mysql", *args)
-            self.assertNotEqual(r.returncode, 0, args)
-            self.assertIn("owner", (r.stdout + r.stderr).lower(), args)
-        self.assertNotIn("rm ", self.docker_calls())
-        self.assertNotIn("image rm", self.docker_calls())
-
-    def test_decommission_listing_removes_nothing(self):
-        r = self.run_script("decommission_mysql")
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("nothing removed", r.stdout)
-        for forbidden in ("stop ", "rm ", "image rm", "volume"):
-            self.assertNotIn(forbidden, self.docker_calls())
-
-    def test_a_switch_refuses_world_readable_secrets(self):
-        (self.foodsy / "docker-compose.prod.yml").write_text("services: {}\n")
-        for name in ("deploy.env", "db.env", "pg.env"):
-            (self.foodsy / name).write_text("X=1\n")
-            (self.foodsy / name).chmod(0o644)
-        (pathlib.Path(self.tmp.name) / "data" / "postgres").mkdir(parents=True)
-        r = self.run_script("switch_to_postgres", "rehearse")
-        self.assertNotEqual(r.returncode, 0)
-        self.assertIn("readable", r.stderr + r.stdout)
-        self.assertEqual(self.docker_calls(), "")
-
-    def test_the_switch_status_reads_only(self):
-        r = self.run_script("switch_to_postgres", "status")
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertIn("not switched", r.stdout)
-        self.assertEqual(self.docker_calls(), "")
 
     def test_the_backup_prune_window_has_a_floor(self):
         r = self.run_script("pg_backup", "--prune-days", "1")
