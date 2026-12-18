@@ -1,4 +1,8 @@
-# Foodsy in production on the Hetzner VM (DEPLOYMENT_HETZNER_PLAN.md, sections 2 to 4 and 16; database: MySQL 8.4).
+# Foodsy in production on the Hetzner VM (DEPLOYMENT_HETZNER_PLAN.md, sections 2 to 4 and 16).
+# DATABASE: MySQL 8.4 (service `db`) until the migration to PostgreSQL 16 (service `pg`, profile `pg`) is switched
+# (.claude/plans/PIANO_POSTGRES.md, deploy/README.md "Migrazione a PostgreSQL"). Which one the application uses is decided
+# ONLY by deploy.env (DB_CONNECTION, DB_HOST, DB_PORT, DB_PASSWORD, COMPOSE_PROFILES), written by switch_to_postgres.sh and
+# rollback_to_mysql.sh: the default of every variable is MySQL, so a release never changes the database by itself.
 # Started ONLY by deploy/scripts/pull_release.sh (pull-based) or by hand after an approved release, never by the CI.
 #
 # - Application image from GHCR, pinned BY DIGEST: APP_IMAGE in /srv/foodsy/deploy.env (written by the script).
@@ -59,6 +63,61 @@ services:
       retries: 20
       start_period: 30s
 
+  # PostgreSQL 16 (migration in progress): started only with COMPOSE_PROFILES=pg in deploy.env. Private network only, no
+  # published port. Data on the Volume (bind mount /srv/data/foodsy/postgres), never a named volume.
+  # Two roles: foodsy_admin (superuser, POSTGRES_USER, used by backups and restores through `docker exec`) and foodsy
+  # (owner of the database `foodsy`, the only one the application knows), created once by the init script below.
+  pg:
+    image: postgres:16@sha256:a58e0deb74f7f4e9241cabc21dc18b9ba9d1e6d311fe099edbfd52fc8692c811
+    profiles: ["pg"]
+    restart: unless-stopped
+    mem_limit: 768m
+    shm_size: 256m
+    # sized for 768 MiB: shared_buffers 256 MiB, the rest is the page cache; 60 connections cover 40 Apache workers + the cron
+    command:
+      - postgres
+      - -c
+      - shared_buffers=256MB
+      - -c
+      - effective_cache_size=640MB
+      - -c
+      - work_mem=8MB
+      - -c
+      - maintenance_work_mem=64MB
+      - -c
+      - max_connections=60
+      - -c
+      - max_wal_size=1GB
+      - -c
+      - wal_compression=on
+      - -c
+      - log_min_duration_statement=2000
+      - -c
+      - log_checkpoints=on
+      - -c
+      - timezone=UTC
+      - -c
+      - log_timezone=UTC
+    logging: *logging
+    env_file:
+      - /srv/foodsy/pg.env
+    volumes:
+      - type: bind
+        source: /srv/data/foodsy/postgres
+        target: /var/lib/postgresql/data
+    configs:
+      - source: pg_init
+        target: /docker-entrypoint-initdb.d/10-foodsy.sh
+        mode: 0755
+    networks:
+      - foodsy_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d foodsy"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
   app:
     image: ${APP_IMAGE:?set APP_IMAGE (ghcr.io/182marco/foodsy@sha256:...) in /srv/foodsy/deploy.env}
     restart: unless-stopped
@@ -67,16 +126,29 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      pg:
+        condition: service_healthy
+        required: false
     env_file:
       - /srv/foodsy/.env
     environment:
       APP_ENV: production
       APP_DEBUG: "false"
-      DB_CONNECTION: mysql
-      DB_HOST: db
-      DB_PORT: "3306"
+      # MySQL unless deploy.env says otherwise (switch_to_postgres.sh sets pgsql / pg / 5432 / the PostgreSQL password)
+      DB_CONNECTION: ${DB_CONNECTION:-mysql}
+      DB_HOST: ${DB_HOST:-db}
+      DB_PORT: ${DB_PORT:-3306}
       DB_DATABASE: foodsy
       DB_USERNAME: foodsy
+      # the two ends of `php artisan foodsy:db:copy` (migration and rollback), independent of the connection above
+      COPY_MYSQL_HOST: db
+      COPY_MYSQL_DATABASE: foodsy
+      COPY_MYSQL_USERNAME: foodsy
+      COPY_MYSQL_PASSWORD: ${MYSQL_APP_PASSWORD:-${DB_PASSWORD}}
+      COPY_PGSQL_HOST: pg
+      COPY_PGSQL_DATABASE: foodsy
+      COPY_PGSQL_USERNAME: foodsy
+      COPY_PGSQL_PASSWORD: ${PG_APP_PASSWORD:-}
       # the application password only, from deploy.env (interpolated by compose; the root password never reaches this container)
       DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in /srv/foodsy/deploy.env (same value as MYSQL_PASSWORD in db.env)}
     volumes:
@@ -98,6 +170,16 @@ services:
 # the peak was 229 MiB at 150 concurrent requests, 0 failed requests. Kept here, not in the Dockerfile, so that the build
 # Northflank uses does not change.
 configs:
+  # runs once, when the data directory is empty: the application role and its database, with the extension the schema needs
+  pg_init:
+    content: |
+      #!/bin/sh
+      set -eu
+      psql -v ON_ERROR_STOP=1 -U "$$POSTGRES_USER" -d postgres <<SQL
+      CREATE ROLE foodsy LOGIN PASSWORD '$$FOODSY_APP_PASSWORD';
+      CREATE DATABASE foodsy OWNER foodsy ENCODING 'UTF8' TEMPLATE template0 LC_COLLATE 'en_US.utf8' LC_CTYPE 'en_US.utf8';
+      SQL
+      psql -v ON_ERROR_STOP=1 -U "$$POSTGRES_USER" -d foodsy -c 'CREATE EXTENSION IF NOT EXISTS citext'
   apache_mpm:
     content: |
       MaxRequestWorkers 40

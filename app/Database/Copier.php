@@ -31,6 +31,9 @@ final class Copier
 
     private Connection $to;
 
+    /** true while copyAndVerify() keeps ONE snapshot of the source for the copy and the comparison */
+    private bool $held = false;
+
     /** @var array<string, array> */
     private array $meta = [];
 
@@ -120,6 +123,27 @@ final class Copier
         return $out;
     }
 
+    /**
+     * The copy and the comparison against the SAME snapshot of the source: what is compared is exactly what was copied,
+     * even if the source keeps receiving writes (the rehearsal on the live database).
+     *
+     * @return array{rows: array<string, int>, ok: bool, report: list<string>}
+     */
+    public function copyAndVerify(array $tables, bool $truncate = false): array
+    {
+        $this->snapshot();
+        $this->held = true;
+        try {
+            $rows = $this->copy($tables, $truncate);
+            $result = $this->verify($tables);
+        } finally {
+            $this->held = false;
+            $this->release();
+        }
+
+        return ['rows' => $rows] + $result;
+    }
+
     /** @return array{ok: bool, report: list<string>} */
     public function verify(array $tables): array
     {
@@ -163,6 +187,9 @@ final class Copier
     /** the source is read inside one read-only transaction: one consistent picture of all the tables */
     private function snapshot(): void
     {
+        if ($this->held) {
+            return;
+        }
         $driver = $this->from->getDriverName();
         if ($driver === 'pgsql') {
             $this->from->statement('SET SESSION CHARACTERISTICS AS TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
@@ -176,6 +203,9 @@ final class Copier
 
     private function release(): void
     {
+        if ($this->held) {
+            return;
+        }
         if ($this->from->transactionLevel() > 0) {
             $this->from->rollBack();
         }

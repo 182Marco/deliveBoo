@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Health check of the Foodsy PostgreSQL database, for foodsy-pgmonitor.timer (every 10 minutes) and for a quick look by hand.
+# Read-only. Prints one line per check; exit 0 = all good, exit 1 = at least one FAIL (so `systemctl status
+# foodsy-pgmonitor.service` and `journalctl -u foodsy-pgmonitor.service` show the problem).
+# Thresholds (environment): FOODSY_BACKUP_MAX_HOURS=26, FOODSY_DISK_MIN_FREE_PCT=15, FOODSY_CONN_MAX_PCT=80,
+# FOODSY_DB_MAX_MB=3000, FOODSY_LONG_TX_MINUTES=30.
+set -uo pipefail
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib_foodsy.sh
+source "$HERE/lib_foodsy.sh"
+
+BACKUP_MAX_HOURS="${FOODSY_BACKUP_MAX_HOURS:-26}"
+DISK_MIN_FREE_PCT="${FOODSY_DISK_MIN_FREE_PCT:-15}"
+CONN_MAX_PCT="${FOODSY_CONN_MAX_PCT:-80}"
+DB_MAX_MB="${FOODSY_DB_MAX_MB:-3000}"
+LONG_TX_MINUTES="${FOODSY_LONG_TX_MINUTES:-30}"
+bad=0
+ok()   { printf 'ok    %s\n' "$*"; }
+fail() { printf 'FAIL  %s\n' "$*"; bad=1; }
+
+if pg_exec pg_isready -U foodsy_admin -d foodsy >/dev/null 2>&1; then ok "pg_isready: accepting connections"; else fail "pg_isready: the database does not accept connections"; fi
+
+if [[ "$(pg_sql -d foodsy -c 'select 1' 2>/dev/null)" == "1" ]]; then
+  ok "query: select 1 on foodsy"
+  size_mb="$(pg_sql -d foodsy -c "select round(pg_database_size('foodsy') / 1048576.0)")"
+  (( size_mb <= DB_MAX_MB )) && ok "size: ${size_mb} MB (max ${DB_MAX_MB})" || fail "size: ${size_mb} MB above ${DB_MAX_MB}"
+  read -r used max <<< "$(pg_sql -d foodsy -F ' ' -c "select (select count(*) from pg_stat_activity), current_setting('max_connections')::int")"
+  pct=$(( used * 100 / max ))
+  (( pct <= CONN_MAX_PCT )) && ok "connections: ${used}/${max}" || fail "connections: ${used}/${max} (${pct}%)"
+  long="$(pg_sql -d foodsy -c "select count(*) from pg_stat_activity where xact_start < now() - interval '${LONG_TX_MINUTES} minutes' and state <> 'idle' and pid <> pg_backend_pid()")"
+  (( long == 0 )) && ok "transactions: none older than ${LONG_TX_MINUTES} minutes" || fail "transactions: ${long} older than ${LONG_TX_MINUTES} minutes"
+  deadlocks="$(pg_sql -d foodsy -c "select deadlocks from pg_stat_database where datname = 'foodsy'")"
+  ok "deadlocks since the statistics reset: ${deadlocks}"
+else
+  fail "query: select 1 on foodsy failed"
+fi
+
+free_pct="$(df -P "$DATA" 2>/dev/null | awk 'NR == 2 { gsub("%", "", $5); print 100 - $5 }')"
+if [[ -n "$free_pct" ]]; then
+  (( free_pct >= DISK_MIN_FREE_PCT )) && ok "disk: ${free_pct}% free on the Volume" || fail "disk: only ${free_pct}% free on the Volume"
+else
+  fail "disk: cannot read the free space of $DATA"
+fi
+
+newest="$(find "$BACKUP_DIR" -maxdepth 1 -name 'foodsy-pg-*.dump' -printf '%T@ %p\n' 2>/dev/null | sort -rn | head -n 1 | cut -d' ' -f2-)"
+if [[ -z "$newest" ]]; then
+  fail "backup: no PostgreSQL dump found"
+else
+  age_h=$(( ( $(date +%s) - $(stat -c %Y "$newest") ) / 3600 ))
+  (( age_h <= BACKUP_MAX_HOURS )) && ok "backup: $(basename "$newest") is ${age_h} h old" || fail "backup: the newest dump is ${age_h} h old (max ${BACKUP_MAX_HOURS})"
+  if ( cd "$BACKUP_DIR" && sha256_of -c "$(basename "$newest").sha256" >/dev/null 2>&1 ); then ok "backup: checksum matches"; else fail "backup: checksum of $(basename "$newest") does not match"; fi
+fi
+
+exit "$bad"

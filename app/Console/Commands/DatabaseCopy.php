@@ -56,6 +56,17 @@ class DatabaseCopy extends Command
                 return self::SUCCESS;
             }
             $started = microtime(true);
+            if (! $this->option('no-verify')) {
+                // one snapshot of the source for the copy and the comparison: also exact on a database that is being written
+                $done = $copier->copyAndVerify($tables, $truncate);
+                $this->info(sprintf('Copied %d rows and compared them in %.1f s.', array_sum($done['rows']), microtime(true) - $started));
+                foreach ($done['report'] as $line) {
+                    $this->line($line);
+                }
+                $done['ok'] ? $this->info('Verification passed: counts, digests, sums and sequences.') : $this->error('Verification FAILED.');
+
+                return $done['ok'] ? self::SUCCESS : self::FAILURE;
+            }
             $rows = $copier->copy($tables, $truncate);
             $this->info(sprintf('Copied %d rows in %.1f s.', array_sum($rows), microtime(true) - $started));
         }
