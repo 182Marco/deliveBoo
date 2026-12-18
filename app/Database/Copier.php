@@ -81,7 +81,9 @@ final class Copier
             $problems[] = 'source and target are the same database';
         }
         $known = $this->to->table('migrations')->pluck('migration')->all();
-        $missing = array_diff($this->from->table('migrations')->pluck('migration')->all(), $known);
+        $missing = Schema::connection($this->fromName)->hasTable('migrations')
+            ? array_diff($this->from->table('migrations')->pluck('migration')->all(), $known)
+            : [];
         if ($missing) {
             $problems[] = 'the source has migrations the target does not know: '.implode(', ', $missing);
         }
@@ -105,7 +107,12 @@ final class Copier
         $out = [];
         $this->snapshot();
         try {
-            $this->to->transaction(function () use ($tables, $truncate, &$out) {
+            // PostgreSQL: the whole copy is ONE transaction (TRUNCATE included): an error leaves the old rows untouched.
+            // MySQL target (the way back): TRUNCATE is DDL (implicit commit) and one transaction of 870k rows needs more
+            // memory than the 1 GiB container has (the server was killed in the rehearsal), so it commits per chunk; the
+            // target is empty after the TRUNCATE and a failed run is simply repeated with --truncate-target.
+            $atomic = $this->to->getDriverName() === 'pgsql';
+            $run = function () use ($tables, $truncate, &$out) {
                 if ($truncate) {
                     $this->truncate($tables);
                 }
@@ -113,7 +120,8 @@ final class Copier
                     $out[$t] = $this->copyTable($t);
                     ($this->log)(sprintf('  %-24s %9d rows', $t, $out[$t]));
                 }
-            });
+            };
+            $atomic ? $this->to->transaction($run) : $run();
         } finally {
             $this->release();
         }
@@ -193,12 +201,13 @@ final class Copier
         $driver = $this->from->getDriverName();
         if ($driver === 'pgsql') {
             $this->from->statement('SET SESSION CHARACTERISTICS AS TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
-        } else {
+        } elseif ($driver !== 'sqlite') {
             $this->from->statement('SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ');
             $this->from->statement('SET SESSION TRANSACTION READ ONLY');
         }
         $this->from->beginTransaction();
-        $this->from->select('select count(*) from migrations'); // the snapshot starts at the first read
+        // the snapshot starts at the first consistent read of an InnoDB table (MySQL) or of any statement (PostgreSQL)
+        $this->from->select($driver === 'sqlite' ? 'select 1' : 'select count(*) from migrations');
     }
 
     private function release(): void
@@ -219,6 +228,14 @@ final class Copier
 
             return;
         }
+        if ($this->to->getDriverName() === 'sqlite') {
+            // children first (the list is in parent-first order)
+            foreach (array_reverse($tables) as $t) {
+                $this->to->table($t)->delete();
+            }
+
+            return;
+        }
         $this->to->statement('SET FOREIGN_KEY_CHECKS=0');
         foreach ($tables as $t) {
             $this->to->statement('TRUNCATE TABLE '.$this->to->getQueryGrammar()->wrap($t));
@@ -228,7 +245,9 @@ final class Copier
 
     private function columns(Connection $db, string $table): array
     {
-        return $this->meta[$db->getName()][$table] ??= Schema::connection($db->getName())->getColumns($table);
+        $name = $db === $this->from ? $this->fromName : $this->toName;
+
+        return $this->meta[$name][$table] ??= Schema::connection($name)->getColumns($table);
     }
 
     /** the columns that exist on both sides, in target order, with the kind of value each one holds */
@@ -271,6 +290,28 @@ final class Copier
         return array_keys($cols);
     }
 
+    /**
+     * Strings sort by the collation of each engine (MySQL utf8mb4_unicode_ci ignores case and punctuation weights, PostgreSQL
+     * does not): to put the rows of both sides in the same order, text keys are ordered by their bytes.
+     */
+    private function orderByColumn($query, Connection $db, string $table, string $column): void
+    {
+        $meta = collect($this->columns($db, $table))->firstWhere('name', $column);
+        $type = strtolower($meta['type_name'] ?? '');
+        $isText = in_array($type, ['varchar', 'char', 'text', 'tinytext', 'mediumtext', 'longtext', 'citext', 'bpchar', 'string'], true);
+        if (! $isText) {
+            $query->orderBy($column);
+
+            return;
+        }
+        $wrapped = $db->getQueryGrammar()->wrap($column);
+        match ($db->getDriverName()) {
+            'mysql', 'mariadb' => $query->orderByRaw("BINARY {$wrapped}"),
+            'pgsql' => $query->orderByRaw("{$wrapped} COLLATE \"C\""),
+            default => $query->orderBy($column),
+        };
+    }
+
     /** @return \Generator<list<object>> chunks of rows in a stable order (keyset on a single id, offset otherwise) */
     private function chunks(Connection $db, string $table, array $cols, int $size): \Generator
     {
@@ -288,7 +329,7 @@ final class Copier
                 }
             } else {
                 foreach ($order as $o) {
-                    $q->orderBy($o);
+                    $this->orderByColumn($q, $db, $table, $o);
                 }
                 $q->limit($size)->offset($offset);
             }

@@ -24,9 +24,12 @@ yes=0
 case "$mode" in status | rehearse) [[ $# -le 1 ]] || die "usage: $0 status | rehearse | apply --yes-switch" ;; apply) ;; *) die "usage: $0 status | rehearse | apply --yes-switch" ;; esac
 
 if [[ "$mode" == status ]]; then
-  echo "database in use:     $(read_var "$ENV_FILE" DB_CONNECTION | sed 's/^$/mysql (default)/')"
-  echo "last rehearsal:      $(state_get rehearsal_at | sed 's/^$/never/') ($(state_get rehearsal_seconds)s, $(state_get rehearsal_rows) rows)"
-  echo "switched at:         $(state_get switched_at | sed 's/^$/not switched/')"
+  current="$(read_var "$ENV_FILE" DB_CONNECTION)"
+  last="$(state_get rehearsal_at)"
+  switched="$(state_get switched_at)"
+  echo "database in use:     ${current:-mysql (default)}"
+  echo "last rehearsal:      ${last:-never} ($(state_get rehearsal_seconds)s, $(state_get rehearsal_rows) rows)"
+  echo "switched at:         ${switched:-not switched}"
   exit 0
 fi
 
@@ -118,9 +121,18 @@ rollback() {
   if (( cron_was_active )); then $SYSTEMCTL start foodsy-cron.timer || true; fi
   log "ROLLED BACK to MySQL. The PostgreSQL data (if any) is left for inspection."
 }
-trap 'rollback' ERR
-trap 'rollback; exit 1' INT TERM
+armed=0     # 1 from the moment the application is stopped until the switch is complete
+finished=0
+# any exit (error, die, signal) between stopping the application and the end of the checks puts everything back on MySQL
+on_exit() {
+  local rc=$?
+  if (( armed && ! finished )); then rollback; fi
+  exit "$rc"
+}
+trap on_exit EXIT
+trap 'exit 1' INT TERM
 
+armed=1
 if (( cron_was_active )); then
   $SYSTEMCTL stop foodsy-cron.timer
   for _ in $(seq 1 120); do $SYSTEMCTL is-active --quiet foodsy-cron.service 2>/dev/null || break; sleep 5; done
@@ -155,7 +167,8 @@ users="$(pg_sql -d foodsy -c 'select count(*) from users')"
 [[ "$orders" == "$baseline_orders" && "$users" == "$baseline_users" ]] || die "the counts on PostgreSQL ($orders orders, $users users) differ from MySQL ($baseline_orders, $baseline_users)"
 compose exec -T app php artisan foodsy:demo:status >/dev/null || log "WARNING: foodsy:demo:status reported a problem (not a reason to go back: look at it)"
 
-trap - ERR INT TERM
+finished=1
+trap - EXIT INT TERM
 state_set switched_at "$(date -u +%FT%TZ)"
 state_set switched_orders "$orders"
 state_set database pgsql

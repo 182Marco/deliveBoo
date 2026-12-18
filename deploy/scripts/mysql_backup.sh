@@ -36,7 +36,7 @@ umask 077
 # any exit before the rename removes the partial dump (after the rename the file is no longer $tmp: rm -f does nothing)
 trap 'rm -f "$tmp"' EXIT
 
-docker compose -p foodsy -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T db \
+docker compose -p "${FOODSY_PROJECT:-foodsy}" -f "$COMPOSE_FILE" --env-file "$ENV_FILE" exec -T db \
   sh -c 'umask 077; cnf="$(mktemp)"; trap "rm -f \"\$cnf\"" EXIT; printf "[client]\npassword=%s\n" "$MYSQL_ROOT_PASSWORD" > "$cnf"; mysqldump --defaults-extra-file="$cnf" -uroot --single-transaction --routines --triggers --events --no-tablespaces --databases foodsy' \
   | gzip -9 > "$tmp"
 

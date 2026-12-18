@@ -44,11 +44,11 @@ Server: `ssh -i ~/.ssh/netflixscout_hetzner root@37.27.199.103` (condiviso con N
 - [x] B1 Build Docker di produzione con pdo_pgsql: `docker build .` ok (964 MB), `php -m` ha pdo_pgsql, container Apache contro PG: `/`, `/api/types`, `/api/restaurants` 200.
 - [x] B2 CI GitHub PG verde.
 - [x] B3 Copia dati: `App\Database\Copier` + `php artisan foodsy:db:copy` (connessioni `copy_mysql`/`copy_pgsql`, variabili `COPY_*`). Copia in una transazione sul target, sorgente in snapshot read-only, verifica a righe (digest canonici, somme decimali, sequenze). Provata MySQL→PG e PG→MySQL (rollback), la verifica rileva modifiche di 1 centesimo e di 1 carattere.
-- [ ] B4 Seed full su PG + cron/maintenance/prune (DB `foodsy_full`, log /tmp/fullseed.log)
-- [ ] B5 Migrazione full MySQL→PG (rehearsal a scala)
+- [x] B4 Seed full su PG (`foodsy_full`, 184.121 ordini, seed 68 min di OwnerHistory in Docker su Mac) + `foodsy:demo:adopt` + `foodsy:cron --all` (refresh 123 s, maintain 30 s: aggregati 71 mesi, congelamento 35 mesi, potatura, campagne, visitors): tutto ok. Unica invariante rossa `mario` (0 lapsed): **identica su MySQL** con lo stesso seed (non dipende da PG). Nota: i due seed (MySQL e PG) non danno ordini identici dal 2025-02 in poi (stessi totali, mesi leggermente diversi): dipendenza da un ordine non garantito in qualche query del seeder; innocuo per la migrazione (si copiano i dati, non si rigenerano), da indagare a parte.
+- [x] B5 Rehearsal a scala (870.540 righe, 184k ordini, harness locale = script di produzione veri): `rehearse` 142 s, `apply` completo (downtime ~156 s), backup PG + restore check (31 tabelle, conteggi identici), monitor verde, rollback `fast` 15 s, rollback `full` (copia inversa verificata; riga solo-PG ritrovata in MySQL), rollback automatico su errore (6 s), persistenza al restart di PG. Bug trovati e corretti dalla prova: ordinamento chiavi testuali (collation), TRUNCATE in transazione su MySQL, transazione unica troppo grande per MySQL 1 GiB (SIGKILL), ERR trap non ereditato nelle funzioni (ora trap EXIT).
 - [x] B6 (scritto e testato in locale: 83 test Python, shellcheck pulito; NON eseguito in produzione) compose prod dual (db MySQL + pg profilo `pg`), script: pg_backup / pg_restore_check / pg_monitor / switch_to_postgres / rollback_to_mysql / decommission_mysql (solo preparato), preflight, prepare_dirs, test Python
-- [ ] B7 Verifica locale persistenza (restart PG), backup+restore, e switch/rollback simulati con compose locale
-- [ ] B8 Documentazione runbook, AGENTS.md, mappa
+- [x] B7 vedi B5
+- [x] B8 runbook in deploy/README.md, AGENTS.md, dev/mappa.html. Resta: push, CI, autorizzazioni del proprietario.
 Helper locali (non nel repo): /tmp/cp.sh (COPY_* → foodsy-pg-mysql/foodsy_src → foodsy_mig), container `foodsy-pg-mysql` (mysql:8.4 di prova, rete foodsy-pg_default).
 
 ### Note operative Fase B (aggiornate)

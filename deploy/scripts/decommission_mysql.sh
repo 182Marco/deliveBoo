@@ -26,7 +26,7 @@ echo "data dir:  $DATA/mysql ($(du -sh "$DATA/mysql" 2>/dev/null | cut -f1))"
 echo "images:"
 docker images --format '{{.Repository}}:{{.Tag}} {{.ID}} {{.Size}}' | grep -E '^mysql:' | sed 's/^/  /' || true
 echo "== kept: backups =="
-find "$BACKUP_DIR" -maxdepth 1 -type f -printf '  %s bytes  %f\n' 2>/dev/null | sort -k3
+find "$BACKUP_DIR" -maxdepth 1 -type f -printf '  %s bytes  %f\n' 2>/dev/null | sort -k3 || true
 (( apply )) || { echo "(nothing removed: add --apply --owner-authorized=DELETE-MYSQL-FOODSY after the owner's decision)"; exit 0; }
 
 # ---- conditions ------------------------------------------------------------------------------------------------------
