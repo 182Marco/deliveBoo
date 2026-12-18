@@ -49,7 +49,7 @@ tables="$(printf '%s\n' "$restored" | wc -l | tr -d ' ')"
 rows="$(printf '%s\n' "$restored" | awk '{s += $2} END {print s}')"
 log "restored: $tables tables, $rows rows"
 (( tables >= 20 )) || die "the restored database has only $tables tables"
-printf '%s\n' "$restored" | grep -q '^migrations [1-9]' || die "the restored database has no applied migrations"
+grep -q '^migrations [1-9]' <<< "$restored" || die "the restored database has no applied migrations"
 
 if (( compare )); then
   live="$(counts foodsy)"

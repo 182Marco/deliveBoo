@@ -23,12 +23,12 @@ if pg_exec pg_isready -U foodsy_admin -d foodsy >/dev/null 2>&1; then ok "pg_isr
 if [[ "$(pg_sql -d foodsy -c 'select 1' 2>/dev/null)" == "1" ]]; then
   ok "query: select 1 on foodsy"
   size_mb="$(pg_sql -d foodsy -c "select round(pg_database_size('foodsy') / 1048576.0)")"
-  (( size_mb <= DB_MAX_MB )) && ok "size: ${size_mb} MB (max ${DB_MAX_MB})" || fail "size: ${size_mb} MB above ${DB_MAX_MB}"
+  if (( size_mb <= DB_MAX_MB )); then ok "size: ${size_mb} MB (max ${DB_MAX_MB})"; else fail "size: ${size_mb} MB above ${DB_MAX_MB}"; fi
   read -r used max <<< "$(pg_sql -d foodsy -F ' ' -c "select (select count(*) from pg_stat_activity), current_setting('max_connections')::int")"
   pct=$(( used * 100 / max ))
-  (( pct <= CONN_MAX_PCT )) && ok "connections: ${used}/${max}" || fail "connections: ${used}/${max} (${pct}%)"
+  if (( pct <= CONN_MAX_PCT )); then ok "connections: ${used}/${max}"; else fail "connections: ${used}/${max} (${pct}%)"; fi
   long="$(pg_sql -d foodsy -c "select count(*) from pg_stat_activity where xact_start < now() - interval '${LONG_TX_MINUTES} minutes' and state <> 'idle' and pid <> pg_backend_pid()")"
-  (( long == 0 )) && ok "transactions: none older than ${LONG_TX_MINUTES} minutes" || fail "transactions: ${long} older than ${LONG_TX_MINUTES} minutes"
+  if (( long == 0 )); then ok "transactions: none older than ${LONG_TX_MINUTES} minutes"; else fail "transactions: ${long} older than ${LONG_TX_MINUTES} minutes"; fi
   deadlocks="$(pg_sql -d foodsy -c "select deadlocks from pg_stat_database where datname = 'foodsy'")"
   ok "deadlocks since the statistics reset: ${deadlocks}"
 else
@@ -37,7 +37,7 @@ fi
 
 free_pct="$(df -P "$DATA" 2>/dev/null | awk 'NR == 2 { gsub("%", "", $5); print 100 - $5 }')"
 if [[ -n "$free_pct" ]]; then
-  (( free_pct >= DISK_MIN_FREE_PCT )) && ok "disk: ${free_pct}% free on the Volume" || fail "disk: only ${free_pct}% free on the Volume"
+  if (( free_pct >= DISK_MIN_FREE_PCT )); then ok "disk: ${free_pct}% free on the Volume"; else fail "disk: only ${free_pct}% free on the Volume"; fi
 else
   fail "disk: cannot read the free space of $DATA"
 fi
@@ -47,7 +47,7 @@ if [[ -z "$newest" ]]; then
   fail "backup: no PostgreSQL dump found"
 else
   age_h=$(( ( $(date +%s) - $(stat -c %Y "$newest") ) / 3600 ))
-  (( age_h <= BACKUP_MAX_HOURS )) && ok "backup: $(basename "$newest") is ${age_h} h old" || fail "backup: the newest dump is ${age_h} h old (max ${BACKUP_MAX_HOURS})"
+  if (( age_h <= BACKUP_MAX_HOURS )); then ok "backup: $(basename "$newest") is ${age_h} h old"; else fail "backup: the newest dump is ${age_h} h old (max ${BACKUP_MAX_HOURS})"; fi
   if ( cd "$BACKUP_DIR" && sha256_of -c "$(basename "$newest").sha256" >/dev/null 2>&1 ); then ok "backup: checksum matches"; else fail "backup: checksum of $(basename "$newest") does not match"; fi
 fi
 

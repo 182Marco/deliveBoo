@@ -10,6 +10,7 @@
 #   FOODSY_SYSTEMCTL     default systemctl          (tests replace it)
 #   FOODSY_LOCK_FILE     default /run/foodsy-release.lock (the lock pull_release.sh and foodsy_cron.sh take)
 
+# shellcheck disable=SC2034  # the variables below are used by the scripts that source this file
 ROOT="${FOODSY_ROOT:-/srv/foodsy}"
 DATA="${FOODSY_DATA_DIR:-/srv/data/foodsy}"
 PROJECT="${FOODSY_PROJECT:-foodsy}"

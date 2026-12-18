@@ -16,7 +16,10 @@ source "$HERE/lib_foodsy.sh"
 PRUNE_DAYS=""
 case "${1:-}" in
   "") ;;
-  --prune-days) PRUNE_DAYS="${2:-}"; [[ "$PRUNE_DAYS" =~ ^[0-9]+$ ]] && (( PRUNE_DAYS >= 7 )) || die "--prune-days needs a number of days, at least 7" ;;
+  --prune-days)
+    PRUNE_DAYS="${2:-}"
+    if ! [[ "$PRUNE_DAYS" =~ ^[0-9]+$ ]] || (( PRUNE_DAYS < 7 )); then die "--prune-days needs a number of days, at least 7"; fi
+    ;;
   *) die "usage: $0 [--prune-days N]" ;;
 esac
 
