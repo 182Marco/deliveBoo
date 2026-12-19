@@ -2,9 +2,11 @@
 
 namespace App\Agent;
 
+use App\Agent\Guard\ScopeGate;
 use App\Agent\Llm\LlmClient;
 use App\Agent\Llm\LlmRequest;
 use App\Agent\Llm\LlmTurn;
+use App\Agent\Memory\Recall;
 use App\Agent\Prompt\PromptBuilder;
 use App\Agent\Sql\Actor;
 use App\Agent\Tools\ProposeOrderTool;
@@ -18,7 +20,7 @@ use App\Agent\Tools\RunSqlTool;
  */
 final class AgentRunner
 {
-    public function __construct(private LlmClient $llm, private ?RunSqlTool $sql = null, private ?PromptBuilder $prompt = null, private ?ProposeOrderTool $propose = null, private ?ReportFindingsTool $report = null)
+    public function __construct(private LlmClient $llm, private ?RunSqlTool $sql = null, private ?PromptBuilder $prompt = null, private ?ProposeOrderTool $propose = null, private ?ReportFindingsTool $report = null, private ?ScopeGate $gate = null)
     {
         $this->report ??= new ReportFindingsTool;
         $this->propose ??= new ProposeOrderTool;
@@ -30,16 +32,35 @@ final class AgentRunner
      * @param  list<array{role: string, content: string}>  $history  earlier turns: only role and text are used, whatever else a client sends is dropped
      * @param  callable(array<string, mixed>): void  $emit  events: text, thinking, demote, tool, usage, error, done
      */
-    public function run(Actor $actor, array $history, string $message, callable $emit, ?string $conversationId = null, string $locale = 'en', array $context = []): RunResult
+    public function run(Actor $actor, array $history, string $message, callable $emit, ?string $conversationId = null, string $locale = 'en', array $context = [], string $recall = ''): RunResult
     {
         $cfg = config('agent.llm');
         $level = $actor->level;
         $started = microtime(true);
         $messages = [...$this->cleanHistory($history, (int) $cfg['max_history_turns'], (int) $cfg['max_message_chars']), ['role' => 'user', 'content' => mb_substr($message, 0, (int) $cfg['max_message_chars'])]];
-        $system = $this->prompt->system($actor, $locale, null, $context);
+        $system = $this->prompt->system($actor, $locale, null, $context, $recall);
         $tools = [RunSqlTool::definition(), ProposeOrderTool::definition(), ...($level === Actor::ADMIN ? [ReportFindingsTool::definition()] : [])];
 
         $result = new RunResult;
+        // questions that are not about the app stop here, with a fixed answer: the agent (and its tools) never sees them
+        if ($this->gate) {
+            $previous = '';
+            foreach (array_reverse($messages) as $m) {
+                if ($m['role'] === 'assistant') {
+                    $previous = (string) $m['content'];
+                    break;
+                }
+            }
+            $verdict = $this->gate->check($message, $previous);
+            $result->addUsage($verdict['usage']);
+            if ($verdict['out']) {
+                $result->blocked = true;
+                $result->text = __('site.assistant.offTopic');
+                $emit(['type' => 'text', 'delta' => $result->text]);
+
+                return $this->finish($result, $emit);
+            }
+        }
         $maxRounds = (int) ($cfg['max_rounds'][$level] ?? 7);
         $maxCalls = (int) config("agent.sql.max_calls.{$level}", 6);
         $errors = 0;
@@ -100,6 +121,10 @@ final class AgentRunner
                     $result->trace[] = $step;
                 }
                 $emit(['type' => 'tool', 'name' => $call['name'], 'ok' => ! $isError] + ($step !== null ? ['sql' => $step['sql'], 'rows' => $step['rows'], 'ms' => $step['ms'], 'error' => $step['error']] : []));
+                if ($call['name'] === RunSqlTool::NAME && $this->sql->lastData !== null && $step !== null) {
+                    $result->recall[] = Recall::compact((string) $step['sql'], $this->sql->lastData);
+                    $result->recall = Recall::cap($result->recall);
+                }
                 if ($call['name'] === ProposeOrderTool::NAME && ! $isError && $result->proposal) {
                     $emit(['type' => 'proposal', 'proposal' => $result->proposal]);
                 }

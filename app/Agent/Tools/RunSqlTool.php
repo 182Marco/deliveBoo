@@ -14,6 +14,9 @@ final class RunSqlTool
     /** what the last execute() did, for the visible trace: sql, rows, ms, error (null when it did not run) */
     public ?array $last = null;
 
+    /** compact copy of the last successful result (columns, first rows) for the short-term memory of the conversation; null when it failed */
+    public ?array $lastData = null;
+
     public function __construct(private ?SqlExecutor $executor = null)
     {
         $this->executor ??= new SqlExecutor;
@@ -39,6 +42,7 @@ final class RunSqlTool
     public function execute(array $input, Actor $actor, ?string $conversationId = null): array
     {
         $this->last = null;
+        $this->lastData = null;
         $sql = $input['sql'] ?? null;
         if (! is_string($sql)) {
             return ['The input needs a "sql" string.', true];
@@ -51,6 +55,7 @@ final class RunSqlTool
             return [$e->getMessage(), true];
         }
         $this->last = ['sql' => $sql, 'rows' => count($result->rows), 'ms' => $result->ms, 'error' => null];
+        $this->lastData = ['columns' => array_column($result->columns, 'name'), 'rows' => $result->rows, 'truncated' => $result->truncated];
         $payload = [
             'columns' => array_column($result->columns, 'name'),
             'rows' => $result->rows,

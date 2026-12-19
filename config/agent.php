@@ -35,6 +35,9 @@ return [
         'max_calls' => ['guest' => 8, 'customer' => 9, 'partner' => 12, 'admin' => 12],
     ],
 
+    // question filter before the agent (App\Agent\Guard\ScopeGate): a short call to bulk_model that answers IN or OUT; OUT gets a fixed refusal
+    'scope_gate' => ['enabled' => (bool) env('AGENT_SCOPE_GATE', true), 'max_tokens' => 300],
+
     // the model behind the agent (App\Agent\Llm). Ids are configuration, never written in the code.
     'llm' => [
         'driver' => env('AGENT_LLM_DRIVER', 'openai'),

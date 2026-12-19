@@ -174,15 +174,44 @@ class AssistantConversationTest extends AgentTestCase
         $this->getJson('/api/assistant/conversations/'.\Illuminate\Support\Str::uuid())->assertUnauthorized();
     }
 
-    public function test_the_shared_demo_accounts_are_not_saved(): void
+    public function test_the_shared_demo_accounts_keep_their_conversations_too(): void
     {
         $demo = User::whereIn(DB::raw('lower(email)'), User::demoEmails())->where('role', 'customer')->firstOrFail();
         $this->fake([LlmTurn::text('hi')]);
-        $before = AgentConversation::count();
         $r = $this->chat($demo, 'hello from the demo');
-        $this->assertStringNotContainsString('event: meta', $r->streamedContent());
-        $this->assertSame($before, AgentConversation::count());
-        $this->actingAs($demo)->getJson('/api/assistant/conversations')->assertOk()->assertJsonCount(0, 'conversations');
+        $id = $this->conversationIdOf($r);
+        $this->assertSame(2, AgentMessage::where('conversation_id', $id)->count());
+        $this->actingAs($demo)->getJson('/api/assistant/conversations')->assertOk()->assertJsonPath('conversations.0.id', $id);
+        $this->actingAs($demo)->getJson("/api/assistant/conversations/{$id}")->assertOk()->assertJsonPath('messages.0.content', 'hello from the demo');
+        AgentConversation::whereKey($id)->delete();
+    }
+
+    public function test_what_an_answer_read_comes_back_to_the_model_in_the_next_turn_but_never_to_the_browser(): void
+    {
+        $user = $this->newUser();
+        $this->fake([LlmTurn::toolCall('run_sql', ['sql' => 'SELECT name FROM restaurants ORDER BY id LIMIT 2']), LlmTurn::text('Two places.')]);
+        $first = $this->chat($user, 'which restaurants?');
+        $id = $this->conversationIdOf($first);
+        $stored = AgentMessage::where('conversation_id', $id)->where('role', 'assistant')->firstOrFail();
+        $this->assertCount(1, $stored->recall);
+        $this->assertSame(['name'], $stored->recall[0]['columns']);
+
+        $fake = $this->fake([LlmTurn::text('Same two.')]);
+        $this->chat($user, 'and the first one again?', $id)->streamedContent();
+        $volatile = $fake->requests[0]->system[1]['text'];
+        $this->assertStringContainsString('ALREADY FETCHED IN THIS CONVERSATION', $volatile);
+        $this->assertStringContainsString('SELECT name FROM restaurants', $volatile);
+
+        $this->actingAs($user)->getJson("/api/assistant/conversations/{$id}")->assertOk()->assertJsonMissingPath('messages.1.recall');
+    }
+
+    public function test_the_recall_of_a_masked_answer_is_not_handed_back(): void
+    {
+        $owner = $this->newUser('restaurateur');
+        $this->giveRestaurant($owner);
+        $c = AgentConversation::create(['user_id' => $owner->id, 'title' => 't', 'locale' => 'en', 'last_message_at' => now()]);
+        AgentMessage::create(['conversation_id' => $c->id, 'role' => 'assistant', 'content' => 'x', 'scope' => 'admin', 'recall' => [['sql' => 'SELECT 1', 'columns' => ['a'], 'rows' => [[1]], 'truncated' => false, 'at' => 'now']], 'created_at' => now()]);
+        $this->assertSame('', \App\Agent\Memory\Recall::block($c->messages()->get(), new Visibility($owner)));
     }
 
     public function test_deleting_a_conversation_removes_its_messages(): void

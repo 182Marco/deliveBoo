@@ -483,6 +483,7 @@
             "assistant": { "en": "Assistant", "it": "Assistente", "de": "Assistent", "fr": "Assistant", "es": "Asistente" },
             "working": { "en": "Looking it up…", "it": "Sto cercando…", "de": "Ich suche…", "fr": "Je cherche…", "es": "Buscando…" },
             "stop": { "en": "Stop", "it": "Ferma", "de": "Stopp", "fr": "Arrêter", "es": "Detener" },
+            "offTopic": { "en": "I can only help with Foodsy: restaurants, dishes, orders and offers. Ask me something about those.", "it": "Posso aiutarti solo su Foodsy: ristoranti, piatti, ordini e offerte. Chiedimi qualcosa su questi temi.", "de": "Ich kann nur bei Foodsy helfen: Restaurants, Gerichte, Bestellungen und Angebote. Frag mich etwas dazu.", "fr": "Je ne peux aider que sur Foodsy : restaurants, plats, commandes et offres. Posez-moi une question sur ces sujets.", "es": "Solo puedo ayudarte con Foodsy: restaurantes, platos, pedidos y ofertas. Pregúntame sobre esos temas." },
             "proposal": {
                 "title": { "en": "Order proposal", "it": "Proposta d'ordine", "de": "Bestellvorschlag", "fr": "Proposition de commande", "es": "Propuesta de pedido" },
                 "subtotal": { "en": "Subtotal", "it": "Subtotale", "de": "Zwischensumme", "fr": "Sous-total", "es": "Subtotal" },

@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api;
 
 use App\Agent\AgentRunner;
 use App\Agent\Conversations\Visibility;
+use App\Agent\Guard\ScopeGate;
+use App\Agent\Memory\Recall;
 use App\AgentConversation;
 use App\AgentMessage;
 use App\Agent\Llm\LlmClient;
@@ -55,10 +57,11 @@ class AssistantController extends Controller
         $message = $data['message'];
         $model = (string) config('agent.llm.model');
 
-        // signed-in accounts (not the shared demo ones) keep their conversations: the history then comes from the database
+        // signed-in accounts (the shared demo ones too) keep their conversations: the history then comes from the database
         $conversation = null;
         $visibility = null;
-        if ($user && ! $actor->isGuest() && ! $user->isDemoAccount()) {
+        $recall = '';
+        if ($user && ! $actor->isGuest()) {
             $visibility = new Visibility($user);
             if (! empty($data['conversation_id'])) {
                 $conversation = AgentConversation::find($data['conversation_id']);
@@ -66,7 +69,9 @@ class AssistantController extends Controller
                     StreamSlots::release($slot);
                     abort(404);
                 }
-                $history = $visibility->history($conversation->messages()->get(), (int) config('agent.llm.max_history_turns'));
+                $stored = $conversation->messages()->get();
+                $history = $visibility->history($stored, (int) config('agent.llm.max_history_turns'));
+                $recall = Recall::block($stored, $visibility);
             } else {
                 $conversation = AgentConversation::create(['user_id' => $user->id, 'title' => mb_substr($message, 0, 60), 'locale' => $locale, 'last_message_at' => now()]);
                 $history = [];
@@ -74,7 +79,7 @@ class AssistantController extends Controller
             AgentMessage::create(['conversation_id' => $conversation->id, 'role' => 'user', 'content' => $message, 'scope' => $actor->level, 'created_at' => now()]);
         }
 
-        return response()->stream(function () use ($llm, $meter, $actor, $subject, $history, $message, $locale, $context, $slot, $model, $conversation, $visibility) {
+        return response()->stream(function () use ($llm, $meter, $actor, $subject, $history, $message, $locale, $context, $slot, $model, $conversation, $visibility, $recall) {
             // a web request may run the whole answer; the command line (tests) has no limit and must keep none
             if (PHP_SAPI !== 'cli') {
                 @set_time_limit((int) config('agent.llm.max_seconds') + 15);
@@ -92,15 +97,15 @@ class AssistantController extends Controller
                 if ($conversation) {
                     $send('meta', ['conversation_id' => $conversation->id]);
                 }
-                $result = (new AgentRunner($llm))->run($actor, $history, $message, function (array $e) use ($send) {
+                $result = (new AgentRunner($llm, gate: config('agent.scope_gate.enabled') ? new ScopeGate($llm) : null))->run($actor, $history, $message, function (array $e) use ($send) {
                     $type = $e['type'];
                     unset($e['type']);
                     $send($type, $e);
-                }, null, $locale, $context);
+                }, null, $locale, $context, $recall);
                 $meter->record($subject, $model, $result);
                 if ($conversation && ($result->text !== '' || $result->proposal || $result->findings)) {
                     AgentMessage::create([
-                        'conversation_id' => $conversation->id, 'role' => 'assistant', 'content' => $result->text, 'proposal' => $result->proposal, 'findings' => $result->findings, 'trace' => $result->trace ?: null, 'scope' => $actor->level,
+                        'conversation_id' => $conversation->id, 'role' => 'assistant', 'content' => $result->text, 'proposal' => $result->proposal, 'findings' => $result->findings, 'trace' => $result->trace ?: null, 'recall' => $result->recall ?: null, 'scope' => $actor->level,
                         'scope_restaurants' => $actor->level === Actor::PARTNER ? $visibility->ownedNow() : null,
                         'model' => $model, 'tokens_in' => $result->usage['input'], 'tokens_out' => $result->usage['output'], 'created_at' => now(),
                     ]);
@@ -121,14 +126,10 @@ class AssistantController extends Controller
         ]);
     }
 
-    // the conversations of the signed-in account, newest first (nothing for guests: 401 from auth, nothing for the shared demo accounts)
+    // the conversations of the signed-in account, newest first (nothing for guests: 401 from auth)
     public function conversations(Request $request): JsonResponse
     {
         $user = $request->user();
-        if ($user->isDemoAccount()) {
-            return response()->json(['conversations' => []]);
-        }
-
         return response()->json(['conversations' => AgentConversation::where('user_id', $user->id)
             ->orderByDesc('last_message_at')->orderByDesc('created_at')->limit(50)
             ->get(['id', 'title', 'last_message_at'])

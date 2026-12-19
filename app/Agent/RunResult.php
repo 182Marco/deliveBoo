@@ -21,6 +21,12 @@ final class RunResult
     /** what the model did on the way, in order: {type: thought, text} and {type: query, sql, rows, ms, error} (shown to the person, kept with the message) */
     public array $trace = [];
 
+    /** results of the statements that worked, compact (Recall::compact): the short-term memory of the conversation, never sent to the browser */
+    public array $recall = [];
+
+    /** true when the scope gate refused the question: the agent never ran */
+    public bool $blocked = false;
+
     /** too_slow | too_many_rounds | model_unavailable | refused (null = the model answered) */
     public ?string $error = null;
 
