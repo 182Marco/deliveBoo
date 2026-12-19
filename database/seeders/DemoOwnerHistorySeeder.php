@@ -257,16 +257,17 @@ class DemoOwnerHistorySeeder extends Seeder
             if ($target === null || DB::table('orders')->where('restaurant_id', $row->id)->where('transaction_id', 'like', self::TX_PREFIX.'%')->exists()) {
                 continue;
             }
-            $plates = DB::table('plates')->where('restaurant_id', $row->id)->whereNull('deleted_at')->get(['id', 'price', 'course']);
+            $plates = DB::table('plates')->where('restaurant_id', $row->id)->whereNull('deleted_at')->orderBy('id')->get(['id', 'price', 'course']);
             $food = $plates->reject(fn ($p) => in_array($p->course, OrderHistorySeeder::DRINK_COURSES, true));
-            $mean = $food->avg('price');
+            // summed in the order of the ids and rounded: a heap order that changes (PostgreSQL after deletes) must not move a price by half a franc
+            $mean = round((float) $food->avg('price'), 6);
             if (! $mean || $mean >= $target) {
                 continue;
             }
             $factor = $target / $mean;
             foreach ($plates as $p) {
                 $drink = in_array($p->course, OrderHistorySeeder::DRINK_COURSES, true);
-                $price = round($p->price * $factor * 2) / 2;
+                $price = round(round($p->price * $factor, 6) * 2) / 2;
                 DB::table('plates')->where('id', $p->id)->update(['price' => $drink ? min(self::DRINK_MAX, max($price, $p->price)) : max($price, $p->price)]);
             }
         }
