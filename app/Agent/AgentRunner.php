@@ -12,6 +12,8 @@ use App\Agent\Sql\Actor;
 use App\Agent\Tools\ProposeOrderTool;
 use App\Agent\Tools\ReportFindingsTool;
 use App\Agent\Tools\RunSqlTool;
+use App\Agent\Tools\ScanReviewsTool;
+use App\Agent\Moderation\ReviewScanner;
 
 /**
  * One answer of the agent (.claude/plans/PIANO_ASSISTENTE_AI.md, B): the model asks for statements, the executor runs them for the actor, the
@@ -20,8 +22,9 @@ use App\Agent\Tools\RunSqlTool;
  */
 final class AgentRunner
 {
-    public function __construct(private LlmClient $llm, private ?RunSqlTool $sql = null, private ?PromptBuilder $prompt = null, private ?ProposeOrderTool $propose = null, private ?ReportFindingsTool $report = null, private ?ScopeGate $gate = null)
+    public function __construct(private LlmClient $llm, private ?RunSqlTool $sql = null, private ?PromptBuilder $prompt = null, private ?ProposeOrderTool $propose = null, private ?ReportFindingsTool $report = null, private ?ScopeGate $gate = null, private ?ScanReviewsTool $scan = null)
     {
+        $this->scan ??= new ScanReviewsTool(new ReviewScanner($llm));
         $this->report ??= new ReportFindingsTool;
         $this->propose ??= new ProposeOrderTool;
         $this->sql ??= new RunSqlTool;
@@ -39,7 +42,7 @@ final class AgentRunner
         $started = microtime(true);
         $messages = [...$this->cleanHistory($history, (int) $cfg['max_history_turns'], (int) $cfg['max_message_chars']), ['role' => 'user', 'content' => mb_substr($message, 0, (int) $cfg['max_message_chars'])]];
         $system = $this->prompt->system($actor, $locale, null, $context, $recall);
-        $tools = [RunSqlTool::definition(), ProposeOrderTool::definition(), ...($level === Actor::ADMIN ? [ReportFindingsTool::definition()] : [])];
+        $tools = [RunSqlTool::definition(), ProposeOrderTool::definition(), ...($level === Actor::ADMIN ? [ScanReviewsTool::definition(), ReportFindingsTool::definition()] : [])];
 
         $result = new RunResult;
         // questions that are not about the app stop here, with a fixed answer: the agent (and its tools) never sees them
@@ -63,11 +66,12 @@ final class AgentRunner
         }
         $maxRounds = (int) ($cfg['max_rounds'][$level] ?? 7);
         $maxCalls = (int) config("agent.sql.max_calls.{$level}", 6);
+        $maxSeconds = (int) ($level === Actor::ADMIN ? ($cfg['max_seconds_admin'] ?? $cfg['max_seconds']) : $cfg['max_seconds']);
         $errors = 0;
         $toolBytes = 0;
 
         for ($round = 1; $round <= $maxRounds; $round++) {
-            if (microtime(true) - $started > (int) $cfg['max_seconds']) {
+            if (microtime(true) - $started > $maxSeconds) {
                 return $this->stop($result, $emit, 'too_slow');
             }
             $request = new LlmRequest((string) $cfg['model'], $system, $tools, $messages, (int) $cfg['max_tokens'], (string) ($cfg['effort'][$level] ?? 'low'));
@@ -156,6 +160,12 @@ final class AgentRunner
             if ($findings !== null) {
                 $result->findings = $findings;
             }
+
+            return [$content, $isError];
+        }
+        if ($call['name'] === ScanReviewsTool::NAME && $actor->level === Actor::ADMIN) {
+            [$content, $isError] = $this->scan->execute($call['input'], $actor, $conversationId);
+            $result->addUsage($this->scan->usage + ['input' => 0, 'output' => 0, 'cache_read' => 0, 'cache_write' => 0]);
 
             return [$content, $isError];
         }

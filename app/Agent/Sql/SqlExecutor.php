@@ -41,13 +41,13 @@ SQL;
         $this->guard ??= new SqlGuard;
     }
 
-    public function run(string $sql, Actor $actor, ?string $conversationId = null): QueryResult
+    public function run(string $sql, Actor $actor, ?string $conversationId = null, ?int $maxBytes = null): QueryResult
     {
         $started = microtime(true);
         $requestId = (string) Str::uuid();
         try {
             $sql = $this->clean($sql);
-            $result = $this->execute($sql, $actor);
+            $result = $this->execute($sql, $actor, $maxBytes);
             $this->log($requestId, $actor, $conversationId, $sql, 'ok', null, count($result->rows), $result->ms, $result->planCost);
 
             return $result;
@@ -75,7 +75,7 @@ SQL;
         return $sql;
     }
 
-    private function execute(string $sql, Actor $actor): QueryResult
+    private function execute(string $sql, Actor $actor, ?int $maxBytes = null): QueryResult
     {
         $pdo = DB::connection($this->connection)->getPdo();
         $this->analyse($pdo, $sql, $actor);
@@ -123,7 +123,7 @@ SQL;
 
         $truncated = count($rows) > $maxRows;
         $rows = array_slice($rows, 0, $maxRows);
-        [$rows, $bytesCut] = $this->fitBytes($rows);
+        [$rows, $bytesCut] = $this->fitBytes($rows, $maxBytes);
 
         return new QueryResult($columns, $rows, $truncated || $bytesCut, (int) ((microtime(true) - $started) * 1000), $cost);
     }
@@ -225,9 +225,9 @@ SQL;
     }
 
     /** @return array{0: list<list<mixed>>, 1: bool} */
-    private function fitBytes(array $rows): array
+    private function fitBytes(array $rows, ?int $maxBytes = null): array
     {
-        $budget = (int) config('agent.sql.max_result_bytes');
+        $budget = $maxBytes ?? (int) config('agent.sql.max_result_bytes');
         $used = 0;
         $kept = [];
         foreach ($rows as $row) {

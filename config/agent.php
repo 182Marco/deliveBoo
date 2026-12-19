@@ -35,6 +35,10 @@ return [
         'max_calls' => ['guest' => 8, 'customer' => 9, 'partner' => 12, 'admin' => 12],
     ],
 
+    // moderation scan (App\Agent\Moderation\ReviewScanner): the SERVER reads the reviews in batches and the cheap model (bulk_model) classifies them,
+    // so the agent never pages through them itself. One call of the tool stops at max_reviews or `seconds` and returns a cursor to continue.
+    'moderation' => ['window_days' => 30, 'batch' => 100, 'chars' => 600, 'max_reviews' => 3000, 'seconds' => 35, 'max_tokens' => 3000],
+
     // question filter before the agent (App\Agent\Guard\ScopeGate): a short call to bulk_model that answers IN or OUT; OUT gets a fixed refusal
     'scope_gate' => ['enabled' => (bool) env('AGENT_SCOPE_GATE', true), 'max_tokens' => 300],
 
@@ -55,6 +59,8 @@ return [
         // model calls (one per round of tool use) in one answer, by level, and wall-clock seconds of the whole answer
         'max_rounds' => ['guest' => 11, 'customer' => 11, 'partner' => 13, 'admin' => 13],
         'max_seconds' => 50,
+        // the administrator's moderation scan reads thousands of reviews through the tool scan_reviews: it may take longer
+        'max_seconds_admin' => 120,
         // consecutive failed statements after which the model is told to give up
         'max_consecutive_errors' => 3,
         // bytes of tool results handed to the model in one answer

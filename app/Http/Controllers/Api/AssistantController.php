@@ -82,7 +82,7 @@ class AssistantController extends Controller
         return response()->stream(function () use ($llm, $meter, $actor, $subject, $history, $message, $locale, $context, $slot, $model, $conversation, $visibility, $recall) {
             // a web request may run the whole answer; the command line (tests) has no limit and must keep none
             if (PHP_SAPI !== 'cli') {
-                @set_time_limit((int) config('agent.llm.max_seconds') + 15);
+                @set_time_limit((int) max(config('agent.llm.max_seconds'), config('agent.llm.max_seconds_admin', 0)) + 15);
             }
             $send = function (string $event, array $payload) {
                 echo "event: {$event}\ndata: ".json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)."\n\n";
