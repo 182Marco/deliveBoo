@@ -67,7 +67,7 @@ final class SqlGuard
         if ($schema === 'pg_catalog' && in_array($name, AllowedFunctions::CATALOG, true) && $d->volatile !== 'v') {
             return;
         }
-        throw new SqlRejected('function', "The function {$d->name} is not allowed.");
+        throw new SqlRejected('function', "The function {$d->name} is not allowed. Use plain columns and aggregates (sum, count, avg, round, string_agg, jsonb_agg, jsonb_build_object, row_to_json are fine).");
     }
 
     // the function behind an operator (textlike behind LIKE): the operator is vetted as a class, but nothing volatile may hide behind it

@@ -22,6 +22,9 @@ use App\Agent\Moderation\ReviewScanner;
  */
 final class AgentRunner
 {
+    /** statements that already succeeded in the current run, by normalised text: asking the same thing twice costs nothing and uses no statement. */
+    private array $answered = [];
+
     public function __construct(private LlmClient $llm, private ?RunSqlTool $sql = null, private ?PromptBuilder $prompt = null, private ?ProposeOrderTool $propose = null, private ?ReportFindingsTool $report = null, private ?ScopeGate $gate = null, private ?ScanReviewsTool $scan = null)
     {
         $this->scan ??= new ScanReviewsTool(new ReviewScanner($llm));
@@ -69,6 +72,7 @@ final class AgentRunner
         $maxSeconds = (int) ($level === Actor::ADMIN ? ($cfg['max_seconds_admin'] ?? $cfg['max_seconds']) : $cfg['max_seconds']);
         $errors = 0;
         $toolBytes = 0;
+        $this->answered = [];
 
         for ($round = 1; $round <= $maxRounds; $round++) {
             if (microtime(true) - $started > $maxSeconds) {
@@ -181,8 +185,19 @@ final class AgentRunner
         if ($toolBytes >= $maxBytes) {
             return ['You already received the maximum amount of data for this answer. Answer now with what you have.', true];
         }
+        // the same statement again (also after a failure): answer from this run, no statement used, no database call
+        $key = is_string($call['input']['sql'] ?? null) ? strtolower(preg_replace('/\s+/', ' ', trim($call['input']['sql'], " \t\n\r;"))) : null;
+        if ($key !== null && isset($this->answered[$key])) {
+            $this->sql->last = null;
+            $this->sql->lastData = null;
+
+            return ['You already ran this exact statement in this answer; the result is above. Use it, or ask something new.', true];
+        }
         $result->sqlCalls++;
         [$content, $isError] = $this->sql->execute($call['input'], $actor, $conversationId);
+        if ($key !== null && ! $isError) {
+            $this->answered[$key] = true;
+        }
         $errors = $isError ? $errors + 1 : 0;
         $toolBytes += strlen($content);
 

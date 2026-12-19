@@ -33,6 +33,8 @@ final class AllowedFunctions
         'jsonb_extract_path', 'jsonb_extract_path_text', 'jsonb_array_elements', 'jsonb_array_elements_text', 'jsonb_each', 'jsonb_each_text', 'jsonb_object_keys',
         'jsonb_array_length', 'jsonb_typeof', 'jsonb_build_object', 'jsonb_build_array', 'to_jsonb', 'json_extract_path', 'json_extract_path_text', 'json_array_elements',
         'json_array_length', 'jsonb_path_query', 'jsonb_path_exists',
+        // building json from rows (stable, no side effects: the row can only contain what the views already give)
+        'row_to_json', 'to_json', 'json_build_object', 'json_build_array', 'json_object_agg',
         // casts (the function behind `x::type`)
         'bool', 'int2', 'int4', 'int8', 'float4', 'float8', 'numeric', 'text', 'varchar', 'bpchar', 'date', 'time', 'timestamp', 'timestamptz', 'interval', 'jsonb', 'json',
         'timetz', 'name',

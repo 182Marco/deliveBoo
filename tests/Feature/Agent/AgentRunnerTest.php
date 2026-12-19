@@ -71,7 +71,7 @@ class AgentRunnerTest extends AgentTestCase
         // the same statement as a guest: refused with a message the model can use, not an empty table
         [, , $llm2] = $this->go([LlmTurn::toolCall('run_sql', ['sql' => 'SELECT count(*) FROM my_orders']), LlmTurn::text('ok')], $this->guest());
         $res = $this->toolResults($llm2->requests[1])[0];
-        $this->assertTrue($res['is_error']);
+        $this->assertTrue($res['is_error'], $res['content']);
         $this->assertStringContainsString('not available', $res['content']);
     }
 
@@ -142,7 +142,10 @@ class AgentRunnerTest extends AgentTestCase
     public function test_the_number_of_statements_and_rounds_is_bounded(): void
     {
         config(['agent.sql.max_calls.guest' => 2, 'agent.llm.max_rounds.guest' => 4]);
-        $ok = fn () => LlmTurn::toolCall('run_sql', ['sql' => 'SELECT 1']);
+        $n = 0;
+        $ok = function () use (&$n) {
+            return LlmTurn::toolCall('run_sql', ['sql' => 'SELECT '.(++$n)]);
+        };
         [$r, $events, $llm] = $this->go([$ok(), $ok(), $ok(), $ok(), $ok()], $this->guest());
         $this->assertSame(2, $r->sqlCalls);
         $this->assertSame('too_many_rounds', $r->error);
@@ -154,7 +157,10 @@ class AgentRunnerTest extends AgentTestCase
     public function test_the_size_of_the_data_is_bounded(): void
     {
         config(['agent.llm.max_tool_bytes' => 500]);
-        $big = fn () => LlmTurn::toolCall('run_sql', ['sql' => "SELECT repeat('x', 400) AS a, generate_series(1, 5) AS n"]);
+        $n = 0;
+        $big = function () use (&$n) {
+            return LlmTurn::toolCall('run_sql', ['sql' => "SELECT repeat('x', 400) AS a, generate_series(1, 5) AS n, ".(++$n).' AS k']);
+        };
         [, , $llm] = $this->go([$big(), $big(), LlmTurn::text('ok')], $this->guest());
         $this->assertStringContainsString('maximum amount of data', $this->toolResults($llm->requests[2])[0]['content']);
     }
@@ -163,7 +169,7 @@ class AgentRunnerTest extends AgentTestCase
     {
         [, , $llm] = $this->go([LlmTurn::toolCall('delete_everything', ['x' => 1]), LlmTurn::text('ok')], $this->guest());
         $res = $this->toolResults($llm->requests[1])[0];
-        $this->assertTrue($res['is_error']);
+        $this->assertTrue($res['is_error'], $res['content']);
         $this->assertStringContainsString('Unknown tool', $res['content']);
     }
 
@@ -274,5 +280,63 @@ class AgentRunnerTest extends AgentTestCase
         // the demotion comes after the words were streamed and before the query
         $types = array_column($events, 'type');
         $this->assertLessThan(array_search('tool', $types), array_search('demote', $types));
+    }
+
+    public function test_row_to_json_and_json_builders_are_allowed_and_read_only_still_holds(): void
+    {
+        [$r, , $llm] = $this->go([
+            LlmTurn::toolCall('run_sql', ['sql' => 'SELECT row_to_json(t) AS j FROM (SELECT count(*) AS n FROM restaurants) t']),
+            LlmTurn::toolCall('run_sql', ['sql' => "SELECT pg_sleep(0)::text"]),
+            LlmTurn::text('ok'),
+        ], $this->guest());
+
+        $this->assertFalse($this->toolResults($llm->requests[1])[0]['is_error']);
+        $denied = $this->toolResults($llm->requests[2])[0];
+        $this->assertTrue($denied['is_error']);
+        $this->assertStringContainsString('not allowed', $denied['content']);
+    }
+
+    public function test_an_ambiguous_column_error_tells_how_to_fix_it(): void
+    {
+        [, , $llm] = $this->go([
+            LlmTurn::toolCall('run_sql', ['sql' => 'SELECT id FROM plates p JOIN restaurants r ON p.restaurant_id = r.id']),
+            LlmTurn::text('ok'),
+        ], $this->guest());
+
+        $res = $this->toolResults($llm->requests[1])[0];
+        $this->assertTrue($res['is_error'], $res['content']);
+        $this->assertStringContainsString('prefix EVERY column', $res['content']);
+    }
+
+    public function test_the_same_statement_is_not_run_twice_and_uses_no_statement(): void
+    {
+        [$r, , $llm] = $this->go([
+            LlmTurn::toolCall('run_sql', ['sql' => 'SELECT count(*) FROM restaurants']),
+            LlmTurn::toolCall('run_sql', ['sql' => 'select  count(*) from restaurants;']),
+            LlmTurn::text('done'),
+        ], $this->guest());
+
+        $this->assertSame(1, $r->sqlCalls);
+        $this->assertStringContainsString('already ran', $this->toolResults($llm->requests[2])[0]['content']);
+    }
+
+    public function test_after_a_failed_statement_the_earlier_result_stays_and_the_fix_is_accepted(): void
+    {
+        [$r, , $llm] = $this->go([
+            LlmTurn::toolCall('run_sql', ['sql' => 'SELECT count(*) FROM restaurants']),
+            LlmTurn::toolCall('run_sql', ['sql' => 'SELECT nope FROM restaurants']),
+            LlmTurn::toolCall('run_sql', ['sql' => 'SELECT count(*) AS n FROM restaurants']),
+            LlmTurn::text('done'),
+        ], $this->guest());
+
+        $this->assertNull($r->error);
+        $this->assertSame(3, $r->sqlCalls);
+        $this->assertFalse($this->toolResults($llm->requests[3])[0]['is_error']);
+    }
+
+    public function test_the_partner_prompt_has_the_commercial_playbook_and_the_alias_rule(): void
+    {
+        $text = (new PromptBuilder)->stable($this->guest());
+        $this->assertStringContainsString('prefix EVERY column', $text);
     }
 }

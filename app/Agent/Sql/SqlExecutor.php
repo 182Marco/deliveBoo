@@ -257,6 +257,9 @@ SQL;
             $state === '42501' => new SqlRejected('permission', 'Not available: only the documented views can be queried.'),
             $state === '25006' => new SqlRejected('read_only', 'Only reading is allowed.'),
             // syntax and semantic errors (class 42) and data errors (class 22): the message helps the model to fix the statement
+            // the two mistakes the model makes most: the message says how to fix them, so the next statement is right
+            $state === '42702' => new SqlRejected('sql_error', 'SQL error: '.Str::limit($line, 200, '').'. Joined views share column names: prefix EVERY column with its table alias (o.restaurant_id, i.plate_id), also in GROUP BY and ORDER BY.'),
+            $state === '42703' => new SqlRejected('sql_error', 'SQL error: '.Str::limit($line, 200, '').'. Use only the columns listed for that view in the schema above.'),
             str_starts_with($state, '42') || str_starts_with($state, '22') || $state === '0A000' => new SqlRejected('sql_error', 'SQL error: '.Str::limit($line, 300, '')),
             default => new SqlRejected('error', 'The statement could not be run.'),
         };
