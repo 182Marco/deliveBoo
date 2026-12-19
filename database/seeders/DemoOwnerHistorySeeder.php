@@ -207,7 +207,7 @@ class DemoOwnerHistorySeeder extends Seeder
         if (! $profile || ! $owner) {
             return;
         }
-        $this->raisePrices();
+        self::raisePrices();
         $restaurants = self::restaurants();
         if (! $restaurants) {
             return;
@@ -249,7 +249,8 @@ class DemoOwnerHistorySeeder extends Seeder
     ];
     public const DRINK_MAX = 7.5;
 
-    private function raisePrices(): void
+    /** once, and before anybody orders from the group (Mario's history too): rounded up to half a franc, so the average is never below the target and a second call changes nothing */
+    public static function raisePrices(): void
     {
         $owner = User::where('email', CatalogPlan::ROMITI)->value('id');
         foreach (DB::table('restaurants')->where('user_id', $owner)->orderBy('id')->get(['id', 'segment']) as $row) {
@@ -267,7 +268,7 @@ class DemoOwnerHistorySeeder extends Seeder
             $factor = $target / $mean;
             foreach ($plates as $p) {
                 $drink = in_array($p->course, OrderHistorySeeder::DRINK_COURSES, true);
-                $price = round(round($p->price * $factor, 6) * 2) / 2;
+                $price = ceil(round($p->price * $factor, 6) * 2) / 2;
                 DB::table('plates')->where('id', $p->id)->update(['price' => $drink ? min(self::DRINK_MAX, max($price, $p->price)) : max($price, $p->price)]);
             }
         }

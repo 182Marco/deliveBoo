@@ -138,6 +138,8 @@ class CustomerProfilesSeeder extends Seeder
         if (! $mario || $mario->role !== User::CUSTOMER || $mario->orders()->exists()) {
             return;
         }
+        // the group's prices go up before he orders from it (DemoOwnerHistorySeeder does it too, later, and then changes nothing)
+        DemoOwnerHistorySeeder::raisePrices();
         $places = self::places();
         if (! $places['lunch'] || ! $places['dinner']) {
             throw new \RuntimeException('CustomerProfilesSeeder: no restaurants with a menu, run CatalogRestaurantsSeeder and MenusSeeder first.');
