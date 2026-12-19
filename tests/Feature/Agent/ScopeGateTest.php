@@ -6,10 +6,10 @@ use App\Agent\AgentRunner;
 use App\Agent\Guard\ScopeGate;
 use App\Agent\Llm\FakeLlmClient;
 use App\Agent\Llm\LlmTurn;
-use Tests\TestCase;
+
 
 /** The filter before the agent: only a clear OUT stops a question; the agent never runs for it. Scripted model, no network. */
-class ScopeGateTest extends TestCase
+class ScopeGateTest extends AgentTestCase
 {
     private function go(array $gateScript, array $agentScript, string $message): array
     {

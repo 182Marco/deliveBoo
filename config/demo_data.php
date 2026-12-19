@@ -16,6 +16,9 @@ return [
     // whole months of history, the install month included: installed on 2026-11-23 → epoch 2024-01-01
     'history_months' => 35,
 
+    // the orders of the restaurants that are not the demo owner's are kept this many days (the seeded window is seeding.others_window_days)
+    'others_keep_days' => 100,
+
     // demo detail kept for this many whole months, older months only as monthly aggregates (§9.12)
     'retention_months' => 36,
 

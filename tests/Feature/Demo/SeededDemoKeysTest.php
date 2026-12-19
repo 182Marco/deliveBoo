@@ -51,7 +51,7 @@ class SeededDemoKeysTest extends TestCase
     public function testSeededHistoryEndsOnTheInstallDay()
     {
         $this->assertSame('2026-11-23', SeedTime::asOf());
-        $this->assertSame('2025-01-01', OrderHistorySeeder::from());
+        $this->assertSame('2026-08-23', OrderHistorySeeder::from());
         $this->assertSame('2026-11-21', OrderHistorySeeder::to());
         $this->assertSame('2026-09-01', DemoOwnerHistorySeeder::from(['months' => 3]));
         $this->assertSame('2024-01-01', DemoOwnerHistorySeeder::from(['months' => 35]));

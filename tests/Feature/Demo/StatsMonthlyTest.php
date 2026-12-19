@@ -28,7 +28,7 @@ class StatsMonthlyTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['demo_data.refresh' => true]);
+        config(['demo_data.refresh' => true, 'demo_data.others_keep_days' => 100000]);   // the sliding window of the other restaurants has its own test (DemoPruneOthersTest)
         DemoState::put('install', ['status' => DemoGuard::INSTALLED, 'mode' => 'install', 'profile' => 'test', 'epoch' => '2024-01-01', 'as_of' => '2026-11-23']);
     }
 
@@ -152,7 +152,9 @@ class StatsMonthlyTest extends TestCase
         $this->assertSame(0, DB::table('stats_monthly')->where('status', MonthlyStats::OPEN)->where('month', '<', '2026-10')->count());
         $this->assertSame('2026-10-01', Archive::boundary()->toDateString());
         $this->assertSame(0, $prunable());
-        $this->assertEquals($before, $read());
+        // money is summed in a different order by the detail and by the archive: equal to the cent, not to the last bit of a float
+        $cents = function ($v) use (&$cents) { return is_array($v) ? array_map($cents, $v) : (is_float($v) ? round($v, 2) : $v); };
+        $this->assertEquals($cents($before), $cents($read()));
         $this->assertTrue(Archive::covers($periods['group']));
         $this->assertFalse(Archive::covers(Period::make('2026-10-01', '2027-03-01')));
     }

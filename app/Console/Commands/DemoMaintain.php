@@ -155,6 +155,15 @@ class DemoMaintain extends Command
         $command->line(sprintf('  pruning     %d months, %d orders, %d lines, %d reviews%s', $pruned['months'], $pruned['orders'],
             $pruned['lines'], $pruned['reviews'], $pruned['finished'] ? '' : ' (time limit: continues next run)'));
 
+        // 4a. the orders of the other restaurants only keep the last days
+        $others = Pruning::others($deadline, $dryRun);
+        $counts['pruned_orders'] += $others['orders'];
+        $counts['pruned_lines'] += $others['lines'];
+        $counts['pruned_reviews'] += $others['reviews'];
+        $command->line(sprintf('  others      %d orders, %d lines, %d reviews outside the %d-day window%s', $others['orders'], $others['lines'],
+            $others['reviews'], config('demo_data.others_keep_days', 100), $others['finished'] ? '' : ' (time limit: continues next run)'));
+        $pruned['orders'] += $others['orders'];
+
         // 4b. results of the campaigns kept as aggregates; the ended ones with no use left in detail are removed
         [$campaignRows, $campaignsRemoved] = \App\Demo\Campaigns::archive(\Carbon\CarbonImmutable::now(), $dryRun);
         $counts['campaigns_archived'] = $campaignRows;

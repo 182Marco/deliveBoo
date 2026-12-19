@@ -41,8 +41,16 @@ class DemoOwnerHistorySeeder extends Seeder
     /** the last day of the history: the install day */
     public static function to(): string
     {
-        return SeedTime::asOf();
+        return self::asOf();
     }
+
+    /** the install day, read once while a run is going (every call would otherwise ask the database: thousands of times per history) */
+    private static function asOf(): string
+    {
+        return self::$asOfNow ?? SeedTime::asOf();
+    }
+
+    private static ?string $asOfNow = null;
 
     /** the first day of the history: first day of the first of the profile's months */
     public static function from(array $profile): string
@@ -85,15 +93,12 @@ class DemoOwnerHistorySeeder extends Seeder
     // decline = [from, factor at the end] · price_rise = [from, factor] · weak_dish: one dish disappoints
     // topics = [from, topics]: what the unhappy customers talk about from that date
     private const START = 1000;
+    // The group has four restaurants (config/seeding.php romiti_new): three historic ones and a trattoria. A key ending in * matches a brand.
     private const STORIES = [
-        'the garage' => ['growth' => 1.75, 'quality' => [[self::START, 3.7], [20, 4.45]]],
-        'Burger Station Seefeld' => ['growth' => 1.9, 'quality' => [[self::START, 4.55]]],
-        'Burger Station Opfikon Glattbrugg' => ['late' => [11, 9, 22, 48]],
-        'Da Gennarino Oberwinterthur' => ['decline' => [10, 0.62], 'quality' => [[self::START, 4.25], [10, 3.55]], 'topics' => [10, ['portion', 'food']]],
-        'Trattoria da Nives Enge' => ['price_rise' => [8, 1.14], 'decline' => [8, 0.85], 'topics' => [8, ['value']]],
-        'Sakura Sushi Express Gfenn' => ['weak_dish' => true],
-        'Aloha Poke Uster' => ['growth' => 1.2],
-        'Atelier Sale e Brace' => ['growth' => 1.3, 'quality' => [[self::START, 4.7]]],
+        'the garage' => ['growth' => 1.25, 'quality' => [[self::START, 3.7], [20, 4.45]]],
+        'Burger King' => ['late' => [11, 9, 22, 48]],
+        "Mc Donald's" => ['price_rise' => [8, 1.12], 'growth' => 1.25],
+        'Da Gennarino*' => ['decline' => [10, 0.72], 'quality' => [[self::START, 4.25], [10, 3.6]], 'topics' => [10, ['portion', 'food']]],
     ];
 
     private static ?array $stories = null;
@@ -101,11 +106,11 @@ class DemoOwnerHistorySeeder extends Seeder
     /** STORIES with dates (YYYY-MM-DD) computed from the install day */
     private static function stories(): array
     {
-        if (self::$stories !== null && (self::$stories['_as_of'] ?? null) === SeedTime::asOf()) {
+        if (self::$stories !== null && (self::$stories['_as_of'] ?? null) === self::asOf()) {
             return self::$stories;
         }
         $date = fn (int $n) => $n === self::START ? '1970-01-01' : SeedTime::monthsBefore($n);
-        $out = ['_as_of' => SeedTime::asOf()];
+        $out = ['_as_of' => self::asOf()];
         foreach (self::STORIES as $name => $story) {
             foreach ($story['quality'] ?? [] as $i => [$from, $q]) {
                 $story['quality'][$i] = [$date($from), $q];
@@ -127,7 +132,48 @@ class DemoOwnerHistorySeeder extends Seeder
 
     public static function story(string $name): array
     {
-        return self::stories()[$name] ?? [];
+        $stories = self::stories();
+        if (isset($stories[$name])) {
+            return $stories[$name];
+        }
+        foreach ($stories as $key => $story) {
+            if (is_string($key) && str_ends_with($key, '*') && str_starts_with($name, substr($key, 0, -1))) {
+                return $story;
+            }
+        }
+
+        return [];
+    }
+
+    /**
+     * Revenue the restaurant makes on one day, EUR (before the cancelled and failed orders): a level of its own, the weekday, the season,
+     * growth over the years, its story, and a daily noise with a few exceptional days, always between the profile's min and max.
+     * Pure function of the name and the date (and of `$t`, how far in the history the day is, 0..1; after the install day 1):
+     * the history and App\Demo\Continuation both ask it, so the days written later look like the ones written at install.
+     *
+     * @param  array{base: float, min: float, max: float, scale: float}  $cfg
+     */
+    public static function dayRevenue(string $name, array $story, string $date, float $t, array $cfg, bool $open = true, ?int $to = null): float
+    {
+        if (! $open) {
+            return 0.0;
+        }
+        $ts = self::ts($date);
+        $month = (int) gmdate('n', $ts);
+        $rng = new Rng("rev-day:{$name}:{$date}");
+        $level = (new Rng("rev-level:{$name}"))->between(0.8, 1.2);
+        $growth = $story['growth'] ?? (new Rng("rev-growth:{$name}"))->between(1.08, 1.3);
+        $season = self::SEASONS[self::BRAND_SEASON[self::brand($name)] ?? 'default'][$month];
+        $z = ($rng->float() + $rng->float() + $rng->float() + $rng->float() - 2) / 0.577;
+        $noise = max(0.55, min(1.7, exp(0.28 * $z)));
+        $event = $rng->chance(0.05) ? 1.45 : ($rng->chance(0.04) ? 0.55 : 1.0);
+        $special = match (gmdate('m-d', $ts)) { '12-24' => 0.7, '12-25' => 0.75, '12-31' => 1.4, '01-01' => 1.3, '02-14' => 1.25, default => 1.0 };
+        $late = self::inPeriod($story['late'] ?? null, $ts) ? 0.82 : 1.0;
+        $value = $cfg['base'] * $level * (0.9 + ($growth - 0.9) * max(0.0, min(1.0, $t))) * $season
+            * (self::WEEKDAYS[(int) gmdate('w', $ts)] / 1.057) * $noise * $event * $special * $late
+            * self::declineFactor($story['decline'] ?? null, $ts, $to ?? self::ts(self::to()) + 86399);
+
+        return round(max($cfg['min'], min($cfg['max'], $value)) * $cfg['scale'], 2);
     }
 
     // customers
@@ -146,11 +192,22 @@ class DemoOwnerHistorySeeder extends Seeder
 
     public function run(): void
     {
+        self::$asOfNow = SeedTime::asOf();
+        try {
+            $this->history();
+        } finally {
+            self::$asOfNow = null;
+        }
+    }
+
+    private function history(): void
+    {
         $profile = CatalogPlan::profile()['owner_history'] ?? null;
         $owner = User::where('email', CatalogPlan::ROMITI)->first();
         if (! $profile || ! $owner) {
             return;
         }
+        $this->raisePrices();
         $restaurants = self::restaurants();
         if (! $restaurants) {
             return;
@@ -182,6 +239,36 @@ class DemoOwnerHistorySeeder extends Seeder
             DB::transaction(function () use ($r, $k, $profile, $from, $to, $userIds, $writer) {
                 $this->write($r, $k, $profile, $from, $to, $userIds, $writer);
             });
+        }
+    }
+
+    // average price of a dish (without drinks) of the group's restaurants in Zurich, by segment: the menus of the historic burger places cost a few
+    // francs, so their prices go up once, before their history is written (a restaurant that already has its history is never touched again)
+    public const PRICE_TARGET = [
+        'fast_food' => 15.0, 'street_food' => 14.0, 'budget' => 16.0, 'ethnic' => 18.0, 'trattoria' => 24.0, 'traditional' => 22.0, 'premium' => 32.0,
+    ];
+    public const DRINK_MAX = 7.5;
+
+    private function raisePrices(): void
+    {
+        $owner = User::where('email', CatalogPlan::ROMITI)->value('id');
+        foreach (DB::table('restaurants')->where('user_id', $owner)->orderBy('id')->get(['id', 'segment']) as $row) {
+            $target = self::PRICE_TARGET[$row->segment] ?? null;
+            if ($target === null || DB::table('orders')->where('restaurant_id', $row->id)->where('transaction_id', 'like', self::TX_PREFIX.'%')->exists()) {
+                continue;
+            }
+            $plates = DB::table('plates')->where('restaurant_id', $row->id)->whereNull('deleted_at')->get(['id', 'price', 'course']);
+            $food = $plates->reject(fn ($p) => in_array($p->course, OrderHistorySeeder::DRINK_COURSES, true));
+            $mean = $food->avg('price');
+            if (! $mean || $mean >= $target) {
+                continue;
+            }
+            $factor = $target / $mean;
+            foreach ($plates as $p) {
+                $drink = in_array($p->course, OrderHistorySeeder::DRINK_COURSES, true);
+                $price = round($p->price * $factor * 2) / 2;
+                DB::table('plates')->where('id', $p->id)->update(['price' => $drink ? min(self::DRINK_MAX, max($price, $p->price)) : max($price, $p->price)]);
+            }
         }
     }
 
@@ -339,10 +426,8 @@ class DemoOwnerHistorySeeder extends Seeder
     {
         $rng = new Rng("hub:{$r['name']}");
         $story = self::story($r['name']);
-        $season = self::SEASONS[self::BRAND_SEASON[self::brand($r['name'])] ?? 'default'];
         $fine = in_array($r['segment'], ['premium', 'fine_dining', 'starred'], true);
-        $base = (self::BASE[$r['segment']] ?? 110) * $profile['scale'] * $rng->between(0.9, 1.15);
-        $growth = $story['growth'] ?? $rng->between(1.25, 1.6);
+        $revenue = $profile['daily_revenue'];
 
         [$food, $drinks, $popularity, $star, $weak] = self::menuPlan($r, $story);
         $zone = $this->zones[$r['city']];
@@ -357,11 +442,16 @@ class DemoOwnerHistorySeeder extends Seeder
             $t = ($start - $from) / max(1, $to - $from);
 
             $late = self::inPeriod($story['late'] ?? null, $start);
-            $volume = $base * (1 + ($growth - 1) * $t) * $season[$m] * $rng->between(0.93, 1.07)
-                * self::declineFactor($story['decline'] ?? null, $start, $to)
-                * ($late ? 0.82 : 1.0);
-            $floor = $profile['min_monthly'] + $rng->int(0, (int) ceil($profile['min_monthly'] * 0.12));
-            $count = (int) round(max($floor, $volume) * $days / $daysInMonth);
+            // the revenue wanted every day (min..max, very different from one day to the next): orders are added until it is reached.
+            // Failed and cancelled orders bring nothing, so the target is raised by their share
+            $targets = [];
+            for ($d = 1; $d <= $days; $d++) {
+                $dayTs = gmmktime(0, 0, 0, $m, $d, $y);
+                $target = self::dayRevenue($r['name'], $story, gmdate('Y-m-d', $dayTs), ($dayTs - $from) / max(1, $to - $from), $revenue, ! empty($r['hours'][self::hoursDay($dayTs)]), $to);
+                if ($target > 0) {
+                    $targets[$d] = $target * 1.07;
+                }
+            }
 
             // customers leave (more of them during a crisis), the others stay active
             foreach ($active as $key => $w) {
@@ -376,73 +466,83 @@ class DemoOwnerHistorySeeder extends Seeder
             // dishes of the season
             $available = array_values(array_filter($food, fn ($i) => self::inSeason($r['menu'][$i], $m))) ?: $food;
             $availableCum = self::cumulative(array_map(fn ($i) => $popularity[$i], $available));
-            $dayCum = self::cumulative(array_map(fn ($d) => self::dayWeight($r, $y, $m, $d, $fine), range(1, $days)));
-            if ($dayCum[count($dayCum) - 1] <= 0) {
-                $dayCum = range(1, $days);
-            }
 
             $orders = [];
-            for ($n = 0; $n < $count; $n++) {
-                // the customer: a returning one, or somebody new for this place
-                if ($activeKeys && $rng->chance($returning)) {
-                    $key = $activeKeys[self::draw($rng, $activeCum)];
-                } else {
-                    $key = null;
-                    for ($try = 0; $try < 25 && $key === null; $try++) {
-                        $candidate = "{$r['city']}#" . $rng->int(0, $zone - 1);
-                        $key = isset($seen[$candidate]) ? null : $candidate;
+            foreach ($targets as $day => $target) {
+                $sum = 0.0;
+                for ($n = 0; $n < 400; $n++) {
+                    // the customer: a returning one, or somebody new for this place
+                    if ($activeKeys && $rng->chance($returning)) {
+                        $key = $activeKeys[self::draw($rng, $activeCum)];
+                    } else {
+                        $key = null;
+                        for ($try = 0; $try < 25 && $key === null; $try++) {
+                            $candidate = "{$r['city']}#" . $rng->int(0, $zone - 1);
+                            $key = isset($seen[$candidate]) ? null : $candidate;
+                        }
+                        $key ??= "{$r['city']}#" . $rng->int(0, $zone - 1);
+                        if (! isset($seen[$key])) {
+                            $seen[$key] = $available[self::draw($rng, $availableCum)];
+                            $active[$key] = $this->customer($key)['weight'];
+                        }
                     }
-                    $key ??= "{$r['city']}#" . $rng->int(0, $zone - 1);
-                    if (! isset($seen[$key])) {
-                        $seen[$key] = $available[self::draw($rng, $availableCum)];
-                        $active[$key] = $this->customer($key)['weight'];
+
+                    // when: a day of the month and a time inside the opening hours
+                    $dayStart = gmmktime(0, 0, 0, $m, $day, $y);
+                    $minute = self::orderMinute($rng, $r['hours'][self::hoursDay($dayStart)] ?? [[660, 1380]]);
+                    $ts = $dayStart + $minute * 60 + $rng->int(0, 59);
+                    if ($ts > $to) {
+                        $ts = $to - $rng->int(600, 7200);
+                    }
+
+                    // what: one to four dishes (the favourite one again, often), sometimes drinks
+                    $lines = [];
+                    $dishes = $fine ? $rng->int(2, 4) : (int) self::draw($rng, [0.45, 0.8, 0.95, 1.0]) + 1;
+                    if (isset($seen[$key]) && in_array($seen[$key], $available, true) && $rng->chance(0.55)) {
+                        $lines[$seen[$key]] = $fine ? 2 : ($rng->chance(0.8) ? 1 : 2);
+                    }
+                    for ($try = 0; count($lines) < $dishes && $try < 12; $try++) {
+                        $i = $available[self::draw($rng, $availableCum)];
+                        $lines[$i] ??= $fine && $rng->chance(0.6) ? 2 : ($rng->chance(0.78) ? 1 : $rng->int(2, 3));
+                    }
+                    if ($drinks && $rng->chance($fine ? 0.8 : 0.45)) {
+                        $i = $rng->pick($drinks);
+                        $lines[$i] ??= $rng->int(1, 2);
+                    }
+
+                    // delivery: preparation and ride, longer on busy evenings and during a crisis
+                    $busy = in_array((int) gmdate('w', $ts), [5, 6], true) && $minute >= 1110 && $minute <= 1230;
+                    $ride = $rng->int(10, 26) + ($busy ? $rng->int(0, 10) : 0) + ($late ? $rng->int($story['late'][2], $story['late'][3]) : 0);
+                    $x = $rng->float();
+                    [$status, $fulfillment] = match (true) {
+                        $x < 0.025 => [Order::FAILED, null],
+                        $x < ($late ? 0.09 : 0.04) => [Order::PAID, Order::CANCELLED],
+                        $ts > $to - 4 * 3600 => [Order::PAID, $rng->pick([Order::RECEIVED, Order::PREPARING, Order::OUT_FOR_DELIVERY])],
+                        default => [Order::PAID, Order::DELIVERED],
+                    };
+                    $value = 0.0;
+                    foreach ($lines as $i => $quantity) {
+                        $value += $quantity * self::pricePaid((float) $r['menu'][$i]->price, $ts, $story['price_rise'] ?? null);
+                    }
+                    // an order that would take the day further from its revenue than it is now is not placed (the first one always is)
+                    if ($n > 0 && $sum + $value / 2 > $target) {
+                        break;
+                    }
+                    $sum += $value;
+                    $orders[] = [
+                        'ts' => $ts,
+                        'customer' => $key,
+                        'lines' => $lines,
+                        'status' => $status,
+                        'fulfillment' => $fulfillment,
+                        'minutes' => $r['prep'] + $ride,
+                        'late' => $ride - 26,
+                        'error' => $status === Order::FAILED ? $rng->pick(self::PAYMENT_ERRORS) : null,
+                    ];
+                    if ($sum >= $target) {
+                        break;
                     }
                 }
-
-                // when: a day of the month and a time inside the opening hours
-                $day = self::draw($rng, $dayCum) + 1;
-                $dayStart = gmmktime(0, 0, 0, $m, $day, $y);
-                $minute = self::orderMinute($rng, $r['hours'][self::hoursDay($dayStart)] ?? [[660, 1380]]);
-                $ts = $dayStart + $minute * 60 + $rng->int(0, 59);
-                if ($ts > $to) {
-                    $ts = $to - $rng->int(600, 7200);
-                }
-
-                // what: one to four dishes (the favourite one again, often), sometimes drinks
-                $lines = [];
-                $dishes = $fine ? $rng->int(2, 4) : (int) self::draw($rng, [0.45, 0.8, 0.95, 1.0]) + 1;
-                if (isset($seen[$key]) && in_array($seen[$key], $available, true) && $rng->chance(0.55)) {
-                    $lines[$seen[$key]] = $fine ? 2 : ($rng->chance(0.8) ? 1 : 2);
-                }
-                for ($try = 0; count($lines) < $dishes && $try < 12; $try++) {
-                    $i = $available[self::draw($rng, $availableCum)];
-                    $lines[$i] ??= $fine && $rng->chance(0.6) ? 2 : ($rng->chance(0.78) ? 1 : $rng->int(2, 3));
-                }
-                if ($drinks && $rng->chance($fine ? 0.8 : 0.45)) {
-                    $i = $rng->pick($drinks);
-                    $lines[$i] ??= $rng->int(1, 2);
-                }
-
-                // delivery: preparation and ride, longer on busy evenings and during a crisis
-                $busy = in_array((int) gmdate('w', $ts), [5, 6], true) && $minute >= 1110 && $minute <= 1230;
-                $ride = $rng->int(10, 26) + ($busy ? $rng->int(0, 10) : 0) + ($late ? $rng->int($story['late'][2], $story['late'][3]) : 0);
-                $x = $rng->float();
-                [$status, $fulfillment] = match (true) {
-                    $x < 0.025 => [Order::FAILED, null],
-                    $x < ($late ? 0.09 : 0.04) => [Order::PAID, Order::CANCELLED],
-                    $ts > $to - 4 * 3600 => [Order::PAID, $rng->pick([Order::RECEIVED, Order::PREPARING, Order::OUT_FOR_DELIVERY])],
-                    default => [Order::PAID, Order::DELIVERED],
-                };
-                $orders[] = [
-                    'ts' => $ts,
-                    'customer' => $key,
-                    'lines' => $lines,
-                    'status' => $status,
-                    'fulfillment' => $fulfillment,
-                    'minutes' => $r['prep'] + $ride,
-                    'late' => $ride - 26,
-                    'error' => $status === Order::FAILED ? $rng->pick(self::PAYMENT_ERRORS) : null,
-                ];
             }
             usort($orders, fn ($a, $b) => $a['ts'] <=> $b['ts']);
             foreach ($orders as $o) {
@@ -663,33 +763,13 @@ class DemoOwnerHistorySeeder extends Seeder
 
     private static function pricePaid(float $price, int $ts, ?array $rise): float
     {
-        $yearsBefore = (int) substr(SeedTime::asOf(), 0, 4) - (int) gmdate('Y', $ts);
+        $yearsBefore = (int) substr(self::asOf(), 0, 4) - (int) gmdate('Y', $ts);
         $factor = $yearsBefore <= 0 ? 1.0 : self::PRICE_YEARS[min($yearsBefore, max(array_keys(self::PRICE_YEARS)))];
         if ($rise && $ts < self::ts($rise[0])) {
             $factor /= $rise[1];
         }
 
         return $factor === 1.0 ? $price : max(0.5, round($price * $factor * 10) / 10);
-    }
-
-    private static function dayWeight(array $r, int $y, int $m, int $d, bool $fine): float
-    {
-        $dayStart = gmmktime(0, 0, 0, $m, $d, $y);
-        $weekday = (int) gmdate('w', $dayStart);
-        if (empty($r['hours'][self::hoursDay($dayStart)])) {
-            return 0.0;
-        }
-        $w = self::WEEKDAYS[$weekday];
-        $special = match (sprintf('%02d-%02d', $m, $d)) {
-            '12-24' => $fine ? 3.0 : 0.6,
-            '12-25' => $fine ? 1.5 : 0.7,
-            '12-31' => $fine ? 3.5 : 1.4,
-            '01-01' => 1.5,
-            '02-14' => $fine ? 3.0 : 1.3,
-            default => 1.0,
-        };
-
-        return $w * $special;
     }
 
     // index of opening_hours.weekday (Monday = 0 … Sunday = 6) of a timestamp
@@ -730,7 +810,7 @@ class DemoOwnerHistorySeeder extends Seeder
         if (! $decline || $ts < self::ts($decline[0])) {
             return 1.0;
         }
-        $t = ($ts - self::ts($decline[0])) / max(1, $to - self::ts($decline[0]));
+        $t = max(0.0, min(1.0, ($ts - self::ts($decline[0])) / max(1, $to - self::ts($decline[0]))));
 
         return 1 + ($decline[1] - 1) * $t;
     }

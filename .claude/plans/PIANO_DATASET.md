@@ -285,3 +285,10 @@ Mantengo i nomi di classe attuali (`UsersTableSeeder`…), quindi `db:seed --cla
 ## Recensioni (2026-11-24)
 I voti anonimi (`rates`, ~19.300 righe tutte con la stessa data) sono diventati la tabella `reviews` legata agli ordini: `ReviewsSeeder` al posto di `RatesTableSeeder` e `RatingsSeeder`. Dataset full: 3.734 recensioni (1★ 100, 2★ 312, 3★ 1.120, 4★ 1.468, 5★ 734), 1.496 con testo, ~250 risposte, 248 ristoranti con voto (i 10 storici senza ordini di clienti registrati restano «New on Foodsy»), 28 recensioni inappropriate (7 per categoria, 28 ristoranti diversi, 4 sui locali del ristoratore demo), tutte visibili. Il cliente demo ha l'ordine consegnato più recente senza recensione e il secondo con recensione e risposta. Dettagli e stato: `.claude/plans/PIANO_RECENSIONI.md`.
 
+
+## 2026-12-19 – dati demo più ricchi, DB più piccolo
+- Romiti: 4 locali (`romiti_new` 1, `romiti_first` Da Gennarino), fatturato giornaliero da `DemoOwnerHistorySeeder::dayRevenue()` (150–400 € con forte variazione; cancellati e falliti abbassano i giorni), ordini aggiunti finché si raggiunge il fatturato del giorno (stessa regola in `Continuation`); listini alzati una volta (`raisePrices`, prezzi di Zurigo).
+- Mario Rossi: ~1,3–1,5 ordini al giorno per 34 mesi (`mario_months`), una cena su tre da un locale adottato di Romiti; i suoi ordini nei locali Romiti li scrive solo `marioDay` (esclusi dalla memoria dei clienti di ritorno, altrimenti una corsa unica e corse orarie divergevano).
+- Altri utenti: solo gli ultimi 90 giorni (`others_window_days`), `Pruning::others` toglie ogni settimana ciò che esce (`others_keep_days` 100); `new_owners` invariato (il catalogo usa tutti i concetti), `customers` 500.
+- DB demo già installati: `php artisan foodsy:demo:reshape` (a secco) poi `--apply`.
+- Misure full seed: ~37k ordini, 87 MB.

@@ -135,7 +135,7 @@ const HISTORY_TURNS = 20;
 let messageSeq = 0;
 
 const createAssistantActions = () => ({
-    // the saved chats of a signed-in account, once per opening (guests and demo accounts simply have none)
+    // the saved chats of a signed-in account, once per opening (guests simply have none)
     loadAssistantChats: async ({ state, commit }) => {
         if ("user" in state && !state.user) return;
         try {

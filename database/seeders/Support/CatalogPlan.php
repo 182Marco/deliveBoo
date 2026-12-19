@@ -9,7 +9,7 @@ final class CatalogPlan
 {
     public const ROMITI = 'restaurant_owner@foodsy.test';
 
-    // the restaurant group of the demo account: brand => branches (30 in all, full profile)
+    // the restaurant group of the demo account: brand => branches (30 in all; the profiles take the first `romiti_new`, after the brands of the profile's `romiti_first`)
     public const ROMITI_BRANDS = [
         'Burger Station' => 8, 'Da Gennarino' => 6, 'Aloha Poke' => 6,
         'Trattoria da Nives' => 5, 'Sakura Sushi Express' => 4, 'Atelier Sale e Brace' => 1,
@@ -109,7 +109,11 @@ final class CatalogPlan
         // the demo account gets its own group (its historic restaurants are untouched)
         $romiti = ['email' => self::ROMITI, 'existing' => true, 'restaurants' => []];
         $quota = $profile['romiti_new'];
-        foreach (self::ROMITI_BRANDS as $concept => $branches) {
+        $brands = self::ROMITI_BRANDS;
+        foreach (array_reverse((array) ($profile['romiti_first'] ?? [])) as $first) {
+            $brands = [$first => $brands[$first]] + $brands;
+        }
+        foreach ($brands as $concept => $branches) {
             $take = min($branches, $quota);
             if ($take <= 0) {
                 break;

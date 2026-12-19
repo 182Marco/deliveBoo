@@ -15,35 +15,45 @@ return [
     // password of every registered synthetic customer (CustomerProfilesSeeder)
     'customer_password' => env('SEED_CUSTOMER_PASSWORD', 'foodsy-demo'),
 
+    // the orders of the restaurants that are not the demo owner's (and of the generated customers) only cover the last days: few, recent, and
+    // moved forward (and deleted behind) by foodsy:cron. The demo owner's group and the demo customer keep their long history.
+    'others_window_days' => 90,
+
     'profiles' => [
         'full' => [
             'new_owners' => 48,
-            'romiti_new' => 30,
+            'romiti_new' => 1,
+            // the group of the demo restaurateur: three historic restaurants and one trattoria
+            'romiti_first' => ['Da Gennarino'],
             'menu_min' => null,
             'menu_max' => null,
             'orders_scale' => 1.0,
-            'customers' => 1500,
+            'customers' => 500,
             // the most frequent synthetic customers that get an account (CustomerProfilesSeeder)
-            'registered_customers' => 300,
-            // Mario Rossi's history: probability of a lunch or dinner order on a day (1.0 = about 250 orders)
+            'registered_customers' => 150,
+            // Mario Rossi's history: multiplier of the chance of a lunch or dinner order on a day (1.0 = about 1.5 orders a day, CustomerProfilesSeeder), and how many whole months back his history starts
             'mario_scale' => 1.0,
+            'mario_months' => 34,
             // the demo restaurateur's group (DemoOwnerHistorySeeder): history of the last `months` whole months
-            // (install month included), at least min_monthly orders a month in every restaurant, customers per
+            // (install month included), the revenue of every restaurant every day (daily_revenue: min, max and mean level of the day, EUR), customers per
             // restaurant in the city pools
-            'owner_history' => ['months' => 35, 'min_monthly' => 100, 'scale' => 1.0, 'pool_per_restaurant' => 1100],
+            'owner_history' => ['months' => 35, 'daily_revenue' => ['base' => 225, 'min' => 150, 'max' => 400, 'scale' => 1.0], 'pool_per_restaurant' => 1100],
         ],
         // the public demo on a free plan (.claude/plans/PROMOTIONS_IMPLEMENTATION_PLAN.md §9.16): the same story as "full"
         // (all of Romiti's restaurants, Mario, segments) with smaller volumes and customer pools
         'public' => [
             'new_owners' => 16,
-            'romiti_new' => 30,
+            'romiti_new' => 1,
+            // the group of the demo restaurateur: three historic restaurants and one trattoria
+            'romiti_first' => ['Da Gennarino'],
             'menu_min' => null,
             'menu_max' => null,
             'orders_scale' => 0.4,
-            'customers' => 600,
-            'registered_customers' => 150,
+            'customers' => 300,
+            'registered_customers' => 100,
             'mario_scale' => 1.0,
-            'owner_history' => ['months' => 35, 'min_monthly' => 35, 'scale' => 0.33, 'pool_per_restaurant' => 380],
+            'mario_months' => 34,
+            'owner_history' => ['months' => 35, 'daily_revenue' => ['base' => 225, 'min' => 150, 'max' => 400, 'scale' => 1.0], 'pool_per_restaurant' => 380],
         ],
         'test' => [
             'new_owners' => 2,
@@ -54,7 +64,8 @@ return [
             'customers' => 20,
             'registered_customers' => 5,
             'mario_scale' => 0.15,
-            'owner_history' => ['months' => 3, 'min_monthly' => 4, 'scale' => 0.03, 'pool_per_restaurant' => 12],
+            'mario_months' => 22,
+            'owner_history' => ['months' => 3, 'daily_revenue' => ['base' => 225, 'min' => 150, 'max' => 400, 'scale' => 0.06], 'pool_per_restaurant' => 12],
             // one budget pizzeria, one vegan kitchen and a starred restaurant (with champagne)
             'concepts' => [['Pizzeria Il Vicoletto', 'Germoglio Vegan Kitchen'], ['Aurora Cucina d\'Autore']],
         ],

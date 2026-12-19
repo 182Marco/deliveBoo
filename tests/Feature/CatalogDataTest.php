@@ -103,7 +103,9 @@ class CatalogDataTest extends TestCase
         foreach ($restaurants as $r) {
             $this->assertSame($owner[$r['concept']] ??= $r['owner'], $r['owner'], $r['concept']);
         }
-        $this->assertCount(count(Catalog::concepts()), $owner);
+        // every concept has its owner, except the brands of the demo group that are not planned any more (the group is small)
+        $unused = array_diff(array_keys(Catalog::concepts()), array_keys($owner));
+        $this->assertSame([], array_values(array_diff($unused, array_keys(CatalogPlan::ROMITI_BRANDS))), 'only brands of the demo group may stay unused');
         // VAT numbers: 11 digits, unique
         $vats = array_filter(array_column($owners, 'vat_number'));
         $this->assertSame(count($vats), count(array_unique($vats)));

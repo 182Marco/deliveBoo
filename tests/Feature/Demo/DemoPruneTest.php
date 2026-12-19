@@ -25,7 +25,7 @@ class DemoPruneTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['demo_data.refresh' => true]);
+        config(['demo_data.refresh' => true, 'demo_data.others_keep_days' => 100000]);   // the sliding window of the other restaurants has its own test (DemoPruneOthersTest)
         DemoState::put('install', ['status' => DemoGuard::INSTALLED, 'mode' => 'install', 'profile' => 'test', 'epoch' => '2024-01-01', 'as_of' => '2026-11-23']);
         $this->travelTo(Carbon::parse('2029-10-15 10:00:00', 'UTC'));
     }

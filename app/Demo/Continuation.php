@@ -40,7 +40,6 @@ final class Continuation
     private const CANCELLED = 0.045;
     // the seeders' orders still on their way at install: closed after this many minutes
     private const SEEDED_DELIVERY_MINUTES = 45;
-    private const AVERAGE_WEEKDAY = 1.057;
     // inappropriate reviews for the moderation demo: about one every 60 days in one Romiti place out of five
     private const FLAG_CHANCE = 1 / 90;
 
@@ -172,11 +171,15 @@ final class Continuation
                 });
         }
 
-        $this->mario = $this->marioPlan();
+        $this->mario = $this->marioPlan($from);
     }
 
     private function remember(int $restaurantId, array $order): void
     {
+        // Mario's orders come from marioDay only: counted among the returning customers of a place, the generator would add orders in his name that his own habits (read from the database) cannot reproduce
+        if (strtolower((string) $order['customer_email']) === strtolower((string) config('demo.accounts.customer.email'))) {
+            return;
+        }
         $this->window[$restaurantId]['orders'][] = $order;
         $this->window[$restaurantId] += ['head' => 0, 'tail' => 0, 'agg' => []];
     }
@@ -258,8 +261,19 @@ final class Continuation
             return [];
         }
         $rng = new Rng("live:{$r['name']}:{$date}");
-        $expected = $this->expected($r, $local) * $rng->between(0.8, 1.2);
-        $count = (int) floor($expected) + ($rng->chance($expected - floor($expected)) ? 1 : 0);
+        // the demo owner's restaurants are driven by the revenue of the day (orders are added until it is reached, as in the history);
+        // the others by an expected number of orders
+        $budget = null;
+        if ($r['romiti']) {
+            $cfg = $this->profile['owner_history']['daily_revenue'];
+            $revenue = DemoOwnerHistorySeeder::dayRevenue($r['name'], DemoOwnerHistorySeeder::story($r['name']), $local->toDateString(), 1.0, $cfg, ! empty($r['hours'][$local->dayOfWeekIso - 1]));
+            $budget = $revenue > 0 ? $revenue * 1.07 : null;
+            $count = $budget === null ? 0 : 400;
+        } else {
+            $expected = $this->expected($r, $local) * $rng->between(0.8, 1.2);
+            $count = (int) floor($expected) + ($rng->chance($expected - floor($expected)) ? 1 : 0);
+        }
+        $sum = 0.0;
         $menu = array_values(array_filter($this->plates[$r['id']], fn ($p) => DemoOwnerHistorySeeder::inSeason($p, $local->month)));
         if (! $count || ! $menu) {
             return [];
@@ -293,6 +307,11 @@ final class Continuation
                 $p = $rng->pick($drinks);
                 $lines[$p->id] ??= [$rng->int(1, 2), (float) $p->price];
             }
+            $value = array_sum(array_map(fn ($l) => $l[0] * $l[1], $lines));
+            if ($budget !== null && $i > 0 && $sum + $value / 2 > $budget) {
+                break;
+            }
+            $sum += $value;
             $x = $rng->float();
             $orders[] = [
                 'row' => [
@@ -316,34 +335,24 @@ final class Continuation
                 'lines' => $lines,
                 'registered' => $person['registered'],
             ];
+            if ($budget !== null && $sum >= $budget) {
+                break;
+            }
         }
 
         return $orders;
     }
 
-    /** expected orders of a restaurant on a day, from the same demand as the seeders, never from the history */
+    /** expected orders of a restaurant that is not the demo owner's on a day, from the same demand as OrderHistorySeeder, never from the history */
     private function expected(array $r, CarbonImmutable $local): float
     {
         $special = match ($local->format('m-d')) {
             '12-24' => 0.6, '12-25' => 0.7, '12-31' => 1.4, '01-01' => 1.5, '02-14' => 1.3, default => 1.0,
         };
-        if (! $r['romiti']) {
-            // OrderHistorySeeder: VOLUME orders spread over its ~690 days
-            $total = (OrderHistorySeeder::VOLUME[$r['segment']] ?? 40) * (new Rng("orders:{$r['name']}"))->between(0.3, 1.8) * $this->profile['orders_scale'];
+        // OrderHistorySeeder: VOLUME orders spread over its window of days
+        $total = (OrderHistorySeeder::VOLUME[$r['segment']] ?? 40) * (new Rng("orders:{$r['name']}"))->between(0.3, 1.8) * $this->profile['orders_scale'];
 
-            return $total / 690 * $special;
-        }
-        // DemoOwnerHistorySeeder: the level its history reached at the end, with the season of the month
-        $history = $this->profile['owner_history'];
-        $story = DemoOwnerHistorySeeder::story($r['name']);
-        $rng = new Rng("hub:{$r['name']}");
-        $base = (DemoOwnerHistorySeeder::BASE[$r['segment']] ?? 110) * $history['scale'] * $rng->between(0.9, 1.15);
-        $growth = $story['growth'] ?? $rng->between(1.25, 1.6);
-        $season = DemoOwnerHistorySeeder::SEASONS[DemoOwnerHistorySeeder::BRAND_SEASON[DemoOwnerHistorySeeder::brand($r['name'])] ?? 'default'];
-        $monthly = max($history['min_monthly'], $base * $growth * ($story['decline'][1] ?? 1.0) * $season[$local->month]);
-        $weekday = DemoOwnerHistorySeeder::WEEKDAYS[$local->dayOfWeek] / self::AVERAGE_WEEKDAY;
-
-        return $monthly / 30.44 * $weekday * $special;
+        return $total / max(1, OrderHistorySeeder::windowDays()) * $special;
     }
 
     private function returning(array $last): array
@@ -417,7 +426,8 @@ final class Continuation
 
     // ---------------------------------------------------------------- Mario Rossi (persona)
 
-    private function marioPlan(): ?array
+    /** @param CarbonImmutable $from first day of this run: his habits are read from the orders before it only (the seeded history counts whole), so a day written in pieces gives the same orders as one written at once */
+    private function marioPlan(CarbonImmutable $from): ?array
     {
         $mario = User::where('email', config('demo.accounts.customer.email'))->where('role', User::CUSTOMER)->first();
         if (! $mario) {
@@ -450,7 +460,7 @@ final class Continuation
             }
         }
         foreach (DB::table('order_plate')->join('orders', 'orders.id', '=', 'order_plate.order_id')
-            ->where('orders.user_id', $mario->id)->orderBy('order_plate.plate_id')->distinct()->pluck('order_plate.plate_id') as $plateId) {
+            ->where('orders.user_id', $mario->id)->where(fn ($q) => $q->where('orders.demo_key', 'not like', self::KEY_PREFIX.'%')->orWhereNull('orders.demo_key')->orWhere('orders.created_at', '<', $from->toDateTimeString()))->orderBy('order_plate.plate_id')->distinct()->pluck('order_plate.plate_id') as $plateId) {
             if (isset($byId[$plateId])) {
                 [$restaurantId, $p] = $byId[$plateId];
                 $favourites[$restaurantId][$p['id']] = $p;
@@ -480,10 +490,10 @@ final class Continuation
         $rng = new Rng("live:mario:{$date}");
         $weekend = $day->isWeekend() || $day->isFriday();
         $meals = [];
-        if (! $day->isWeekend() && $rng->chance(0.24 * $m['scale'])) {
+        if (! $day->isWeekend() && $rng->chance(CustomerProfilesSeeder::LUNCH_CHANCE * $m['scale'])) {
             $meals[] = 'lunch';
         }
-        if ($rng->chance(($weekend ? 0.42 : 0.05) * $m['scale'])) {
+        if ($rng->chance(($weekend ? CustomerProfilesSeeder::DINNER_WEEKEND : CustomerProfilesSeeder::DINNER_WEEKDAY) * $m['scale'])) {
             $meals[] = 'dinner';
         }
 

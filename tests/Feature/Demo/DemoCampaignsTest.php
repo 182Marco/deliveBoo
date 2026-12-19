@@ -77,6 +77,8 @@ class DemoCampaignsTest extends TestCase
         $this->happyHourOrders();
         $before = $this->totals();
         $listValue = (float) DB::table('orders')->sum('price');
+        $mine = fn () => DB::table('orders')->where('demo_key', 'like', 'ord:test:%');
+        $mineBefore = (float) $mine()->sum('price');
 
         $first = Campaigns::run($this->now, $this->timeline);
         $after = $this->totals();
@@ -85,7 +87,7 @@ class DemoCampaignsTest extends TestCase
         $this->assertGreaterThan(0, $first['priced'], 'some orders fall inside a campaign and qualify');
         $this->assertLessThan($listValue, $after[0], 'the charged value went down by the offers');
         $this->assertSame($first['priced'], $after[3]);
-        $this->assertEqualsWithDelta(8.0 * $first['priced'], $listValue - $after[0], 0.01, 'a 20% happy hour on 2 x €20');
+        $this->assertEqualsWithDelta(8.0 * (clone $mine())->whereNotNull('subtotal')->count(), $mineBefore - (float) $mine()->sum('price'), 0.01, 'a 20% happy hour on 2 x €20');
         $this->assertSame(0, DB::table('promotion_redemptions')->whereNull('demo_key')->count());
         // every priced order: price = subtotal - discount
         $bad = DB::table('orders')->whereNotNull('subtotal')->whereRaw('ABS(subtotal - discount - price) > 0.005')->count();

@@ -20,14 +20,19 @@ use Illuminate\Support\Str;
 // Idempotent: a restaurant that already has orders is skipped.
 class OrderHistorySeeder extends Seeder
 {
-    // the history covers the months from FROM_MONTHS months before the install month to TO_DAYS days
-    // before the install day (installed on 2026-11-23: 2025-01-01 → 2026-11-21), SeedTime
-    public const FROM_MONTHS = 22;
+    // The orders of the other restaurants are few and recent: the last `others_window_days` days (config/seeding.php) up to TO_DAYS days before
+    // the install day (installed on 2026-11-23 with 90 days: 2026-08-25 → 2026-11-21), SeedTime. foodsy:cron keeps the window sliding
+    // (App\Demo\Pruning deletes what falls out of it).
     public const TO_DAYS = 2;
+
+    public static function windowDays(): int
+    {
+        return (int) config('seeding.others_window_days', 90);
+    }
 
     public static function from(): string
     {
-        return SeedTime::monthsBefore(self::FROM_MONTHS);
+        return SeedTime::daysBefore(self::TO_DAYS + self::windowDays());
     }
 
     public static function to(): string

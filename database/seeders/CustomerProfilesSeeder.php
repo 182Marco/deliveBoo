@@ -8,6 +8,7 @@ use App\Order;
 use App\User;
 use Database\Seeders\Support\CatalogPlan;
 use Database\Seeders\Support\Rng;
+use Database\Seeders\Support\SeedTime;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -33,6 +34,12 @@ class CustomerProfilesSeeder extends Seeder
     public const HABIT = 'vegetarian';
 
     // how many restaurants around each place he uses
+    // chance of a lunch on a weekday and of a dinner (weekday, Friday to Sunday): he orders almost every day (~1.5 orders a day), the history of
+    // Continuation::marioDay uses the same numbers
+    public const LUNCH_CHANCE = 0.85;
+    public const DINNER_WEEKDAY = 0.55;
+    public const DINNER_WEEKEND = 0.9;
+
     private const LUNCH_PLACES = 16;
     private const DINNER_PLACES = 30;
 
@@ -149,11 +156,22 @@ class CustomerProfilesSeeder extends Seeder
             'lunch' => self::regulars($places['lunch'], 2),
             'dinner' => self::regulars($places['dinner'], 3),
         ];
+        // every year he adopts one of the demo owner's places in his city for some of his dinners (and leaves the one of the year before):
+        // the same rule as Continuation::marioDay, so the demo has a place he orders from now, ones he left and ones he never tried
+        $group = DB::table('restaurants as r')->join('users as u', 'u.id', '=', 'r.user_id')->where('u.email', CatalogPlan::ROMITI)
+            ->whereExists(fn ($q) => $q->from('plates')->whereColumn('plates.restaurant_id', 'r.id')->whereNull('deleted_at'))
+            ->orderBy('r.name')->get(['r.id', 'r.name', 'r.city', 'r.prep_minutes'])->all();
+        $group = array_values(array_filter($group, fn ($r) => str_contains((string) $r->city, 'Zürich'))) ?: $group;
+        $groupMenus = $group ? self::menus(array_column($group, 'id')) : [];
+        $group = array_values(array_filter($group, fn ($r) => isset($groupMenus[$r->id])));
+        $epochYear = SeedTime::timeline()->epoch->year;
         // dishes he already ordered in each restaurant: he often takes them again
         $favourites = [];
         $orders = [];
 
-        $day = Carbon::parse(OrderHistorySeeder::from());
+        // as long as the history of the demo restaurateur: years of a loyal customer, the taste profile of the assistant needs them
+        $since = SeedTime::monthsBefore((int) (CatalogPlan::profile()['mario_months'] ?? 22));
+        $day = Carbon::parse($since);
         $last = Carbon::parse(OrderHistorySeeder::to());
         for (; $day->lessThanOrEqualTo($last); $day->addDay()) {
             if (self::onHoliday($day)) {
@@ -162,13 +180,20 @@ class CustomerProfilesSeeder extends Seeder
             $weekend = $day->isWeekend() || $day->isFriday();
             // weekday lunch at the office, dinner at home mostly from Friday to Sunday
             $meals = [];
-            if (! $day->isWeekend() && $rng->chance(0.24 * $scale)) {
+            if (! $day->isWeekend() && $rng->chance(self::LUNCH_CHANCE * $scale)) {
                 $meals[] = 'lunch';
             }
-            if ($rng->chance(($weekend ? 0.42 : 0.05) * $scale)) {
+            if ($rng->chance(($weekend ? self::DINNER_WEEKEND : self::DINNER_WEEKDAY) * $scale)) {
                 $meals[] = 'dinner';
             }
             foreach ($meals as $meal) {
+                if ($meal === 'dinner' && $group && $rng->chance(0.3)) {
+                    $adopted = $group[(($day->year - $epochYear) * 3) % count($group)];
+                    $place = ['id' => $adopted->id, 'name' => $adopted->name, 'prep_minutes' => (int) ($adopted->prep_minutes ?? 20), 'types' => [], 'km' => 1.0, 'habit' => 1];
+                    $orders[] = self::order($mario, $meal, $place, $groupMenus[$adopted->id], $favourites, $day, $rng);
+
+                    continue;
+                }
                 $restaurantId = $rng->chance(0.45)
                     ? $rng->pick($regulars[$meal])
                     : self::choose($places[$meal], $day, $rng);
@@ -178,7 +203,7 @@ class CustomerProfilesSeeder extends Seeder
 
         OrderHistorySeeder::insert($orders);
         DB::table('orders')->whereNull('user_id')->where('customer_email', $mario->email)
-            ->where('created_at', '>=', OrderHistorySeeder::from())->update(['user_id' => $mario->id]);
+            ->where('created_at', '>=', $since)->update(['user_id' => $mario->id]);
 
         // the account comes before its first order; the phone completes the checkout prefill
         $first = DB::table('orders')->where('user_id', $mario->id)->min('created_at');
@@ -275,16 +300,19 @@ class CustomerProfilesSeeder extends Seeder
     {
         $created = $day->copy()->setTime(...($meal === 'lunch' ? [$rng->int(11, 13), $rng->int(30, 59)] : [$rng->int(18, 21), $rng->int(0, 59)]));
         $known = $favourites[$place['id']] ?? [];
+        // by id, whatever the order the dishes were learnt in: a run that read them from the database picks the same dish as one that learnt them on the way
+        ksort($known);
 
         // one dish at lunch, one to three at dinner (sometimes for two); his habit almost always
         $lines = [];
+        $learned = [];
         $dishes = $meal === 'lunch' ? 1 : $rng->int(1, 3);
         for ($n = 0; $n < $dishes; $n++) {
             $plate = $known && $rng->chance(0.6)
                 ? $rng->pick($known)
                 : $menu['food'][(int) $rng->weighted(array_map(fn ($p) => $p['habit'] ? 20 : 1, $menu['food']))];
             $lines[$plate['id']] = [($lines[$plate['id']][0] ?? 0) + 1, $plate['price']];
-            $favourites[$place['id']][$plate['id']] = $plate;
+            $learned[$plate['id']] = $plate;
         }
         if ($menu['drinks'] && $rng->chance($meal === 'lunch' ? 0.3 : 0.6)) {
             $drink = $rng->pick($menu['drinks']);
@@ -301,6 +329,10 @@ class CustomerProfilesSeeder extends Seeder
             $recent => [Order::PAID, Order::PREPARING],
             default => [Order::PAID, Order::DELIVERED],
         };
+        // every dish of the order becomes a habit, a failed payment included (its lines are written too): a run that reads his habits from the database finds the same
+        foreach ($learned as $id => $plate) {
+            $favourites[$place['id']][$id] = $plate;
+        }
 
         return [
             'row' => [
