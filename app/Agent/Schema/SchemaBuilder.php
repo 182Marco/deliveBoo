@@ -6,8 +6,10 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Builds the schema `agent` of the AI agent from the Manifest (migration 2026_12_19_000000 and `foodsy:agent:schema`).
- * Runs as the application role (owner of the tables); the objects that must belong to a domain role are created under
- * SET LOCAL ROLE, which the application role may do because the roles were granted to it (Provision\Roles).
+ * Runs as the application role (owner of the tables, NOT a superuser in production); the objects that must belong to a domain role are
+ * created, and have their privileges granted and revoked, under SET LOCAL ROLE: only the owner of a view or a function can change who may use it,
+ * and the application role may switch because the roles were granted to it (Provision\Roles). ProvisioningTest runs all this with the
+ * privileges of production.
  * Idempotent: the schema `agent` is dropped and rebuilt, the secrets in `agent_private` stay.
  */
 final class SchemaBuilder
@@ -41,10 +43,13 @@ final class SchemaBuilder
 
         // ---- 2. functions (the policies call them)
         foreach (self::functions() as $f) {
-            $as($f['owner'] ? $r[$f['owner']] : null, $f['sql']);
-            $as(null, "REVOKE ALL ON FUNCTION {$f['signature']} FROM PUBLIC");
+            // created, closed and opened by the same role: only the owner of an object can change who may use it, and the application
+            // role (which is not a superuser in production) owns neither the functions nor the views of a domain role
+            $owner = $f['owner'] ? $r[$f['owner']] : null;
+            $as($owner, $f['sql']);
+            $as($owner, "REVOKE ALL ON FUNCTION {$f['signature']} FROM PUBLIC");
             foreach ($f['execute'] as $who) {
-                $as(null, "GRANT EXECUTE ON FUNCTION {$f['signature']} TO ".($who === 'login' ? $login : $r[$who]));
+                $as($owner, "GRANT EXECUTE ON FUNCTION {$f['signature']} TO ".($who === 'login' ? $login : $r[$who]));
             }
         }
 
@@ -70,7 +75,7 @@ final class SchemaBuilder
         // ---- 4. views, each owned by its domain role
         foreach (Manifest::views() as $name => $view) {
             $as($r[$view['owner']], "CREATE VIEW agent.{$name} AS {$view['sql']}");
-            $as(null, "GRANT SELECT ON agent.{$name} TO {$login}");
+            $as($r[$view['owner']], "GRANT SELECT ON agent.{$name} TO {$login}");
         }
 
         // ---- 5. the domain roles stop being able to create anything in the schema
