@@ -31,8 +31,9 @@ final class GeoStats
 
             $points = [];
             $missing = [];
+            $fees = FeeRevenue::active() ? FeeRevenue::byRestaurant($period) : [];
             foreach ($rows as $r) {
-                $metrics = OrderMetrics::derive($r);
+                $metrics = OrderMetrics::derive(FeeRevenue::active() ? [...(array) $r, 'fee' => $fees[(int) $r->id] ?? 0] : $r);
                 $point = [
                     'id' => (int) $r->id,
                     'name' => $r->name,
@@ -41,7 +42,7 @@ final class GeoStats
                     'gross_value' => $metrics['gross_value'],
                     'completed_orders' => $metrics['completed_orders'],
                     'average_order' => $metrics['average_order'],
-                    'revenue' => $metrics['revenue'],
+                    'revenue' => $metrics['revenue'] ?? 0.0,
                     'rating' => $r->rating_avg === null ? null : round((float) $r->rating_avg, 1),
                 ];
                 if ($r->latitude === null || $r->longitude === null) {

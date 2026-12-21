@@ -13,6 +13,7 @@ use App\Agent\Tools\ProposeOrderTool;
 use App\Agent\Tools\ReportFindingsTool;
 use App\Agent\Tools\RunSqlTool;
 use App\Agent\Tools\ScanReviewsTool;
+use App\Agent\Tools\SimulateFeesTool;
 use App\Agent\Moderation\ReviewScanner;
 
 /**
@@ -45,7 +46,7 @@ final class AgentRunner
         $started = microtime(true);
         $messages = [...$this->cleanHistory($history, (int) $cfg['max_history_turns'], (int) $cfg['max_message_chars']), ['role' => 'user', 'content' => mb_substr($message, 0, (int) $cfg['max_message_chars'])]];
         $system = $this->prompt->system($actor, $locale, null, $context, $recall);
-        $tools = [RunSqlTool::definition(), ProposeOrderTool::definition(), ...($level === Actor::ADMIN ? [ScanReviewsTool::definition(), ReportFindingsTool::definition()] : [])];
+        $tools = [RunSqlTool::definition(), ProposeOrderTool::definition(), ...($level === Actor::ADMIN ? [ScanReviewsTool::definition(), ReportFindingsTool::definition(), SimulateFeesTool::definition()] : [])];
 
         $result = new RunResult;
         // questions that are not about the app stop here, with a fixed answer: the agent (and its tools) never sees them
@@ -172,6 +173,9 @@ final class AgentRunner
             $result->addUsage($this->scan->usage + ['input' => 0, 'output' => 0, 'cache_read' => 0, 'cache_write' => 0]);
 
             return [$content, $isError];
+        }
+        if ($call['name'] === SimulateFeesTool::NAME && $actor->level === Actor::ADMIN) {
+            return (new SimulateFeesTool)->execute($call['input'], $actor);
         }
         if ($call['name'] !== RunSqlTool::NAME) {
             return ['Unknown tool: '.mb_substr((string) $call['name'], 0, 40).'. Unknown tool.', true];

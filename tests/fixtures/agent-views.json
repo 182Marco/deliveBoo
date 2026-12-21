@@ -337,6 +337,20 @@
         "created_at:timestamp(0) without time zone",
         "author_id:bigint"
     ],
+    "admin_fee_tiers": [
+        "id:bigint",
+        "kind:character varying(12)",
+        "from_amount:numeric(12,2)",
+        "to_amount:numeric(12,2)",
+        "value:numeric(8,4)",
+        "sort:smallint"
+    ],
+    "admin_fee_settings": [
+        "id:bigint",
+        "model:character varying(12)",
+        "max_effective_rate:numeric(5,4)",
+        "min_margin_per_order:numeric(8,2)"
+    ],
     "biz_accounts": [
         "id:bigint",
         "role:character varying(20)",

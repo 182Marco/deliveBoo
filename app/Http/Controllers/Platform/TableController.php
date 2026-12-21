@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Platform;
 
+use App\Analytics\FeeRevenue;
 use App\Analytics\OrderMetrics;
 use App\Analytics\Period;
 use App\Analytics\SqlBuckets;
@@ -115,11 +116,20 @@ class TableController extends Controller
         $model = Restaurant::with('user:id,name,last_name,email', 'types:id,name')->findOrFail($restaurant);
         $period = Period::fromRequest($request);
         // the totals of this restaurant only: same definitions, filtered on its id
-        $scoped = fn (Period $p) => OrderMetrics::derive(OrderMetrics::orders($p)->where('o.restaurant_id', $model->id)->selectRaw(OrderMetrics::aggregates())->first());
+        $scoped = function (Period $p) use ($model) {
+            $row = (array) OrderMetrics::orders($p)->where('o.restaurant_id', $model->id)->selectRaw(OrderMetrics::aggregates())->first();
+            if (FeeRevenue::active()) {
+                $row['fee'] = FeeRevenue::total($p, $model->id)['fee'];
+            }
+
+            return OrderMetrics::derive($row);
+        };
         $unit = SqlBuckets::granularityFor($period);
         $bucket = SqlBuckets::period($unit, 'o.created_at');
         $series = OrderMetrics::orders($period)->where('o.restaurant_id', $model->id)
             ->selectRaw("{$bucket} AS bucket, ".OrderMetrics::aggregates())->groupByRaw($bucket)->get()->keyBy('bucket');
+
+        [$feeByMonth, $turnoverByMonth] = FeeRevenue::active() ? FeeRevenue::byMonth($period, $model->id) : [[], []];
 
         return view('platform.tables.restaurant', [
             'period' => $period,
@@ -127,7 +137,14 @@ class TableController extends Controller
             'totals' => $scoped($period),
             'previous' => $scoped($period->previous()),
             'unit' => $unit,
-            'series' => array_reverse(array_map(fn ($key) => ['bucket' => $key, ...OrderMetrics::derive($series[$key] ?? null)], OrderMetrics::buckets($period, $unit))),
+            'series' => array_reverse(array_map(function ($key) use ($series, $unit, $feeByMonth, $turnoverByMonth) {
+                $row = isset($series[$key]) ? (array) $series[$key] : [];
+                if (FeeRevenue::active()) {
+                    $row['fee'] = FeeRevenue::allocate($key, $unit, (float) ($row['completed_value'] ?? 0), $feeByMonth, $turnoverByMonth);
+                }
+
+                return ['bucket' => $key, ...OrderMetrics::derive($row ?: null)];
+            }, OrderMetrics::buckets($period, $unit))),
             'plates' => Tables::topPlates($period, $model->id),
             'rating' => (object) ['avg' => $model->rating_avg, 'n' => $model->rating_count],
         ]);

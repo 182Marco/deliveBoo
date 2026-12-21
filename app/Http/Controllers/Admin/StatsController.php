@@ -9,6 +9,7 @@ use App\Analytics\Period;
 use App\Analytics\RestaurantMetrics;
 use App\Analytics\SqlBuckets;
 use App\Http\Controllers\Controller;
+use App\Platform\FeeView;
 use App\Restaurant;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -56,6 +57,7 @@ class StatsController extends Controller
             'period' => $period,
             'restaurant' => $restaurant,
             'restaurants' => $restaurants,
+            'fees' => FeeView::data(),
             ...($restaurants->isEmpty() ? ['empty' => true] : ['empty' => false, ...$this->build($period, $restaurant, $restaurants)]),
         ]);
     }

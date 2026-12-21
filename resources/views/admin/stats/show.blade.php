@@ -28,6 +28,9 @@
         @endif
     </div>
 
+    {{-- the fees the platform admin set, first thing on the page and read-only: no form, no route to change them here --}}
+    @include('admin.stats.partials.fees', ['fees' => $fees])
+
     @if ($empty)
         <div class="plat-empty">{{ $s('noRestaurants') }}</div>
     @else
@@ -65,6 +68,8 @@
             <p class="plat-note">{{ $c('changesVs', ['from' => $prevFrom, 'to' => $prevTo]) }}</p>
             <div class="plat-kpis">
                 <x-platform.kpi :label="$s('kpi.gross')" :value="$money($now['gross_value'])" :change="$change['gross_value']" :compare="$vs" :hint="$c('kpi.grossHint')" />
+ <x-platform.kpi :label="$s('kpi.fee')" :value="$money($now['revenue'])" :change="$change['revenue']" :up-is-good="false" :compare="$vs" :hint="$s('kpi.feeHint')" :estimate="$summary['fee']['estimated'] ?? false" />
+                <x-platform.kpi :label="$s('kpi.net')" :value="$money($now['net_after_fee'])" :change="$change['net_after_fee']" :compare="$vs" :hint="$s('kpi.netHint')" :estimate="$summary['fee']['estimated'] ?? false" />
                 <x-platform.kpi :label="$c('kpi.completed')" :value="number_format($now['completed_orders'])" :change="$change['completed_orders']" :compare="$vs" :hint="$c('kpi.completedHint')" />
                 <x-platform.kpi :label="$c('kpi.average')" :value="$money($now['average_order'])" :change="$change['average_order']" :compare="$vs" :hint="$c('kpi.averageHint')" />
                 <x-platform.kpi :label="$c('kpi.customers')" :value="number_format($now['customers'])" :change="$change['customers']" :compare="$vs" :hint="$s('kpi.customersHint')" />
@@ -78,10 +83,10 @@
                 <x-platform.chart-card chart="sales" :title="$c('sales.title')" :sub="$c('sales.sub', ['unit' => $unitLabel]).($hasPartial ? ' · '.$c('partialNote', ['unit' => $unitLabel]) : '').($archivedFrom ? ' · '.__('platform.charts.archivedNote', ['date' => $archivedFrom]) : '')" wide>
                     <x-slot:table>
                         <table class="ui-table">
-                            <thead><tr><th class="ui-th">{{ $c('col.period') }}</th><th class="ui-th ui-th--num">{{ $s('kpi.gross') }}</th><th class="ui-th ui-th--num">{{ $c('col.orders') }}</th><th class="ui-th ui-th--num">{{ $c('col.average') }}</th><th class="ui-th ui-th--num">{{ $c('kpi.cancelled') }}</th></tr></thead>
+                            <thead><tr><th class="ui-th">{{ $c('col.period') }}</th><th class="ui-th ui-th--num">{{ $s('kpi.gross') }}</th><th class="ui-th ui-th--num">{{ $c('col.orders') }}</th><th class="ui-th ui-th--num">{{ $c('col.average') }}</th><th class="ui-th ui-th--num">{{ $c('kpi.cancelled') }}</th><th class="ui-th ui-th--num">{{ $s('kpi.fee') }}</th><th class="ui-th ui-th--num">{{ $s('kpi.net') }}</th></tr></thead>
                             <tbody>
                                 @foreach ($series as $i => $p)
-                                    <tr><td class="ui-td">{{ $labels[$i] }}</td><td class="ui-td ui-td--num">{{ $money($p['gross_value']) }}</td><td class="ui-td ui-td--num">{{ $p['completed_orders'] }}</td><td class="ui-td ui-td--num">{{ $money($p['average_order']) }}</td><td class="ui-td ui-td--num">{{ $p['cancelled_orders'] }}</td></tr>
+                                    <tr><td class="ui-td">{{ $labels[$i] }}</td><td class="ui-td ui-td--num">{{ $money($p['gross_value']) }}</td><td class="ui-td ui-td--num">{{ $p['completed_orders'] }}</td><td class="ui-td ui-td--num">{{ $money($p['average_order']) }}</td><td class="ui-td ui-td--num">{{ $p['cancelled_orders'] }}</td><td class="ui-td ui-td--num">{{ $money($p['revenue']) }}</td><td class="ui-td ui-td--num">{{ $money($p['net_after_fee']) }}</td></tr>
                                 @endforeach
                             </tbody>
                         </table>
@@ -150,7 +155,7 @@
                     <x-platform.chart-card chart="restaurants" :title="$s('restaurants.chart')" :sub="$s('restaurants.sub')" wide tall>
                         <x-slot:table>
                             <table class="ui-table">
-                                <thead><tr><th class="ui-th">{{ $c('col.restaurant') }}</th><th class="ui-th ui-th--num">{{ $s('kpi.gross') }}</th><th class="ui-th ui-th--num">{{ $c('col.orders') }}</th><th class="ui-th ui-th--num">{{ $c('col.average') }}</th><th class="ui-th ui-th--num">{{ $s('kpi.rating') }}</th><th class="ui-th ui-th--num">{{ $s('restaurants.reviews') }}</th><th class="ui-th ui-th--num">{{ $s('restaurants.delivery') }}</th></tr></thead>
+                                <thead><tr><th class="ui-th">{{ $c('col.restaurant') }}</th><th class="ui-th ui-th--num">{{ $s('kpi.gross') }}</th><th class="ui-th ui-th--num">{{ $c('col.orders') }}</th><th class="ui-th ui-th--num">{{ $c('col.average') }}</th><th class="ui-th ui-th--num">{{ $s('kpi.rating') }}</th><th class="ui-th ui-th--num">{{ $s('restaurants.reviews') }}</th><th class="ui-th ui-th--num">{{ $s('restaurants.delivery') }}</th><th class="ui-th ui-th--num">{{ $s('kpi.fee') }}</th><th class="ui-th ui-th--num">{{ $s('kpi.net') }}</th></tr></thead>
                                 <tbody>
                                     @foreach ($table as $r)
                                         <tr>
@@ -161,6 +166,8 @@
                                             <td class="ui-td ui-td--num">{{ $r['rating'] === null ? '–' : number_format($r['rating'], 2) }}</td>
                                             <td class="ui-td ui-td--num">{{ number_format($r['reviews']) }}</td>
                                             <td class="ui-td ui-td--num">{{ $r['delivery_minutes'] === null ? '–' : $c('kpi.deliveryValue', ['minutes' => $r['delivery_minutes']]) }}</td>
+                                            <td class="ui-td ui-td--num">{{ $money($r['revenue']) }}</td>
+                                            <td class="ui-td ui-td--num">{{ $money($r['net_after_fee']) }}</td>
                                         </tr>
                                     @endforeach
                                 </tbody>

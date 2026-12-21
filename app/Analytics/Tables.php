@@ -65,10 +65,12 @@ final class Tables
             ->orderByRaw("{$order} {$dir}")->orderBy('r.id')
             ->paginate(self::PER_PAGE)->withQueryString();
 
+        $fees = FeeRevenue::active() ? FeeRevenue::byRestaurant($period) : [];
+
         return $page->through(fn ($r) => [
             'id' => (int) $r->id, 'name' => $r->name, 'slug' => $r->slug, 'city' => $r->city,
             'rating' => $r->rating_avg === null ? null : round((float) $r->rating_avg, 2), 'rates' => (int) $r->rating_count,
-            ...OrderMetrics::derive($r),
+            ...OrderMetrics::derive(FeeRevenue::active() ? [...(array) $r, 'fee' => $fees[(int) $r->id] ?? 0] : $r),
         ]);
     }
 

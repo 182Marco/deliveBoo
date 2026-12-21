@@ -115,7 +115,8 @@ final class Period
     {
         $prefix = $this->scoped() ? "partner:o{$this->ownerId}:r{$this->restaurantId}" : 'platform';
 
-        return $prefix.':'.$name.':'.md5(json_encode($this->query()));
+        // the fees and the data are part of the key: a new bracket, a refresh or a new order never meet an old cache
+        return $prefix.':'.$name.':'.md5(json_encode($this->query())).':'.\App\Platform\FeeSchedule::load()->version().':'.DataVersion::current();
     }
 
     /** limits a query on orders to the scope of this period (nothing for the backoffice) */

@@ -25,6 +25,22 @@ final class Copier
     /** never copied: each database keeps its own list of applied migrations */
     private const SKIP = ['migrations'];
 
+    /**
+     * The admin's fee configuration (.claude/plans/PIANO_FEE_PIATTAFORMA.md) is not demo data: a target that already
+     * holds some is never overwritten unless the caller asks for it (overwriteFees), not even with truncate.
+     */
+    public const FEE_TABLES = ['platform_fee_tiers', 'platform_fee_settings'];
+
+    private bool $overwriteFees = false;
+
+    /** allow the copy to replace fee tables that already hold rows in the target */
+    public function overwriteFees(bool $yes = true): static
+    {
+        $this->overwriteFees = $yes;
+
+        return $this;
+    }
+
     private const DIGEST_CHUNK = 5000;
 
     private Connection $from;
@@ -93,7 +109,10 @@ final class Copier
             if ($extra) {
                 $problems[] = "{$t}: source columns missing in the target: ".implode(', ', $extra);
             }
-            if (! $truncate && $this->to->table($t)->exists()) {
+            $isFee = in_array($t, self::FEE_TABLES, true);
+            if ($isFee && ! $this->overwriteFees && $this->to->table($t)->exists()) {
+                $problems[] = "{$t}: the target holds the admin's fee configuration and the copy would overwrite it (pass --overwrite-fees to replace it)";
+            } elseif (! $truncate && ! ($isFee && $this->overwriteFees) && $this->to->table($t)->exists()) {
                 $problems[] = "{$t}: the target is not empty";
             }
         }
@@ -115,6 +134,8 @@ final class Copier
             $run = function () use ($tables, $truncate, &$out) {
                 if ($truncate) {
                     $this->truncate($tables);
+                } elseif ($this->overwriteFees && ($fees = array_values(array_intersect($tables, self::FEE_TABLES)))) {
+                    $this->truncate($fees);
                 }
                 foreach ($tables as $t) {
                     $out[$t] = $this->copyTable($t);

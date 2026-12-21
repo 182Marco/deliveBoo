@@ -19,6 +19,11 @@ class AuditLog extends Model
     public const ADMIN_LOGIN = 'admin.login';
     public const REVIEW_HIDDEN = 'review.hidden';
     public const REVIEW_UNHIDDEN = 'review.unhidden';
+    public const FEE_TIER_CREATED = 'fee.tier_created';
+    public const FEE_TIER_UPDATED = 'fee.tier_updated';
+    public const FEE_TIER_DELETED = 'fee.tier_deleted';
+    public const FEE_MODEL_CHANGED = 'fee.model_changed';
+    public const FEE_CONSTRAINTS_CHANGED = 'fee.constraints_changed';
 
     // meta keys that must never be stored, whatever a caller passes
     private const SECRET_KEYS = ['password', 'password_confirmation', 'remember_token', '_token'];
