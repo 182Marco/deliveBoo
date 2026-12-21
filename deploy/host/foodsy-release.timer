@@ -1,10 +1,18 @@
 # Checks for a new release every 5 minutes (pull, never push from the CI).
+# - OnCalendar (wall clock, every 5 minutes) does not depend on how the previous attempt ended or how long it ran;
+#   Persistent=true makes systemd run it once after a downtime or a reboot. (Persistent has no effect on OnBootSec/OnUnitActiveSec,
+#   which the previous version of this timer relied on.)
+# - OnBootSec starts the first check 2 minutes after a boot, once Docker is up.
+# - The timer must be ENABLED (symlink in timers.target.wants) to come back after a reboot: `systemctl stop` alone keeps
+#   that, `disable` removes it. To pause deploys without touching the timer: `touch /srv/foodsy/MAINTENANCE`.
 [Unit]
 Description=Foodsy: check for a new release every 5 minutes
+StartLimitIntervalSec=0
 
 [Timer]
-OnBootSec=5min
-OnUnitActiveSec=5min
+OnBootSec=2min
+OnCalendar=*:0/5
+AccuracySec=15s
 Persistent=true
 Unit=foodsy-release.service
 
