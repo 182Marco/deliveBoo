@@ -70,6 +70,10 @@ class OrderHistorySeeder extends Seeder
                         continue;
                     }
                     $menu = DB::table('plates')->where('restaurant_id', $restaurantId)->whereNull('deleted_at')
+                        // the RNG picks dishes by position: an explicit order (the one MySQL and SQLite already returned through the
+                        // index on restaurant_id + availability, then id), because PostgreSQL returns heap order, which changes
+                        // after any update or vacuum and made the same seed generate different orders (DemoInstallTest)
+                        ->orderBy('availability')->orderBy('id')
                         ->get(['id', 'price', 'course'])->all();
                     if (! $menu) {
                         throw new \RuntimeException("OrderHistorySeeder: {$r['name']} has no plates, run MenusSeeder first.");
