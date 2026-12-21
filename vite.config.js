@@ -23,7 +23,8 @@ export default defineConfig({
                 "resources/js/jsBack/plateExtras.js",
                 "resources/js/jsBack/promotionForm.js",
                 "resources/js/jsBack/platform/charts.js",
-                "resources/js/jsBack/platform/maps.js"
+                "resources/js/jsBack/platform/maps.js",
+                "resources/js/jsBack/platform/fees.js"
             ],
             refresh: true
         }),

@@ -11,6 +11,7 @@ use App\Http\Controllers\Admin\ReviewController as AdminReviewController;
 use App\Http\Controllers\Admin\StatsController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\Platform\ChartController;
+use App\Http\Controllers\Platform\FeeController;
 use App\Http\Controllers\Platform\MapController;
 use App\Http\Controllers\Platform\ReviewController as PlatformReviewController;
 use App\Http\Controllers\Platform\TableController;
@@ -128,6 +129,14 @@ Route::prefix('platform')
             // moderation of the reviews (Tables > Reviews): audit log and new average of the restaurant
             Route::post('reviews/{review}/hide', [PlatformReviewController::class, 'hide'])->whereNumber('review')->name('reviews.hide');
             Route::post('reviews/{review}/unhide', [PlatformReviewController::class, 'unhide'])->whereNumber('review')->name('reviews.unhide');
+        });
+        // platform fees and their constraints (Maps tab): every action also goes to the audit log
+        Route::middleware('throttle:30,1')->prefix('fees')->name('fees.')->group(function () {
+            Route::put('model', [FeeController::class, 'updateModel'])->name('model');
+            Route::put('constraints', [FeeController::class, 'updateConstraints'])->name('constraints');
+            Route::post('{kind}', [FeeController::class, 'store'])->whereIn('kind', ['fixed', 'progressive'])->name('store');
+            Route::put('{tier}', [FeeController::class, 'update'])->whereNumber('tier')->name('update');
+            Route::delete('{tier}', [FeeController::class, 'destroy'])->whereNumber('tier')->name('destroy');
         });
         // any other /platform path is a 404 here, not the Vue site of the catch-all
         Route::any('{any}', fn () => abort(404))->where('any', '.*')->name('missing');

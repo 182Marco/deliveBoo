@@ -19,6 +19,7 @@ class DatabaseCopy extends Command
         {--chunk=5000 : rows per insert}
         {--truncate-target : empty the target tables first; needs --confirm-database with the target database name}
         {--confirm-database= : the name of the target database, to confirm --truncate-target}
+        {--overwrite-fees : replace the admin's platform fee configuration already stored in the target (refused otherwise)}
         {--verify-only : copy nothing, only compare the two databases}
         {--no-verify : skip the comparison after the copy}
         {--dry-run : check that the copy can start and list the tables}';
@@ -30,7 +31,7 @@ class DatabaseCopy extends Command
         $from = (string) $this->option('from');
         $to = (string) $this->option('to');
         $log = fn (string $line) => $this->line($line);
-        $copier = new Copier($from, $to, $log, (int) $this->option('chunk'));
+        $copier = (new Copier($from, $to, $log, (int) $this->option('chunk')))->overwriteFees((bool) $this->option('overwrite-fees'));
         $only = $this->option('tables') ? array_map('trim', explode(',', (string) $this->option('tables'))) : null;
         $tables = $copier->tables($only);
         $this->info(sprintf('%s (%s) -> %s (%s): %d tables', $from, DB::connection($from)->getDatabaseName(), $to, DB::connection($to)->getDatabaseName(), count($tables)));

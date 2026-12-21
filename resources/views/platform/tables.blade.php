@@ -14,6 +14,7 @@
     $keep = array_filter(request()->only(['q', 'sort', 'dir', 'state', 'by', 'unit', 'stars', 'visibility', 'text']), fn ($v) => is_string($v) && $v !== '');
     $stateBadge = ['completed' => 'ui-badge--basil', 'in_progress' => '', 'cancelled' => 'ui-badge--tomato', 'failed' => 'ui-badge--tomato'];
     $rate = number_format(config('platform.commission_rate') * 100, 0).'%';
+    $feeModel = \App\Platform\FeeSchedule::load()->effectiveModel();
 @endphp
 
 @section('content')
@@ -108,7 +109,7 @@
     @if ($section === 'reviews' && ! empty($ids))
         <p class="ui-notice ui-notice--info" role="status">{{ __('platform.reviews.picked', ['count' => count($ids)]) }}</p>
     @endif
-    <p class="plat-note" role="status">{{ trans_choice('platform.tables.results', $count, ['count' => number_format($count)]) }}@if ($section === 'reviews') · {{ __('platform.reviews.note') }}@else · {{ $t('estimateNote', ['rate' => $rate]) }}@endif</p>
+    <p class="plat-note" role="status">{{ trans_choice('platform.tables.results', $count, ['count' => number_format($count)]) }}@if ($section === 'reviews') · {{ __('platform.reviews.note') }}@else · {{ $feeModel === 'legacy' ? $t('estimateNote', ['rate' => $rate]) : $t('estimateNoteModel', ['model' => __('platform.fees.models.'.$feeModel)]) }}@endif</p>
 
     @if ($count === 0)
         <div class="plat-empty">{{ $t('none') }}</div>

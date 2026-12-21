@@ -13,6 +13,7 @@
     $prevTo = \Carbon\Carbon::parse($summary['previous_period']['to'])->isoFormat('D MMM YYYY');
     $vs = $c('vsPrevious', ['from' => $prevFrom, 'to' => $prevTo]);
     $rate = number_format($summary['commission_rate'] * 100, 0).'%';
+    $feeModel = $summary['fee']['model'];
 @endphp
 
 @push('scripts')
@@ -28,7 +29,7 @@
         <p class="plat-note">{{ $c('changesVs', ['from' => $prevFrom, 'to' => $prevTo]) }}</p>
         <div class="plat-kpis">
             <x-platform.kpi :label="$c('kpi.gross')" :value="$money($now['gross_value'])" :change="$change['gross_value']" :compare="$vs" :hint="$c('kpi.grossHint')" />
-            <x-platform.kpi :label="$c('kpi.revenue')" :value="$money($now['revenue'])" :change="$change['revenue']" :compare="$vs" :hint="$c('kpi.revenueHint', ['rate' => $rate])" estimate />
+            <x-platform.kpi :label="$c('kpi.revenue')" :value="$money($now['revenue'])" :change="$change['revenue']" :compare="$vs" :hint="$feeModel === 'legacy' ? $c('kpi.revenueHint', ['rate' => $rate]) : $c('kpi.revenueHintModel', ['model' => __('platform.fees.models.'.$feeModel)])" estimate />
             <x-platform.kpi :label="$c('kpi.completed')" :value="number_format($now['completed_orders'])" :change="$change['completed_orders']" :compare="$vs" :hint="$c('kpi.completedHint')" />
             <x-platform.kpi :label="$c('kpi.average')" :value="$money($now['average_order'])" :change="$change['average_order']" :compare="$vs" :hint="$c('kpi.averageHint')" />
             <x-platform.kpi :label="$c('kpi.customers')" :value="number_format($now['customers'])" :change="$change['customers']" :compare="$vs" :hint="$c('kpi.customersHint')" />

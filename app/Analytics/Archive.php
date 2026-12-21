@@ -80,6 +80,12 @@ final class Archive
             ->map(fn (Collection $rows) => self::sum($rows))->all();
     }
 
+    /** the frozen months of the period, one row per restaurant and month (restaurant_id, month, completed_orders, completed_value, …) */
+    public static function restaurantMonths(Period $period): array
+    {
+        return self::covers($period) ? self::restaurantRows($period)->whereNotNull('restaurant_id')->values()->all() : [];
+    }
+
     /** the additive fields of rows summed (customers are not additive and are left out) */
     public static function sum(iterable $rows): array
     {

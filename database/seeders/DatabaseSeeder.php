@@ -50,6 +50,8 @@ class DatabaseSeeder extends Seeder
             DemoOwnerHistorySeeder::class,
             // reviews of the delivered orders of those accounts (and the rating of every restaurant)
             ReviewsSeeder::class,
+            // platform fee configuration of the admin: first-run defaults only (.claude/plans/PIANO_FEE_PIATTAFORMA.md)
+            PlatformFeeSeeder::class,
         ]);
 
         // PostgreSQL keeps each id sequence apart from the rows (no-op on MySQL and SQLite)

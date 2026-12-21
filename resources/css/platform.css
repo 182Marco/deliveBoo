@@ -420,3 +420,67 @@
         height: 640px;
     }
 }
+
+/* ---------- fee configuration under the map (platform/partials/fees.blade.php) ---------- */
+.plat-fees {
+    margin-top: var(--space-6);
+}
+
+.plat-fee-model {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.plat-fee-select {
+    width: auto;
+    min-height: 40px;
+}
+
+.plat-fee-grid {
+    display: grid;
+    gap: var(--space-5);
+    margin-top: var(--space-4);
+}
+
+.plat-fee-title {
+    font-family: var(--font-display);
+    font-size: var(--text-lg);
+    color: var(--ink);
+}
+
+.plat-fee-constraints {
+    display: grid;
+    gap: var(--space-3);
+    margin-top: var(--space-3);
+    list-style: none;
+}
+
+.plat-fee-constraint {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.plat-fee-constraint-label {
+    display: block;
+    font-weight: var(--weight-bold);
+}
+
+.plat-fee-constraint-value {
+    font-weight: var(--weight-bold);
+    font-variant-numeric: tabular-nums;
+}
+
+.plat-fee-dialog {
+    display: grid;
+    gap: var(--space-4);
+}
+
+@media (min-width: 900px) {
+    .plat-fee-grid {
+        grid-template-columns: 1fr 1fr;
+    }
+}
