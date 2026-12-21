@@ -243,7 +243,7 @@ jobs:
         run: python3 -m unittest discover -s deploy/scripts/tests -v
 
       - name: shellcheck
-        run: shellcheck -x -P SCRIPTDIR deploy/scripts/pull_release.sh deploy/scripts/preflight.sh deploy/scripts/prepare_dirs.sh deploy/scripts/lib_foodsy.sh deploy/scripts/pg_backup.sh deploy/scripts/pg_restore_check.sh deploy/scripts/pg_monitor.sh
+        run: shellcheck -x -P SCRIPTDIR deploy/scripts/pull_release.sh deploy/scripts/preflight.sh deploy/scripts/prepare_dirs.sh deploy/scripts/lib_foodsy.sh deploy/scripts/pg_backup.sh deploy/scripts/pg_restore_check.sh deploy/scripts/pg_monitor.sh deploy/scripts/foodsy_compose.sh deploy/scripts/install_release_units.sh
 
       - name: docker compose config (solo interpolazione, nessun servizio avviato)
         run: |

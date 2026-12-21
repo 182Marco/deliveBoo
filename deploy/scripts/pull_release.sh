@@ -62,8 +62,10 @@ compose() {
 
 status() {
   # one line of state for whoever looks at the VM; never a secret
-  printf 'time=%s\nresult=%s\ncommit=%s\ndetail=%s\n' "$(date -u +%FT%TZ)" "$1" "${2:-}" "${3:-}" > "$STATUS_FILE.tmp" 2>/dev/null \
-    && mv "$STATUS_FILE.tmp" "$STATUS_FILE" 2>/dev/null || true
+  if printf 'time=%s\nresult=%s\ncommit=%s\ndetail=%s\n' "$(date -u +%FT%TZ)" "$1" "${2:-}" "${3:-}" > "$STATUS_FILE.tmp" 2>/dev/null; then
+    mv "$STATUS_FILE.tmp" "$STATUS_FILE" 2>/dev/null || true
+  fi
+  return 0
 }
 
 project_containers() {
@@ -195,6 +197,7 @@ fi
 
 work="$(mktemp -d)"
 changed=0   # 1 while deploy.env / the compose file are the new ones and nothing has confirmed or rolled back yet
+# shellcheck disable=SC2317,SC2329  # called by the EXIT trap below, which shellcheck does not follow
 on_exit() {
   local rc=$?
   rm -rf "$work"
