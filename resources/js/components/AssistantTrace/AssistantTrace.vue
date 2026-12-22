@@ -11,7 +11,7 @@
                 >
                     <Icon name="chevron-down" :size="16" :class="['assistant-trace-chevron', { 'assistant-trace-chevron--open': open }]" />
                     <span class="assistant-trace-title">{{ t("assistant.trace.title") }}</span>
-                    <span v-if="queries" class="assistant-trace-count">{{ t("assistant.trace.summary", { count: queries }) }}</span>
+                    <span v-if="queries" class="assistant-trace-count">{{ t("assistant.trace.summary", { count: queries }) }} · {{ t("assistant.trace.counts", counts) }}</span>
                     <span v-else-if="working" class="assistant-trace-count">{{ t("assistant.trace.thinking") }}</span>
                 </button>
                 <div :class="['assistant-trace-panel', { 'assistant-trace-panel--open': open }]">
@@ -23,23 +23,26 @@
                                     <p class="assistant-trace-thought">{{ step.text }}</p>
                                 </li>
                                 <li v-else class="assistant-trace-step">
-                                    <p class="assistant-trace-label">
-                                        {{ t("assistant.trace.query", { n: step.n }) }}
-                                        <span v-if="step.error" class="assistant-trace-bad">· {{ t("assistant.trace.failed") }}</span>
-                                        <span v-else-if="step.rows !== null">· {{ t("assistant.trace.rows", { count: step.rows }) }}</span>
-                                        <span v-if="step.ms !== null && !step.error">· {{ step.ms }} ms</span>
-                                    </p>
-                                    <pre class="assistant-trace-sql" tabindex="0"><code><span
-                                        v-for="(line, l) in step.lines"
-                                        :key="l"
-                                        class="assistant-trace-line"
-                                        :style="{ paddingInlineStart: line.indent + 'ch' }"
-                                    ><span
-                                        v-for="(token, k) in line.tokens"
-                                        :key="k"
-                                        :class="['assistant-trace-tok', `assistant-trace-tok--${token.kind}`]"
-                                    >{{ token.space ? " " : "" }}{{ token.text }}</span></span></code></pre>
-                                    <p v-if="step.error" class="assistant-trace-error">{{ step.error }}</p>
+                                    <details class="assistant-trace-query" :open="step.state === 'error'">
+                                        <summary class="assistant-trace-query-head">
+                                            <span class="assistant-trace-label">{{ t("assistant.trace.query", { n: step.n }) }}</span>
+                                            <span :class="['assistant-trace-state', `assistant-trace-state--${step.state}`]">{{ t(`assistant.trace.state.${step.state}`) }}</span>
+                                            <span v-if="step.rows !== null" class="assistant-trace-meta">{{ t("assistant.trace.rows", { count: step.rows }) }}</span>
+                                            <span v-if="step.ms !== null && step.state !== 'error'" class="assistant-trace-meta">{{ step.ms }} ms</span>
+                                            <span v-if="step.tool" class="assistant-trace-meta">{{ step.tool }}</span>
+                                        </summary>
+                                        <pre class="assistant-trace-sql" tabindex="0"><code><span
+                                            v-for="(line, l) in step.lines"
+                                            :key="l"
+                                            class="assistant-trace-line"
+                                            :style="{ paddingInlineStart: line.indent + 'ch' }"
+                                        ><span
+                                            v-for="(token, k) in line.tokens"
+                                            :key="k"
+                                            :class="['assistant-trace-tok', `assistant-trace-tok--${token.kind}`]"
+                                        >{{ token.space ? " " : "" }}{{ token.text }}</span></span></code></pre>
+                                        <p v-if="step.error" class="assistant-trace-error">{{ step.error }}</p>
+                                    </details>
                                 </li>
                             </template>
                             <li v-if="working && !steps.length" class="assistant-trace-step">

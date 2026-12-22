@@ -80,6 +80,9 @@ class AssistantChatTest extends AgentTestCase
         $types = array_column($events, 'event');
         $this->assertContains('text', $types);
         $this->assertContains('tool', $types);
+        // the statement that really ran reaches the browser as its own event, with status, rows and tool, and the stream ends with done
+        $query = array_values(array_filter($events, fn ($e) => $e['event'] === 'query'))[0]['data'];
+        $this->assertSame(['SELECT count(*) FROM restaurants', 'run_sql', 'model', 'ok', 1], [$query['sql'], $query['tool'], $query['source'], $query['status'], $query['rows']]);
         $this->assertSame('done', end($types));
         $this->assertSame('There are some restaurants.', implode('', array_map(fn ($e) => $e['data']['delta'], array_filter($events, fn ($e) => $e['event'] === 'text'))));
         $this->assertStringContainsString('guest', $fake->requests[0]->system[0]['text'] === '' ? '' : 'guest');

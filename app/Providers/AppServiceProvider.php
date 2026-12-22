@@ -31,6 +31,9 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        // counts the rows of every SELECT for the SQL history of the assistant (no change of behaviour)
+        \App\Agent\Trace\TracedConnections::register();
+
         // the payment driver is a deploy choice (PAYMENT_DRIVER), the order flow never changes
         $this->app->singleton(PaymentGateway::class, fn () => match (config('services.payments.driver')) {
             'braintree' => BraintreeGateway::fromConfig(config('services.braintree')),

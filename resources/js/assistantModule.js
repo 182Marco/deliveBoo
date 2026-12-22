@@ -116,12 +116,22 @@ const assistantMutations = {
             else message.trace.push({ type: "thought", text: clean });
         }
     },
+    // one SQL statement that REALLY ran (the server records them, the model does not report them): the whole record is kept
     addAssistantQuery: (state, { id, step }) => {
         for (const chat of state.assistant.chats) {
             const message = chat.messages.find(item => item.id === id);
             if (!message) continue;
             message.trace ??= [];
-            message.trace.push({ type: "query", sql: step.sql, rows: step.rows ?? null, ms: step.ms ?? null, error: step.error ?? null });
+            message.trace.push({
+                type: "query",
+                tool: step.tool ?? null,
+                source: step.source ?? null,
+                sql: step.sql,
+                status: step.status ?? null,
+                rows: step.rows ?? null,
+                ms: step.ms ?? null,
+                error: step.error ?? null
+            });
         }
     },
     setAssistantBusy: (state, busy) => {
@@ -198,7 +208,8 @@ const createAssistantActions = () => ({
                     if (event === "text") commit("appendAssistantText", { id, delta: data.delta ?? "" });
                     else if (event === "thinking") commit("addAssistantThought", { id, delta: data.delta ?? "" });
                     else if (event === "demote") commit("demoteAssistantText", { id, text: data.text ?? "" });
-                    else if (event === "tool" && typeof data.sql === "string") commit("addAssistantQuery", { id, step: data });
+                    else if (event === "query" && typeof data.sql === "string") commit("addAssistantQuery", { id, step: data });
+                    else if (event === "replace" && typeof data.text === "string") commit("patchAssistantMessage", { id, patch: { text: data.text } });
                     else if (event === "findings") commit("patchAssistantMessage", { id, patch: { findings: data.findings } });
                     else if (event === "proposal") commit("patchAssistantMessage", { id, patch: { proposal: data.proposal } });
                     else if (event === "meta") commit("setAssistantChatServerId", { id: chat.id, serverId: data.conversation_id });

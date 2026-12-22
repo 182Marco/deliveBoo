@@ -254,9 +254,11 @@ class AgentRunnerTest extends AgentTestCase
 
         $thinking = array_values(array_filter($events, fn ($e) => $e['type'] === 'thinking'));
         $this->assertSame('I look for two restaurants.', $thinking[0]['delta']);
+        $queries = array_values(array_filter($events, fn ($e) => $e['type'] === 'query'));
+        $this->assertSame('SELECT name FROM restaurants LIMIT 2', $queries[0]['sql']);
+        $this->assertSame([2, 'ok', 'run_sql', 'model'], [$queries[0]['rows'], $queries[0]['status'], $queries[0]['tool'], $queries[0]['source']]);
+        $this->assertSame('error', $queries[1]['status']);
         $tools = array_values(array_filter($events, fn ($e) => $e['type'] === 'tool'));
-        $this->assertSame('SELECT name FROM restaurants LIMIT 2', $tools[0]['sql']);
-        $this->assertSame(2, $tools[0]['rows']);
         $this->assertTrue($tools[0]['ok']);
         $this->assertFalse($tools[1]['ok']);
         // never the rows themselves

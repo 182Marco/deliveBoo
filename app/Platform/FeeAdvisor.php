@@ -38,6 +38,7 @@ final class FeeAdvisor
             'constraints' => ['max_effective_rate' => $cap, 'min_margin_per_order' => $minMargin, 'simulated_delivery_cost' => (float) config('platform.simulated_delivery_cost'),
                 'margin_label' => 'margin after simulated delivery cost (not a profit: other costs are not available)'],
             'current_configuration' => ['model' => $saved->effectiveModel(), 'label' => $saved->label()],
+            'parameters' => self::parameters($period, $options, $saved, $cap, $minMargin),
             'elasticity' => 'not measurable with the available data: no history of fees, abandoned carts or restaurant activations. Nothing in this answer forecasts customer or restaurant behaviour.',
         ];
         if ($quality['status'] !== 'ok') {
@@ -101,6 +102,35 @@ final class FeeAdvisor
         $out['profile'] = $sim->profile();
 
         return $out;
+    }
+
+    /**
+     * Where every number that shapes the simulation comes from, so that it can be reproduced and nothing is silently replaced:
+     * the configuration saved by the admin (or the default flat commission when NOTHING is saved: an empty admin_fee_settings is not an error),
+     * each constraint (saved / stated in this request / none), the simulated delivery cost (a configured constant, never measured) and the period.
+     *
+     * @return array<string, mixed>
+     */
+    private static function parameters(Period $period, array $options, FeeSchedule $saved, ?float $cap, ?float $minMargin): array
+    {
+        $stored = PlatformFeeSetting::query()->exists();
+        $source = fn (string $key, mixed $savedValue) => isset($options[$key]) ? 'stated in this request (a hypothesis, not the saved configuration)' : ($savedValue !== null ? 'saved by the admin' : 'none (no constraint)');
+
+        return [
+            'configuration' => [
+                'source' => $stored ? ($saved->isFallback() ? 'saved, but not valid: the default flat commission is applied' : 'saved by the admin') : 'default: no fee configuration has been saved (flat commission)',
+                'flat_commission_rate' => $saved->legacyRate(),
+                'tiers' => ['fixed' => count($saved->fixed), 'progressive' => count($saved->progressive)],
+            ],
+            'max_effective_rate' => ['value' => $cap, 'source' => $source('max_effective_rate', $saved->maxEffectiveRate)],
+            'min_margin_per_order' => ['value' => $minMargin, 'source' => $source('min_margin_per_order', $saved->minMarginPerOrder)],
+            'simulated_delivery_cost' => ['value' => (float) config('platform.simulated_delivery_cost'), 'source' => 'configured constant (platform.simulated_delivery_cost): a simulated cost, not a measured one'],
+            'micro_order_threshold' => ['value' => (float) config('platform.advisor.micro_order_threshold'), 'source' => 'configured constant'],
+            'micro_orders_disappear_share' => ['value' => $options['micro_disappear_share'] ?? null, 'source' => ($options['micro_disappear_share'] ?? null) !== null ? 'stated in this request (a hypothesis)' : 'not used'],
+            'period' => ['from' => $period->from->toDateString(), 'to' => $period->to->toDateString(), 'partial_months' => ! ($period->from->day === 1 && $period->to->isSameDay($period->to->endOfMonth())),
+                'orders' => 'completed orders only (paid and delivered); cancelled, failed and pending are excluded; there are no refunds in the data; months are UTC calendar months'],
+            'reproduce' => ['tool' => 'simulate_fees', 'input' => array_filter(['from' => $period->from->toDateString(), 'to' => $period->to->toDateString(), 'max_effective_rate' => $options['max_effective_rate'] ?? null, 'min_margin_per_order' => $options['min_margin_per_order'] ?? null, 'micro_orders_disappear_share' => $options['micro_disappear_share'] ?? null], fn ($v) => $v !== null)],
+        ];
     }
 
     /** the declaration that goes with every answer */

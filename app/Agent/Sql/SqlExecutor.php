@@ -2,6 +2,7 @@
 
 namespace App\Agent\Sql;
 
+use App\Agent\Trace\SqlTrace;
 use App\AgentQueryLog;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -49,9 +50,11 @@ SQL;
             $sql = $this->clean($sql);
             $result = $this->execute($sql, $actor, $maxBytes);
             $this->log($requestId, $actor, $conversationId, $sql, 'ok', null, count($result->rows), $result->ms, $result->planCost);
+            SqlTrace::executed($sql, count($result->rows), $result->ms);
 
             return $result;
         } catch (SqlRejected $e) {
+            SqlTrace::executed($sql, null, (int) ((microtime(true) - $started) * 1000), $e->getMessage());
             $this->log($requestId, $actor, $conversationId, $sql, $e->reason === 'timeout' ? 'timeout' : 'rejected', $e->reason, 0, (int) ((microtime(true) - $started) * 1000), null);
             throw $e;
         }

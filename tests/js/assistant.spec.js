@@ -345,8 +345,10 @@ describe("reasoning and queries", () => {
             ok: true,
             body: streamOf([sse(
                 ["thinking", { delta: "I check " }], ["thinking", { delta: "the restaurants." }],
-                ["tool", { name: "run_sql", ok: true, sql: "SELECT 1", rows: 1, ms: 5, error: null }],
-                ["tool", { name: "propose_order", ok: true }],
+                ["query", { n: 1, tool: "run_sql", source: "model", sql: "SELECT 1", status: "ok", rows: 1, ms: 5, error: null }],
+                ["tool", { name: "run_sql", ok: true }],
+                ["query", { n: 2, tool: "simulate_fees", source: "server", sql: "select * from platform_fee_settings", status: "empty", rows: 0, ms: 2, error: null }],
+                ["tool", { name: "simulate_fees", ok: true }],
                 ["text", { delta: "Done" }], ["done", {}]
             )])
         })));
@@ -355,8 +357,19 @@ describe("reasoning and queries", () => {
         expect(message.text).toBe("Done");
         expect(message.trace).toEqual([
             { type: "thought", text: "I check the restaurants." },
-            { type: "query", sql: "SELECT 1", rows: 1, ms: 5, error: null }
+            { type: "query", tool: "run_sql", source: "model", sql: "SELECT 1", status: "ok", rows: 1, ms: 5, error: null },
+            { type: "query", tool: "simulate_fees", source: "server", sql: "select * from platform_fee_settings", status: "empty", rows: 0, ms: 2, error: null }
         ]);
+        vi.unstubAllGlobals();
+    });
+
+    it("replaces the answer when the server rewrites it to fit the policy", async () => {
+        vi.stubGlobal("fetch", vi.fn(async () => ({
+            ok: true,
+            body: streamOf([sse(["text", { delta: "A very long draft" }], ["replace", { text: "Short." }], ["done", {}])])
+        })));
+        await store.dispatch("askAssistant", { message: "hi" });
+        expect(store.state.assistant.chats[0].messages[1].text).toBe("Short.");
         vi.unstubAllGlobals();
     });
 
@@ -368,7 +381,7 @@ describe("reasoning and queries", () => {
                 ["thinking", { delta: "Plan." }],
                 ["text", { delta: "Let me " }], ["text", { delta: "check." }],
                 ["demote", { text: "Let me check." }],
-                ["tool", { name: "run_sql", ok: true, sql: "SELECT 1", rows: 1, ms: 1, error: null }],
+                ["query", { n: 1, tool: "run_sql", source: "model", sql: "SELECT 1", status: "ok", rows: 1, ms: 1, error: null }],
                 ["text", { delta: "Answer." }], ["done", {}]
             )])
         })));
@@ -404,6 +417,10 @@ describe("reasoning and queries", () => {
         expect(articles[1].find(".assistant-trace").exists()).toBe(true);
         expect(box.text()).toContain("I check the restaurants.");
         expect(box.text()).toContain("2 queries");
+        // the counters are the statements that ran: 1 ok, 1 failed, none empty
+        expect(box.text()).toContain("1 ok, 1 failed, 0 empty");
+        expect(box.findAll(".assistant-trace-state--ok")).toHaveLength(1);
+        expect(box.findAll(".assistant-trace-state--error")).toHaveLength(1);
         // a query is split into lines, a refused one shows why and no rows
         expect(box.findAll(".assistant-trace-line").length).toBeGreaterThan(3);
         expect(box.text()).toContain("Not allowed");

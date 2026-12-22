@@ -93,7 +93,7 @@ final class Concentration
                 'segments' => 'By rank of gmv in the period; not a commercial classification.',
                 'cuisine' => 'The first cuisine type listed for the restaurant.',
             ],
-            'period' => self::period($period),
+            'period' => self::period($period) + ['partial_months' => ! ($period->from->day === 1 && $period->to->isSameDay($period->to->endOfMonth())), 'orders' => 'completed orders only (paid and delivered); cancelled, failed and pending are excluded; months are UTC calendar months'],
             'totals' => ['restaurants_with_completed_orders' => $n, 'orders' => $orders, 'gmv' => $gmv, 'avg_order' => $orders > 0 ? round($gmv / $orders, 2) : null, 'fee_under_current_schedule' => $fees,
                 'effective_fee_rate' => round($fees / $gmv, 4), 'estimated_months_included' => $estimated],
             'concentration' => ['top1' => $top(1), 'top3' => $top(3), 'top5' => $top(5), 'top10' => $n >= 10 ? $top(10) : null, 'top_10_percent_of_restaurants' => $n >= 10 ? $top((int) ceil($n * 0.1)) : null,

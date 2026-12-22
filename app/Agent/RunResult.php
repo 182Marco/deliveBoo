@@ -35,6 +35,12 @@ final class RunResult
     /** at least one data request failed: the answer may be partial */
     public bool $incomplete = false;
 
+    /** how many times the final answer was rewritten to fit the policy (length, language, structure) and what was still wrong at the end */
+    public int $revisions = 0;
+
+    /** @var list<string> */
+    public array $answerProblems = [];
+
     /** too_slow | too_many_rounds | model_unavailable | refused (null = the model answered) */
     public ?string $error = null;
 

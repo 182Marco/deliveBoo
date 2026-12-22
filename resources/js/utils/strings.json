@@ -484,6 +484,11 @@
             "working": { "en": "Looking it up…", "it": "Sto cercando…", "de": "Ich suche…", "fr": "Je cherche…", "es": "Buscando…" },
             "stop": { "en": "Stop", "it": "Ferma", "de": "Stopp", "fr": "Arrêter", "es": "Detener" },
             "offTopic": { "en": "I can only help with Foodsy: restaurants, dishes, orders and offers. Ask me something about those.", "it": "Posso aiutarti solo su Foodsy: ristoranti, piatti, ordini e offerte. Chiedimi qualcosa su questi temi.", "de": "Ich kann nur bei Foodsy helfen: Restaurants, Gerichte, Bestellungen und Angebote. Frag mich etwas dazu.", "fr": "Je ne peux aider que sur Foodsy : restaurants, plats, commandes et offres. Posez-moi une question sur ces sujets.", "es": "Solo puedo ayudarte con Foodsy: restaurantes, platos, pedidos y ofertas. Pregúntame sobre esos temas." },
+            "finance": {
+                "recommend": { "en": "I recommend", "it": "Raccomando", "de": "Ich empfehle", "fr": "Je recommande", "es": "Recomiendo" },
+                "why": { "en": "Why this best balances the competing needs:", "it": "Perché questa scelta bilancia al meglio le esigenze in gioco:", "de": "Warum das die gegensätzlichen Anforderungen am besten ausgleicht:", "fr": "Pourquoi c'est le meilleur équilibre entre les besoins concurrents :", "es": "Por qué equilibra mejor las necesidades en conflicto:" },
+                "evidence": { "en": "Evidence from the data:", "it": "Evidenze dai dati:", "de": "Belege aus den Daten:", "fr": "Éléments issus des données :", "es": "Evidencia de los datos:" }
+            },
             "noData": { "en": "Note: I could not retrieve the data needed for this question, so what is written above is not based on verified figures. Please try again or rephrase.", "it": "Nota: non sono riuscito a recuperare i dati necessari per questa domanda, quindi quanto scritto sopra non si basa su cifre verificate. Riprova o riformula la domanda.", "de": "Hinweis: Ich konnte die für diese Frage nötigen Daten nicht abrufen, daher beruht das Obige nicht auf überprüften Zahlen. Bitte versuche es erneut oder formuliere die Frage um.", "fr": "Remarque : je n'ai pas pu récupérer les données nécessaires à cette question, ce qui précède ne repose donc pas sur des chiffres vérifiés. Réessayez ou reformulez.", "es": "Nota: no pude obtener los datos necesarios para esta pregunta, así que lo anterior no se basa en cifras verificadas. Inténtalo de nuevo o reformula la pregunta." },
             "proposal": {
                 "title": { "en": "Order proposal", "it": "Proposta d'ordine", "de": "Bestellvorschlag", "fr": "Proposition de commande", "es": "Propuesta de pedido" },
@@ -523,6 +528,12 @@
                 "query": { "en": "Query :n", "it": "Query :n", "de": "Abfrage :n", "fr": "Requête :n", "es": "Consulta :n" },
                 "rows": { "en": ":count row|:count rows", "it": ":count riga|:count righe", "de": ":count Zeile|:count Zeilen", "fr": ":count ligne|:count lignes", "es": ":count fila|:count filas" },
                 "failed": { "en": "Not run", "it": "Non eseguita", "de": "Nicht ausgeführt", "fr": "Non exécutée", "es": "No ejecutada" },
+                "counts": { "en": ":ok ok, :failed failed, :empty empty", "it": ":ok riuscite, :failed fallite, :empty vuote", "de": ":ok erfolgreich, :failed fehlgeschlagen, :empty leer", "fr": ":ok réussies, :failed échouées, :empty vides", "es": ":ok correctas, :failed fallidas, :empty vacías" },
+                "state": {
+                    "ok": { "en": "Success", "it": "Riuscita", "de": "Erfolgreich", "fr": "Réussie", "es": "Correcta" },
+                    "error": { "en": "Failed", "it": "Fallita", "de": "Fehlgeschlagen", "fr": "Échouée", "es": "Fallida" },
+                    "empty": { "en": "No rows", "it": "Nessuna riga", "de": "Keine Zeilen", "fr": "Aucune ligne", "es": "Sin filas" }
+                },
                 "empty": { "en": "No steps to show.", "it": "Nessun passaggio da mostrare.", "de": "Keine Schritte anzuzeigen.", "fr": "Aucune étape à afficher.", "es": "Ningún paso que mostrar." }
             },
             "showTrace": { "en": "Show reasoning", "it": "Mostra ragionamento", "de": "Überlegungen anzeigen", "fr": "Afficher le raisonnement", "es": "Mostrar razonamiento" },
