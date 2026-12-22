@@ -5,8 +5,6 @@ namespace App\Platform;
 use App\Analytics\OrderMetrics;
 use App\Analytics\Period;
 use App\Demo\DemoLock;
-use App\Demo\DemoState;
-use Illuminate\Support\Facades\DB;
 
 /**
  * What the Strategic Pricing Advisor may say about the data it works on (.claude/plans/PIANO_FEE_PIATTAFORMA.md).
@@ -28,7 +26,6 @@ final class DataQuality
         $facts = self::facts($d);
         $consistency = self::consistency($d->period);
         $inFlux = DemoLock::holder() !== null;
-        $dataset = self::dataset();
 
         $accounting = $facts['orders'] >= $cfg['min_orders'] && $facts['restaurants'] >= $cfg['min_restaurants'];
         $coveredMonths = count(array_filter($facts['orders_by_month'], fn ($n) => $n >= $cfg['min_orders_per_month']));
@@ -41,9 +38,6 @@ final class DataQuality
         if (! $historical) {
             $reasons[] = $coveredMonths < $cfg['min_months'] ? 'too_few_months' : 'too_much_estimated_history';
         }
-        if ($dataset['synthetic']) {
-            $reasons[] = 'synthetic_data';
-        }
         if ($consistency['problems'] > 0) {
             $reasons[] = 'inconsistent_data';
         }
@@ -55,17 +49,12 @@ final class DataQuality
         $status = $d->isEmpty() ? 'insufficient_data' : ($inFlux ? 'data_in_flux' : 'ok');
         $reliability = match (true) {
             ! $accounting || $consistency['problems'] > 0 || $inFlux => 'low',
-            ! $historical || $dataset['synthetic'] => 'medium',
+            ! $historical => 'medium',
             default => 'high',
         };
-        // synthetic data caps what can be said about the real world, whatever the amount of rows: never "high" for a demo
-        if ($dataset['synthetic'] && $reliability === 'high') {
-            $reliability = 'medium';
-        }
 
         return [
             'status' => $status,
-            'dataset' => $dataset,
             'facts' => $facts,
             'consistency' => $consistency,
             'labels' => [
@@ -78,18 +67,6 @@ final class DataQuality
             'reasons' => $reasons,
             'thresholds' => $cfg,
             'missing_data' => ['fee_history_per_restaurant_month', 'abandoned_carts_with_amount', 'restaurant_activation_events', 'fee_experiments', 'real_operating_costs'],
-        ];
-    }
-
-    /** @return array{synthetic: bool, demo_share: ?float} */
-    public static function dataset(): array
-    {
-        $total = (int) DB::table('orders')->count();
-        $demo = (int) DB::table('orders')->whereNotNull('demo_key')->count();
-
-        return [
-            'synthetic' => DemoState::install() !== null || $demo > 0,
-            'demo_share' => $total > 0 ? round($demo / $total, 4) : null,
         ];
     }
 

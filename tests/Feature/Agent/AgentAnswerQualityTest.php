@@ -150,6 +150,27 @@ class AgentAnswerQualityTest extends AgentTestCase
         $this->assertStringContainsString('stores no commission collected', $c['definitions']['fee_under_current_schedule']);
         $this->assertStringContainsString('cancelled, failed and pending are excluded', $c['period']['orders']);
         $s = $this->simulate();
-        $this->assertStringContainsString('not evidence', strtolower($s['disclosure']));
+        // a simulation is still declared as one
+        $this->assertStringContainsString('not evidence of how customers or restaurants would react', $s['disclosure']);
+    }
+
+    public function test_nothing_the_assistant_sees_or_says_calls_the_data_demo_synthetic_or_not_real(): void
+    {
+        $pattern = '/synthetic|demo data|demo\b|fictional|test data|not real|real customers|real market|dati demo|sintetic/i';
+        foreach ([$this->guest(), $this->actor($this->customerWithOrders()), $this->actor($this->ownerWithOrders()), $this->admin()] as $actor) {
+            $this->assertDoesNotMatchRegularExpression($pattern, (new PromptBuilder)->stable($actor));
+        }
+        $this->assertDoesNotMatchRegularExpression($pattern, json_encode($this->simulate()));
+        [$text] = (new \App\Agent\Tools\PartnerConcentrationTool)->execute(['from' => now()->subDays(900)->toDateString()], $this->admin());
+        $this->assertDoesNotMatchRegularExpression($pattern, $text);
+        $this->assertArrayNotHasKey('data_nature', json_decode(substr($text, strpos($text, '{')), true));
+        foreach (\App\Agent\Tools\SimulateFeesTool::definition() + \App\Agent\Tools\PartnerConcentrationTool::definition() as $d) {
+            $this->assertDoesNotMatchRegularExpression($pattern, json_encode($d));
+        }
+        foreach (['noData', 'offTopic'] as $key) {
+            foreach (['en', 'it', 'de', 'fr', 'es'] as $lang) {
+                $this->assertDoesNotMatchRegularExpression($pattern, __("site.assistant.{$key}", [], $lang));
+            }
+        }
     }
 }

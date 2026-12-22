@@ -5,7 +5,6 @@ namespace App\Agent\Tools;
 use App\Agent\Sql\Actor;
 use App\Analytics\Period;
 use App\Platform\Concentration;
-use App\Platform\DataQuality;
 
 /** Administrator only, read-only: how concentrated the platform's turnover is (App\Platform\Concentration). The model reports the figures, it never ranks or divides. */
 final class PartnerConcentrationTool
@@ -49,9 +48,6 @@ final class PartnerConcentrationTool
         }
         try {
             $result = Concentration::analyse(Period::make($from, $to));
-            $result['data_nature'] = DataQuality::dataset()['synthetic']
-                ? 'SYNTHETIC demo data: state it first; these are not real customers or a real market.'
-                : 'Historical orders of this database.';
         } catch (\Throwable $e) {
             report($e);
 

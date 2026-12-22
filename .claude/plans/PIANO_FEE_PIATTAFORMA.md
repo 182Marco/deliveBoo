@@ -186,3 +186,5 @@ Le migration girano solo tramite `deploy.yml`; il seed iniziale lascia `model=le
 2. Il tetto si applica anche a `legacy`? *No* (comportamento attuale invariato; lo scenario A lo riporta come violazioni).
 3. Margine minimo verificato sull'insieme complessivo e riportato per mese, non obbligato in ogni mese: *sì*.
 4. Il pannello Vincoli sta nello stesso blocco fee della pagina Maps: *sì*.
+
+**Aggiornamento 2026-12-22**: le parti di questo piano sulla «dichiarazione dati sintetici», su `synthetic`/`demo_share` e sul tetto di affidabilità per i dati demo sono **superate**: l'assistente non dichiara più che i dati sono demo/sintetici (vedi `PIANO_ASSISTENTE_AI.md`); `disclosure` dice solo che è una simulazione su ordini passati, non validata e non una previsione.

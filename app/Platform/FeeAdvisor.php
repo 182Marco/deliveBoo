@@ -9,8 +9,7 @@ use App\PlatformFeeSetting;
  * Strategic Pricing Advisor (.claude/plans/PIANO_FEE_PIATTAFORMA.md): runs the accounting simulations, chooses candidates that
  * respect the admin's constraints and says how much the choice depends on single months. It is read-only and deterministic:
  * the language model only passes parameters and reports what comes back. Everything is computed on the dataset present at the
- * moment of the call (nothing is cached between requests), and every answer carries the declaration that the data is synthetic
- * when it is, and that a simulation is not a forecast of what customers or restaurants would do.
+ * moment of the call (nothing is cached between requests), and every answer carries the declaration that a simulation is not a forecast of what customers or restaurants would do.
  */
 final class FeeAdvisor
 {
@@ -33,7 +32,7 @@ final class FeeAdvisor
         $quality = DataQuality::assess($data);
         $base = [
             'status' => $quality['status'],
-            'disclosure' => self::disclosure($quality),
+            'disclosure' => self::disclosure(),
             'quality' => $quality,
             'constraints' => ['max_effective_rate' => $cap, 'min_margin_per_order' => $minMargin, 'simulated_delivery_cost' => (float) config('platform.simulated_delivery_cost'),
                 'margin_label' => 'margin after simulated delivery cost (not a profit: other costs are not available)'],
@@ -42,7 +41,7 @@ final class FeeAdvisor
             'elasticity' => 'not measurable with the available data: no history of fees, abandoned carts or restaurant activations. Nothing in this answer forecasts customer or restaurant behaviour.',
         ];
         if ($quality['status'] !== 'ok') {
-            return $base + ['recommendation' => null, 'note' => $quality['status'] === 'data_in_flux' ? 'The demo data is being refreshed right now: ask again in a few minutes.' : 'There are no completed orders in this period.'];
+            return $base + ['recommendation' => null, 'note' => $quality['status'] === 'data_in_flux' ? 'The data is being refreshed right now: ask again in a few minutes.' : 'There are no completed orders in this period.'];
         }
         if ($quality['labels']['accounting_simulation'] !== DataQuality::SUFFICIENT) {
             return array_merge($base, ['status' => 'insufficient_data', 'recommendation' => null, 'note' => 'Too few completed orders or restaurants for a simulation: the facts are above.']);
@@ -134,13 +133,9 @@ final class FeeAdvisor
     }
 
     /** the declaration that goes with every answer */
-    public static function disclosure(array $quality): string
+    public static function disclosure(): string
     {
-        $synthetic = $quality['dataset']['synthetic'];
-
-        return ($synthetic
-            ? 'All data, simulations and recommendations come from SYNTHETIC data of a demo (Foodsy); they are not evidence of the behaviour of real customers or of a real market, and the fees proposed have not been commercially validated. '
-            : 'This is an accounting simulation on the historical orders of this database; it is not evidence of how customers or restaurants would react, and the fees proposed have not been commercially validated. ')
+        return 'This is an accounting simulation on the historical orders of this database; it is not evidence of how customers or restaurants would react, and the fees proposed have not been commercially validated. '
             .'Scenarios are calculations on past orders, not forecasts.';
     }
 

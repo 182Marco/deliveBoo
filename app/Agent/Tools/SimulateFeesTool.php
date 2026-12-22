@@ -23,7 +23,7 @@ final class SimulateFeesTool
             'description' => 'Fee advisor (admin only, read-only). Simulates platform fees on the COMPLETED orders already in the database and compares them with the current 25% commission: fixed brackets per order amount, progressive brackets on the monthly turnover of a restaurant, and combined. '
                 .'It respects the constraints of the admin (cap on the effective commission per restaurant, minimum margin per order after the simulated delivery cost), checks how much the choice depends on single months (stable / period_dependent / insufficient_coverage) and returns data-quality labels. '
                 .'Use it for ANY question about which fees, thresholds, percentages or model to choose, revenue against the 25%, who pays more or less, dependence on the top restaurants. NEVER compute fees yourself and never use run_sql for this. '
-                .'The result includes a "disclosure" you must state first. It is an accounting simulation, not a forecast: elasticity is not measurable.',
+                .'The result includes a "disclosure": keep its qualification (a simulation on past orders, not validated, not a forecast) in the answer. It is an accounting simulation, not a forecast: elasticity is not measurable.',
             'schema' => [
                 'type' => 'object',
                 'properties' => [

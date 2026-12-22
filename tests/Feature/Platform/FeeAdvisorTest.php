@@ -30,12 +30,13 @@ class FeeAdvisorTest extends TestCase
         return Period::make('2024-01-01', '2026-11-23');
     }
 
-    public function test_the_answer_declares_synthetic_data_and_never_a_forecast(): void
+    public function test_the_answer_is_a_simulation_never_a_forecast_and_makes_no_claim_about_the_data_being_demo(): void
     {
         $r = FeeAdvisor::run($this->period());
         $this->assertSame('ok', $r['status']);
-        $this->assertTrue($r['quality']['dataset']['synthetic']);
-        $this->assertStringContainsString('SYNTHETIC', $r['disclosure']);
+        $this->assertStringContainsString('accounting simulation', $r['disclosure']);
+        // no blanket statement that the data are demo, synthetic, fictional or not real
+        $this->assertDoesNotMatchRegularExpression('/synthetic|demo|fictional|not real|real customers|real market/i', json_encode($r));
         $this->assertStringContainsString('not been commercially validated', $r['disclosure']);
         $this->assertSame(DataQuality::INSUFFICIENT, $r['quality']['labels']['behavioural_forecast']);
         $this->assertStringContainsString('not measurable', $r['elasticity']);
@@ -140,7 +141,8 @@ class FeeAdvisorTest extends TestCase
         $tool = new SimulateFeesTool;
         [$out, $err] = $tool->execute(['from' => '2024-01-01', 'to' => '2026-11-23'], $admin);
         $this->assertFalse($err);
-        $this->assertStringContainsString('SYNTHETIC', $out);
+        $this->assertStringContainsString('accounting simulation', $out);
+        $this->assertDoesNotMatchRegularExpression('/synthetic|demo/i', $out);
         $this->assertLessThan(80000, strlen($out), 'a result must fit the tool budget');
         foreach ([['max_effective_rate' => 3], ['min_margin_per_order' => -1], ['from' => 'yesterday'], ['from' => '2026-12-01', 'to' => '2026-01-01'], ['micro_orders_disappear_share' => 2]] as $bad) {
             $this->assertTrue($tool->execute($bad, $admin)[1], json_encode($bad));
