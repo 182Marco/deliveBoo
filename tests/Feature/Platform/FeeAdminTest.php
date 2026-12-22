@@ -35,7 +35,7 @@ class FeeAdminTest extends TestCase
         $this->actingAs($this->admin());
         $this->get('/platform/maps')->assertOk()
             ->assertSee(__('platform.fees.fixed.title'))->assertSee(__('platform.fees.progressive.title'))
-            ->assertSee(__('platform.fees.constraints.cap'))->assertSee('data-fee-edit', false)->assertSee('feeTierDialog', false)
+            ->assertSee(__('platform.fees.constraints.capField'))->assertSee('data-fee-edit', false)->assertSee('feeTierDialog', false)
             ->assertSeeInOrder(['id="platform-map"', 'id="fees"'], false);
     }
 
@@ -123,6 +123,21 @@ class FeeAdminTest extends TestCase
         foreach ([['max_effective_rate' => 0], ['max_effective_rate' => 101], ['min_margin_per_order' => -1]] as $bad) {
             $this->put('/platform/fees/constraints', $bad)->assertSessionHasErrors(array_key_first($bad));
         }
+    }
+
+    public function testConstraintInputsAreVisibleWithSavedValuesAndFieldErrors()
+    {
+        $this->actingAs($this->admin())->put('/platform/fees/constraints', ['max_effective_rate' => 18.5, 'min_margin_per_order' => 0.75]);
+        $this->get('/platform/maps?from=2020-01-01&to=2027-12-31')->assertOk()
+            ->assertSee('name="max_effective_rate"', false)->assertSee('name="min_margin_per_order"', false)
+            ->assertSee('value="18.5"', false)->assertSee('value="0.75"', false)->assertDontSee('feeConstraintDialog', false);
+
+        foreach ([['max_effective_rate' => 'abc'], ['max_effective_rate' => 101], ['min_margin_per_order' => 1001]] as $bad) {
+            $this->from('/platform/maps')->put('/platform/fees/constraints', $bad)->assertSessionHasErrors(array_key_first($bad));
+        }
+        $s = PlatformFeeSetting::first();
+        $this->assertSame(0.185, $s->max_effective_rate);
+        $this->assertSame(0.75, $s->min_margin_per_order);
     }
 
     public function testAnIncompatibleConstraintPairIsShownNotHidden()

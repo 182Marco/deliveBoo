@@ -452,26 +452,8 @@
 
 .plat-fee-constraints {
     display: grid;
-    gap: var(--space-3);
+    gap: var(--space-4);
     margin-top: var(--space-3);
-    list-style: none;
-}
-
-.plat-fee-constraint {
-    display: grid;
-    grid-template-columns: 1fr auto auto;
-    align-items: center;
-    gap: var(--space-3);
-}
-
-.plat-fee-constraint-label {
-    display: block;
-    font-weight: var(--weight-bold);
-}
-
-.plat-fee-constraint-value {
-    font-weight: var(--weight-bold);
-    font-variant-numeric: tabular-nums;
 }
 
 .plat-fee-dialog {

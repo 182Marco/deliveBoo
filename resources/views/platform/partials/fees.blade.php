@@ -30,9 +30,10 @@
         </form>
     </div>
 
-    @if ($errors->any())
+    @php($tierErrors = collect($errors->messages())->except(['max_effective_rate', 'min_margin_per_order'])->flatten())
+    @if ($tierErrors->isNotEmpty())
         <div class="ui-notice ui-notice--error" role="alert">
-            @foreach ($errors->all() as $message)
+            @foreach ($tierErrors as $message)
                 <p>{{ $message }}</p>
             @endforeach
         </div>
@@ -92,24 +93,17 @@
         <section class="plat-fee-section" aria-labelledby="fees-constraints">
             <h3 id="fees-constraints" class="plat-fee-title">{{ $f('constraints.title') }}</h3>
             <p class="plat-note">{{ $f('constraints.lead') }}</p>
-            <ul class="plat-fee-constraints">
-                <li class="plat-fee-constraint">
-                    <span>
-                        <span class="plat-fee-constraint-label">{{ $f('constraints.cap') }}</span>
-                        <span class="plat-note">{{ $f('constraints.capHint') }}</span>
-                    </span>
-                    <span class="plat-fee-constraint-value">{{ $fees['cap'] === null ? $f('constraints.none') : $pct($fees['cap']) }}</span>
-                    <button type="button" class="ui-btn ui-btn--ghost ui-btn--icon-sm" data-fee-constraints aria-label="{{ $f('edit', ['what' => $f('constraints.cap')]) }}"><x-icon name="edit" size="16" /></button>
-                </li>
-                <li class="plat-fee-constraint">
-                    <span>
-                        <span class="plat-fee-constraint-label">{{ $f('constraints.margin') }}</span>
-                        <span class="plat-note">{{ $f('constraints.marginHint') }}</span>
-                    </span>
-                    <span class="plat-fee-constraint-value">{{ $fees['margin'] === null ? $f('constraints.none') : $euro($fees['margin']) }}</span>
-                    <button type="button" class="ui-btn ui-btn--ghost ui-btn--icon-sm" data-fee-constraints aria-label="{{ $f('edit', ['what' => $f('constraints.margin')]) }}"><x-icon name="edit" size="16" /></button>
-                </li>
-            </ul>
+            <form class="plat-fee-constraints" method="POST" action="{{ route('platform.fees.constraints') }}" novalidate data-fee-constraints-form
+                data-msg-number="{{ $f('constraints.errors.number') }}" data-msg-cap="{{ $f('constraints.errors.capRange') }}" data-msg-margin="{{ $f('constraints.errors.marginRange') }}">
+                @csrf
+                @method('PUT')
+                <x-field name="max_effective_rate" id="feeCap" type="number" min="0.01" max="100" step="0.01" inputmode="decimal" :placeholder="$f('constraints.none')"
+                    :label="$f('constraints.capField')" :hint="$f('constraints.capHint')" :value="old('max_effective_rate', $fees['cap'] === null ? '' : rtrim(rtrim(number_format($fees['cap'] * 100, 2, '.', ''), '0'), '.'))" />
+                <x-field name="min_margin_per_order" id="feeMargin" type="number" min="0" max="1000" step="0.01" inputmode="decimal" :placeholder="$f('constraints.none')"
+                    :label="$f('constraints.marginField')" :hint="$f('constraints.marginHint')" :value="old('min_margin_per_order', $fees['margin'] === null ? '' : number_format($fees['margin'], 2, '.', ''))" />
+                <p class="plat-note" data-fee-constraints-current>{{ $f('constraints.current', ['cap' => $fees['cap'] === null ? $f('constraints.none') : $pct($fees['cap']), 'margin' => $fees['margin'] === null ? $f('constraints.none') : $euro($fees['margin'])]) }}</p>
+                <div><button type="submit" class="ui-btn ui-btn--primary">{{ $f('save') }}</button></div>
+            </form>
         </section>
     </div>
 
@@ -140,30 +134,6 @@
         <form id="feeDeleteForm" method="POST" action="">
             @csrf
             @method('DELETE')
-        </form>
-    </div>
-
-    <div id="feeConstraintDialog" class="ui-modal-backdrop" hidden>
-        <form class="ui-modal plat-fee-dialog" method="POST" action="{{ route('platform.fees.constraints') }}" role="dialog" aria-modal="true" aria-labelledby="feeConstraintTitle">
-            @csrf
-            @method('PUT')
-            <h3 id="feeConstraintTitle" class="plat-fee-title">{{ $f('constraints.title') }}</h3>
-            <div class="ui-field">
-                <label class="ui-label" for="feeCap">{{ $f('constraints.capField') }}</label>
-                <input id="feeCap" class="ui-input" type="number" name="max_effective_rate" min="0.01" max="100" step="0.01"
-                    value="{{ $fees['cap'] === null ? '' : rtrim(rtrim(number_format($fees['cap'] * 100, 2, '.', ''), '0'), '.') }}">
-                <p class="plat-note">{{ $f('constraints.capHint') }}</p>
-            </div>
-            <div class="ui-field">
-                <label class="ui-label" for="feeMargin">{{ $f('constraints.marginField') }}</label>
-                <input id="feeMargin" class="ui-input" type="number" name="min_margin_per_order" min="0" step="0.01"
-                    value="{{ $fees['margin'] === null ? '' : number_format($fees['margin'], 2, '.', '') }}">
-                <p class="plat-note">{{ $f('constraints.marginHint') }}</p>
-            </div>
-            <div class="ui-modal-actions">
-                <button type="submit" class="ui-btn ui-btn--primary">{{ $f('save') }}</button>
-                <button type="button" class="ui-btn ui-btn--ghost" data-fee-cancel>{{ $f('cancel') }}</button>
-            </div>
         </form>
     </div>
 </section>

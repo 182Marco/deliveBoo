@@ -2,9 +2,9 @@
 // dialog, filled from data-* of the button; the form is a normal POST (the server validates and audits).
 // The dialogs fade in when "hidden" goes away and fade out before hiding again (leaveOverlay).
 import { leaveOverlay } from "../../utils/overlay.js";
+import { validateConstraints } from "../../utils/feeConstraints.js";
 
 const tierBox = document.getElementById("feeTierDialog");
-const constraintBox = document.getElementById("feeConstraintDialog");
 
 const show = box => {
     box.hidden = false;
@@ -26,7 +26,6 @@ const wire = box => {
     box.addEventListener("click", event => event.target === box && hide(box));
 };
 wire(tierBox);
-wire(constraintBox);
 
 const openTier = ({ action, kind, title, from = "", to = "", value = "", remove = "" }) => {
     const form = tierBox.querySelector("form.ui-modal");
@@ -62,4 +61,32 @@ document.querySelectorAll("[data-fee-edit]").forEach(button =>
         })
     )
 );
-document.querySelectorAll("[data-fee-constraints]").forEach(button => button.addEventListener("click", () => constraintBox && show(constraintBox)));
+
+// constraints form: validate before sending, with the same rules as the server (messages come from data-msg-*)
+const constraintsForm = document.querySelector("[data-fee-constraints-form]");
+if (constraintsForm) {
+    const show = (input, message) => {
+        input.parentElement.querySelector(".ui-field-error")?.remove();
+        input.classList.toggle("ui-input--error", Boolean(message));
+        if (!message) return input.removeAttribute("aria-invalid");
+        const note = document.createElement("p");
+        note.id = `${input.id}-error`;
+        note.className = "ui-field-error";
+        note.setAttribute("role", "alert");
+        note.textContent = message;
+        input.parentElement.append(note);
+        input.setAttribute("aria-invalid", "true");
+        input.setAttribute("aria-describedby", note.id);
+    };
+    constraintsForm.addEventListener("submit", event => {
+        const { max_effective_rate: cap, min_margin_per_order: margin } = constraintsForm.elements;
+        const result = validateConstraints({ cap: cap.value, margin: margin.value });
+        const d = constraintsForm.dataset;
+        show(cap, result.cap && (result.cap === "number" ? d.msgNumber : d.msgCap));
+        show(margin, result.margin && (result.margin === "number" ? d.msgNumber : d.msgMargin));
+        if (result.cap || result.margin) {
+            event.preventDefault();
+            (result.cap ? cap : margin).focus();
+        }
+    });
+}
