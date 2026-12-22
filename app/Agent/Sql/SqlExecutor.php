@@ -107,7 +107,7 @@ SQL;
             }
             $rows = $stmt->fetchAll(\PDO::FETCH_NUM);
         } catch (\PDOException $e) {
-            throw $this->sanitize($e);
+            throw $this->sanitize($e, $actor);
         } finally {
             if ($opened) {
                 try {
@@ -146,7 +146,7 @@ SQL;
             }
             $deps = $this->dependencies($pdo, (string) $row->tree, (int) $row->self);
         } catch (\PDOException $e) {
-            throw $this->sanitize($e);
+            throw $this->sanitize($e, $actor);
         } finally {
             if ($opened) {
                 try {
@@ -242,7 +242,7 @@ SQL;
     }
 
     /** a database error as a message the model can use, without internals */
-    private function sanitize(\PDOException $e): SqlRejected
+    private function sanitize(\PDOException $e, ?Actor $actor = null): SqlRejected
     {
         $state = (string) ($e->errorInfo[0] ?? $e->getCode());
         $message = (string) ($e->errorInfo[2] ?? $e->getMessage());
@@ -254,7 +254,8 @@ SQL;
 
         return match (true) {
             $state === '57014' => new SqlRejected('timeout', 'The statement took too long. Filter, aggregate or reduce the period.'),
-            $state === '42501' => new SqlRejected('permission', 'Not available: only the documented views can be queried.'),
+            $state === '42P01' && $actor !== null => new SqlRejected('unknown_relation', 'SQL error: '.Str::limit($line, 200, '').'.'.ViewHints::forMissing($this->missingRelation($line), $actor)),
+            $state === '42501' => new SqlRejected('permission', 'Not available: only the documented views can be queried. Use their bare names (no public. prefix, no base tables).'.($actor !== null ? ' Views: '.implode(', ', ViewHints::available($actor)).'.' : '')),
             $state === '25006' => new SqlRejected('read_only', 'Only reading is allowed.'),
             // syntax and semantic errors (class 42) and data errors (class 22): the message helps the model to fix the statement
             // the two mistakes the model makes most: the message says how to fix them, so the next statement is right
@@ -263,6 +264,11 @@ SQL;
             str_starts_with($state, '42') || str_starts_with($state, '22') || $state === '0A000' => new SqlRejected('sql_error', 'SQL error: '.Str::limit($line, 300, '')),
             default => new SqlRejected('error', 'The statement could not be run.'),
         };
+    }
+
+    private function missingRelation(string $line): string
+    {
+        return preg_match('/relation "([^"]+)" does not exist/', $line, $m) ? $m[1] : '';
     }
 
     private function log(string $requestId, Actor $actor, ?string $conversationId, string $sql, string $outcome, ?string $reason, int $rows, int $ms, ?float $cost): void

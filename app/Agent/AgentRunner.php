@@ -9,6 +9,7 @@ use App\Agent\Llm\LlmTurn;
 use App\Agent\Memory\Recall;
 use App\Agent\Prompt\PromptBuilder;
 use App\Agent\Sql\Actor;
+use App\Agent\Tools\PartnerConcentrationTool;
 use App\Agent\Tools\ProposeOrderTool;
 use App\Agent\Tools\ReportFindingsTool;
 use App\Agent\Tools\RunSqlTool;
@@ -25,6 +26,9 @@ final class AgentRunner
 {
     /** statements that already succeeded in the current run, by normalised text: asking the same thing twice costs nothing and uses no statement. */
     private array $answered = [];
+
+    /** statements that already FAILED in the current run (normalised text => the error): repeating them cannot work, so they are not sent to the database again */
+    private array $failed = [];
 
     public function __construct(private LlmClient $llm, private ?RunSqlTool $sql = null, private ?PromptBuilder $prompt = null, private ?ProposeOrderTool $propose = null, private ?ReportFindingsTool $report = null, private ?ScopeGate $gate = null, private ?ScanReviewsTool $scan = null)
     {
@@ -46,7 +50,7 @@ final class AgentRunner
         $started = microtime(true);
         $messages = [...$this->cleanHistory($history, (int) $cfg['max_history_turns'], (int) $cfg['max_message_chars']), ['role' => 'user', 'content' => mb_substr($message, 0, (int) $cfg['max_message_chars'])]];
         $system = $this->prompt->system($actor, $locale, null, $context, $recall);
-        $tools = [RunSqlTool::definition(), ProposeOrderTool::definition(), ...($level === Actor::ADMIN ? [ScanReviewsTool::definition(), ReportFindingsTool::definition(), SimulateFeesTool::definition()] : [])];
+        $tools = [RunSqlTool::definition(), ProposeOrderTool::definition(), ...($level === Actor::ADMIN ? [ScanReviewsTool::definition(), ReportFindingsTool::definition(), SimulateFeesTool::definition(), PartnerConcentrationTool::definition()] : [])];
 
         $result = new RunResult;
         // questions that are not about the app stop here, with a fixed answer: the agent (and its tools) never sees them
@@ -74,6 +78,7 @@ final class AgentRunner
         $errors = 0;
         $toolBytes = 0;
         $this->answered = [];
+        $this->failed = [];
 
         for ($round = 1; $round <= $maxRounds; $round++) {
             if (microtime(true) - $started > $maxSeconds) {
@@ -175,7 +180,16 @@ final class AgentRunner
             return [$content, $isError];
         }
         if ($call['name'] === SimulateFeesTool::NAME && $actor->level === Actor::ADMIN) {
-            return (new SimulateFeesTool)->execute($call['input'], $actor);
+            $out = (new SimulateFeesTool)->execute($call['input'], $actor);
+            $out[1] ? $result->failedData++ : $result->gotData++;
+
+            return $out;
+        }
+        if ($call['name'] === PartnerConcentrationTool::NAME && $actor->level === Actor::ADMIN) {
+            $out = (new PartnerConcentrationTool)->execute($call['input'], $actor);
+            $out[1] ? $result->failedData++ : $result->gotData++;
+
+            return $out;
         }
         if ($call['name'] !== RunSqlTool::NAME) {
             return ['Unknown tool: '.mb_substr((string) $call['name'], 0, 40).'. Unknown tool.', true];
@@ -197,12 +211,20 @@ final class AgentRunner
 
             return ['You already ran this exact statement in this answer; the result is above. Use it, or ask something new.', true];
         }
+        if ($key !== null && isset($this->failed[$key])) {
+            $this->sql->last = null;
+            $this->sql->lastData = null;
+            $errors++;
+
+            return ['This exact statement already failed in this answer: '.$this->failed[$key].' Do not repeat it: change the views or columns as the error says, or tell the user the data could not be read.', true];
+        }
         $result->sqlCalls++;
         [$content, $isError] = $this->sql->execute($call['input'], $actor, $conversationId);
-        if ($key !== null && ! $isError) {
-            $this->answered[$key] = true;
+        if ($key !== null) {
+            $isError ? $this->failed[$key] = mb_substr($content, 0, 1500) : $this->answered[$key] = true;
         }
         $errors = $isError ? $errors + 1 : 0;
+        $isError ? $result->failedData++ : $result->gotData++;
         $toolBytes += strlen($content);
 
         return [$content, $isError];
@@ -242,6 +264,15 @@ final class AgentRunner
 
     private function finish(RunResult $result, callable $emit): RunResult
     {
+        // the data tools failed and none ever succeeded: whatever the model wrote, the reader must know that it rests on no data
+        if ($result->failedData > 0 && $result->gotData === 0 && ! $result->blocked) {
+            $note = "\n\n".__('site.assistant.noData');
+            $result->text .= $note;
+            $emit(['type' => 'text', 'delta' => $note]);
+            $result->incomplete = true;
+        } elseif ($result->failedData > 0) {
+            $result->incomplete = true;
+        }
         $emit(['type' => 'usage'] + $result->usage);
         $emit(['type' => 'done']);
 

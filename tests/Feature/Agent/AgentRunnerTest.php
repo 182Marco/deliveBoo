@@ -129,7 +129,10 @@ class AgentRunnerTest extends AgentTestCase
 
     public function test_errors_come_back_as_messages_and_three_in_a_row_stop_the_model(): void
     {
-        $bad = fn () => LlmTurn::toolCall('run_sql', ['sql' => 'SELECT nope FROM restaurants']);
+        $n = 0;
+        $bad = function () use (&$n) {
+            return LlmTurn::toolCall('run_sql', ['sql' => 'SELECT nope'.(++$n).' FROM restaurants']);
+        };
         [$r, , $llm] = $this->go([$bad(), $bad(), $bad(), $bad(), LlmTurn::text('I could not get the data.')], $this->guest());
         $this->assertStringContainsString('SQL error', $this->toolResults($llm->requests[1])[0]['content']);
         $fourth = $this->toolResults($llm->requests[4])[0];

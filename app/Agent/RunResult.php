@@ -27,6 +27,14 @@ final class RunResult
     /** true when the scope gate refused the question: the agent never ran */
     public bool $blocked = false;
 
+    /** data tools (run_sql, simulate_fees, partner_concentration) that succeeded / failed in this answer */
+    public int $gotData = 0;
+
+    public int $failedData = 0;
+
+    /** at least one data request failed: the answer may be partial */
+    public bool $incomplete = false;
+
     /** too_slow | too_many_rounds | model_unavailable | refused (null = the model answered) */
     public ?string $error = null;
 
