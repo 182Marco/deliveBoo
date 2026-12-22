@@ -3,7 +3,9 @@
 # Read-only. Prints one line per check; exit 0 = all good, exit 1 = at least one FAIL (so `systemctl status
 # foodsy-pgmonitor.service` and `journalctl -u foodsy-pgmonitor.service` show the problem).
 # Thresholds (environment): FOODSY_BACKUP_MAX_HOURS=26, FOODSY_DISK_MIN_FREE_PCT=15, FOODSY_CONN_MAX_PCT=80,
-# FOODSY_DB_MAX_MB=3000, FOODSY_LONG_TX_MINUTES=30.
+# FOODSY_DB_MAX_MB=3000, FOODSY_LONG_TX_MINUTES=30, FOODSY_MAINTENANCE_MAX_HOURS=6.
+# It also watches the release machinery: foodsy-release.timer must be enabled and active, and /srv/foodsy/MAINTENANCE
+# (the pause switch of pull_release.sh) must not be forgotten. FOODSY_CHECK_TIMERS=0 turns this off (tests, rehearsals).
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib_foodsy.sh
@@ -49,6 +51,20 @@ else
   age_h=$(( ( $(date +%s) - $(stat -c %Y "$newest") ) / 3600 ))
   if (( age_h <= BACKUP_MAX_HOURS )); then ok "backup: $(basename "$newest") is ${age_h} h old"; else fail "backup: the newest dump is ${age_h} h old (max ${BACKUP_MAX_HOURS})"; fi
   if ( cd "$BACKUP_DIR" && sha256_of -c "$(basename "$newest").sha256" >/dev/null 2>&1 ); then ok "backup: checksum matches"; else fail "backup: checksum of $(basename "$newest") does not match"; fi
+fi
+
+if [[ "${FOODSY_CHECK_TIMERS:-1}" == 1 ]]; then
+  for unit in foodsy-release.timer foodsy-cron.timer foodsy-pgbackup.timer; do
+    en="$("$SYSTEMCTL" is-enabled "$unit" 2>/dev/null || true)"
+    ac="$("$SYSTEMCTL" is-active "$unit" 2>/dev/null || true)"
+    if [[ "$en" == enabled && "$ac" == active ]]; then ok "timer: $unit enabled and active"
+    else fail "timer: $unit is ${en:-not installed}/${ac:-unknown}: repair with deploy/scripts/install_release_units.sh --apply (release) or systemctl enable --now $unit"; fi
+  done
+  pause="${FOODSY_MAINTENANCE_FILE:-$ROOT/MAINTENANCE}"
+  if [[ -e "$pause" ]]; then
+    pause_h=$(( ( $(date +%s) - $(stat -c %Y "$pause") ) / 3600 ))
+    if (( pause_h < ${FOODSY_MAINTENANCE_MAX_HOURS:-6} )); then ok "release paused by $pause (${pause_h} h)"; else fail "release paused by $pause for ${pause_h} h: forgotten? remove it to resume deploys"; fi
+  fi
 fi
 
 exit "$bad"

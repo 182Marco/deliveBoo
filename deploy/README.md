@@ -112,13 +112,110 @@ Tutti eseguiti tra il 2026-12-07 e il 2026-12-08, salvo dove indicato (il DNS no
   e il ripristino. Per questo il backup va fatto **sempre** prima di `migrate`.
 - **Il primo deploy non ha rollback automatico**: se fallisce, lo script si ferma e il container resta com'è (vedi il log).
 
+## Incidente del 19 dicembre 2026 e correzioni (branch `fix/release-deploy-reliability`)
+
+**Sintomi (dal journal e da `systemctl`, forniti dal proprietario)**: il 19 dicembre `foodsy-release.service` ha scaricato la
+release, ha tentato di ricreare `foodsy-app-1` e Docker ha risposto `removal of container ... is already in progress`; il
+rollback ha fallito con `container is marked for removal and cannot be started`; il servizio è finito in errore e
+`foodsy-release.timer` risulta inattivo dal 19 dicembre alle 10:37:11 UTC. Il 21 dicembre la release #41 (`4283ff5`, con la
+Fee Platform) è stata pubblicata ma la produzione è rimasta sull'immagine precedente (`b4b4025`).
+
+**Prove (nel repository)**
+- `pull_release.sh` prima delle correzioni lanciava `up --wait` **una sola volta** e, se falliva per qualunque motivo (anche per
+  una gara di rimozione e non per un controllo di salute), passava subito al rollback con un secondo `up` immediato: due `up`
+  ravvicinati sullo stesso container in rimozione. Nessun controllo dello stato del container, nessuna attesa, nessun nuovo tentativo.
+- Se anche il rollback falliva, `deploy.env` restava sull'immagine precedente con `FAILED_APP=<nuova>`: dal giro successivo
+  lo script diceva «già fallita, non ritentata» e usciva **senza controllare l'applicazione**, che poteva restare ferma. Con
+  il digest già installato faceva lo stesso («already running»). Nessun automatismo riparava un container non sano.
+- Il blocco `flock` copre `pull_release.sh`, `foodsy_cron.sh` e `foodsy_agent_prune.sh` (stesso file `/run/foodsy-release.lock`),
+  ma **non** i comandi `docker compose` lanciati a mano: niente poteva impedirne la sovrapposizione con il timer.
+- Un `SIGTERM` (stop dell'unit, `TimeoutStartSec`) uccideva lo script senza eseguire il `trap EXIT`, lasciando `deploy.env` e il
+  compose già sostituiti (provato in test).
+- Nel repository **nessun** file, script o unit ferma o disabilita `foodsy-release.timer`; l'unica riga che lo menziona è la
+  nota del cutover («fermato durante l'import e riattivato»). Il timer usava `OnUnitActiveSec` + `Persistent=true`
+  (quest'ultimo non ha effetto sui timer monotonici) e il servizio aveva `Requires=docker.service`.
+
+**Deduzioni (non provate)**
+- Causa più probabile della gara: un comando Docker manuale (o di un'altra sessione) in corso sullo stesso container nel
+  momento in cui il timer ha lanciato il deploy. Il journal non dice chi ha avviato la rimozione.
+- Il timer fermato alle 10:37:11, lo stesso minuto del fallimento, è coerente con uno `systemctl stop` manuale per
+  «mettere in sicurezza» il server, non con un effetto del servizio: un'unit oneshot fallita non ferma un timer.
+- Il container ricreato alle 10:40 è coerente con un `up` manuale successivo.
+
+**Informazioni mancanti (da leggere sul server, sola lettura)**: `journalctl -u foodsy-release.service --since "2026-12-19" -o short-iso`;
+`journalctl _COMM=systemctl --since "2026-12-19 10:30" --until "2026-12-19 10:45"` (chi ha fermato il timer);
+`journalctl -u docker --since "2026-12-19 10:30" --until "2026-12-19 10:45"`; `last -x | head`; `systemctl is-enabled foodsy-release.timer`;
+`cat /srv/foodsy/last_release.status` (dopo l'installazione delle correzioni); se NetflixScout ha un deploy che gira sullo stesso Docker alle 10:3x.
+
+### Cosa cambia
+
+| File | Correzione |
+|---|---|
+| `scripts/pull_release.sh` | prima di ogni `up` attende i container in rimozione (`removing`; un `dead` dell'**app** si toglie senza `-f`, mai il database) e ritenta `up` (3 volte) **solo** se Docker segnala una rimozione in corso, mai per un controllo di salute fallito; con il digest già installato (o già fallito) verifica che l'app giri, non sia `unhealthy` e usi l'immagine dichiarata in `deploy.env`, e se no la riporta su; `trap` su `EXIT`/`TERM`/`INT`/`HUP`: un errore imprevisto dopo la sostituzione dei file rimette `deploy.env` e compose precedenti (senza segnare la release come fallita); errore di `pull`/`create`/`cp` con messaggio chiaro e nessuna modifica; `diagnostics` (stati dei container, mai variabili né log applicativi) a ogni fallimento; `last_release.status` (`deployed`, `rolled-back`, `rollback-failed`, `fetch-failed`, `healed`, `heal-failed`, `error`); pausa con `/srv/foodsy/MAINTENANCE` |
+| `scripts/foodsy_compose.sh` | nuovo: modo di lanciare a mano un `compose` che cambia lo stato; stesso lock del rilascio, tenuto fino alla fine del comando (attesa fino a `FOODSY_LOCK_WAIT`, 600 s); senza lock `ps`, `logs`, `config`, `exec`…; rifiuta `down`, `rm -f/-v`, `--remove-orphans` e `stop/kill/pause` senza `MAINTENANCE` |
+| `host/foodsy-release.timer` | `OnCalendar=*:0/5` (orologio, non dipende dall'esito del giro prima) + `OnBootSec=2min` + `Persistent=true` (recupera dopo un fermo) + `StartLimitIntervalSec=0` |
+| `host/foodsy-release.service` | `Wants=` al posto di `Requires=docker.service` (un riavvio di Docker non uccide più il deploy a metà), `StartLimitIntervalSec=0`, `Restart=no`, `SyslogIdentifier`, `TimeoutStartSec=1200` (caso peggiore dello script: 2 × 470 s = 940 s; un test lo ricalcola) |
+| `scripts/install_release_units.sh` | nuovo: installa o ripara script e unit, `daemon-reload`, `enable --now` del timer e verifica `enabled`+`active`; a secco senza `--apply`; non tocca `deploy.env`, `.env`, container, volumi, database |
+| `scripts/pg_monitor.sh` | segnala FAIL (ogni 10 minuti nel journal di `foodsy-pgmonitor.service`) se `foodsy-release.timer`, `foodsy-cron.timer` o `foodsy-pgbackup.timer` non sono abilitati e attivi, o se `MAINTENANCE` esiste da più di 6 ore |
+
+Un errore temporaneo (rete, GHCR, rollback riuscito) lascia l'unit in `failed` e il timer attivo: parte al giro dopo. Il timer si
+ferma solo se lo ferma una persona; per non toccarlo mai, **mettere in pausa** con `touch /srv/foodsy/MAINTENANCE` e riprendere con `rm`.
+Limiti: lo script non può impedire un `docker` lanciato a mano senza `foodsy_compose.sh`; non protegge da un riavvio di Docker o dal deploy di
+NetflixScout che toccasse la rete esterna `edge` o i container di Foodsy (non verificabile da qui); il test usa un Docker finto,
+non riproduce il demone vero.
+
+### Installare le correzioni su Hetzner (una volta, dopo il merge)
+
+Nessun container viene fermato o ricreato da questi passi e nessun dato PostgreSQL viene toccato (l'unico accesso al database è il dump del
+punto 2). Le correzioni **non** si installano da sole: `pull_release.sh` e le unit sul server sono copie a mano, e finché non le sostituisci
+vale ancora la vecchia logica. Per questo la release `4283ff5` si avvia **solo dopo** il punto 4.
+
+1. Stato prima (sola lettura):
+   `systemctl is-enabled foodsy-release.timer; systemctl is-active foodsy-release.timer; systemctl status foodsy-release.service --no-pager | head -20`
+   `docker ps --format '{{.Names}} {{.Status}}' | grep foodsy`
+   `grep -E '^(APP_IMAGE|COMMIT|FAILED_APP)=' /srv/foodsy/deploy.env`  (mai `DB_PASSWORD`)
+   `docker inspect -f '{{.State.StartedAt}}' foodsy-pg-1`  e i conteggi di `users`, `orders`, `restaurants` (annotarli).
+2. Backup: `sudo /srv/foodsy/scripts/pg_backup.sh`, poi `ls -l /srv/data/foodsy/backups | tail -3` e controllare il `.sha256`.
+3. Codice approvato, **committato e senza modifiche locali**, in un checkout fuori da `/srv/foodsy` (per esempio `/root/foodsy-src`):
+   `git clone https://github.com/182Marco/deliveBoo.git /root/foodsy-src` (la prima volta) oppure `git -C /root/foodsy-src fetch origin && git -C /root/foodsy-src checkout --detach <SHA di main>`.
+   Annotare `git -C /root/foodsy-src rev-parse HEAD`: è il commit che la CI ha provato.
+4. `cd /root/foodsy-src/deploy/scripts && sudo ./install_release_units.sh` (a secco: stampa cosa farebbe), poi `sudo ./install_release_units.sh --apply`.
+   Con `--apply`: prende il lock di rilascio (aspetta un deploy in corso, fino a 15 minuti, e non sostituisce mai lo script sotto un deploy),
+   rifiuta un checkout con modifiche locali in `deploy/` (`FOODSY_REQUIRE_CLEAN=0` per forzare: sconsigliato), copia **prima** gli script e poi le unit,
+   confronta ogni file installato con l'originale, fa `daemon-reload`, `enable` e `restart` del timer e fallisce se il timer non è `enabled` e `active`.
+5. Controlli: `systemctl list-timers foodsy-release.timer --no-pager`; `systemctl cat foodsy-release.timer | grep OnCalendar` (deve dire `*:0/5`);
+   `sha256sum /srv/foodsy/pull_release.sh /root/foodsy-src/deploy/scripts/pull_release.sh` (uguali).
+6. Rilascio: aspettare il prossimo giro del timer (entro 5 minuti) oppure `sudo systemctl start foodsy-release.service`;
+   `journalctl -u foodsy-release.service -n 40 --no-pager` e `cat /srv/foodsy/last_release.status` (`result=deployed`).
+   Poi le verifiche del punto 7 di «Release da `main`» e `sudo /srv/foodsy/foodsy_compose.sh exec -T app php artisan migrate:status`.
+   Se ci sono migrazioni pendenti: nuovo `pg_backup.sh`, poi `sudo /srv/foodsy/foodsy_compose.sh exec -T app php artisan migrate --force`.
+   Mai `migrate:fresh`, `db:seed`, `foodsy:demo:install`, `--overwrite-fees`, `down`, `-v`.
+7. Copiare anche l'allarme: `sudo install -m 755 /root/foodsy-src/deploy/scripts/pg_monitor.sh /srv/foodsy/scripts/pg_monitor.sh`.
+   Prova: `sudo /srv/foodsy/scripts/pg_monitor.sh` deve mostrare `ok    timer: foodsy-release.timer enabled and active`.
+
+**Ripristino rapido del solo timer** (se risulta fermo o disabilitato): `sudo systemctl enable --now foodsy-release.timer`
+e `systemctl list-timers foodsy-release.timer`. Un timer fermo **non** si deve usare per mettere in pausa i deploy: usare `touch /srv/foodsy/MAINTENANCE`.
+
+**Operazioni manuali su Foodsy**: `sudo /srv/foodsy/foodsy_compose.sh up -d --wait` (mai `docker compose` diretto per `up`, `restart`, `rm`, `stop`).
+`ps`, `logs`, `config`, `exec` (anche `migrate:status`, `psql`, `php -v`) non aspettano il lock. `stop`, `kill`, `pause` sono rifiutati se non esiste
+`/srv/foodsy/MAINTENANCE`, perché `pull_release.sh` riporterebbe su l'app al giro dopo. Manutenzione lunga (ripristino di un backup, ecc.):
+`touch /srv/foodsy/MAINTENANCE`, lavorare, `rm /srv/foodsy/MAINTENANCE`.
+**Cosa può ancora aggirare il lock** (non c'è modo tecnico di impedirlo): `docker compose`/`docker rm|stop|restart|kill` lanciati direttamente,
+`systemctl restart docker`, un altro progetto Compose o un deploy di NetflixScout che tocchi la rete `edge` o i container `foodsy-*`, e il demone Docker stesso
+(`restart: unless-stopped`). Per questo l'app non sana viene riportata su da `pull_release.sh` e `pg_monitor.sh` segnala un timer fermo.
+
+**Se un deploy fallisce**: `journalctl -u foodsy-release.service -n 100`; `cat /srv/foodsy/last_release.status`; la riga `diagnostics` elenca i container e il loro stato.
+Con `rolled-back` l'app è sul digest precedente e la release fallita non viene ritentata fino a una nuova release. Con `rollback-failed` o `heal-failed`
+l'app non è sana: il giro successivo ci riprova da solo (stessa immagine, nessun dato toccato); se resta così, `sudo /srv/foodsy/foodsy_compose.sh up -d --wait`
+dopo aver letto il journal. Mai `down`, `-v`, `migrate:fresh`, `db:seed`.
+
 ## Vincoli che lo script rispetta (e i test verificano)
 
 - Nessun `down`, nessun `-v`, nessuna cancellazione di cartelle, nessun `docker system prune`, nessuna password sulla riga
   di comando di `mysqldump`.
 - Il digest va sempre fissato, mai un tag mutabile; un manifest non valido non cambia nulla.
 - Un digest già fallito non viene ritentato in automatico.
-- Un solo rilascio alla volta (`flock`).
+- Un solo rilascio alla volta (`flock` sul file `/run/foodsy-release.lock`, condiviso con cron, potatura e `foodsy_compose.sh`).
 - Nessun segreto stampato: i controlli confrontano hash.
 
 ## Stato reale e passi aggiornati (2026-12-08)
