@@ -363,16 +363,6 @@ describe("reasoning and queries", () => {
         vi.unstubAllGlobals();
     });
 
-    it("replaces the answer when the server rewrites it to fit the policy", async () => {
-        vi.stubGlobal("fetch", vi.fn(async () => ({
-            ok: true,
-            body: streamOf([sse(["text", { delta: "A very long draft" }], ["replace", { text: "Short." }], ["done", {}])])
-        })));
-        await store.dispatch("askAssistant", { message: "hi" });
-        expect(store.state.assistant.chats[0].messages[1].text).toBe("Short.");
-        vi.unstubAllGlobals();
-    });
-
     it("moves the words said before a tool out of the answer and into the reasoning", async () => {
         vi.stubGlobal("fetch", vi.fn(async () => ({
             ok: true,

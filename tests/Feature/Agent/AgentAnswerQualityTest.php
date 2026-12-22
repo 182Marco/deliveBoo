@@ -2,8 +2,6 @@
 
 namespace Tests\Feature\Agent;
 
-use App\Agent\Answer\AnswerPolicy;
-use App\Agent\Answer\LanguageDetector;
 use App\Agent\AgentRunner;
 use App\Agent\Llm\FakeLlmClient;
 use App\Agent\Llm\LlmRequest;
@@ -15,8 +13,8 @@ use App\User;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The final answer: at most 130 tokens, in the language of the latest question, and for a fee decision ONE recommendation in the fixed three-part
- * structure; with a scripted model, so that what is checked is the server's policy (check, rewrite, replace), not the mood of a real model.
+ * The final answer is steered ONLY by the system prompt (language of the latest question, 130-token soft target, one fee recommendation in three parts):
+ * the server never classifies, rewrites, truncates or regenerates it. Plus the provenance of the fee parameters.
  *
  * @group pgsql
  */
@@ -39,189 +37,62 @@ class AgentAnswerQualityTest extends AgentTestCase
         return [$result, $events, $llm];
     }
 
-    private const LONG = 'The restaurant with the highest revenue is Burger Station Seefeld with 3305 euros, followed by the garage with 3202 euros and many other restaurants that together make the platform. '
+    private const LONG = 'The restaurant with the highest revenue is Burger Station Seefeld with 3305 euros, followed by the garage with 3202 euros and many other restaurants. '
         .'I could also tell you about all the cities, the cuisines, the months, the hours of the day and every single order of the platform in great detail, with many repeated figures, a second summary of the same figures, and a long closing remark that adds nothing new to the answer, and then yet another sentence that only repeats what was already said before.';
 
-    // ---------------------------------------------------------------- language
-
-    public function test_the_language_of_a_question_is_detected_for_each_site_language(): void
+    public function test_the_prompt_tells_the_model_to_follow_the_language_of_the_latest_question(): void
     {
-        $this->assertSame('it', LanguageDetector::detect('Quanto fatturato portano i ristoranti più grandi della piattaforma?'));
-        $this->assertSame('en', LanguageDetector::detect('How much revenue do the biggest restaurants bring to the platform?'));
-        $this->assertSame('de', LanguageDetector::detect('Wie viel Umsatz bringen die größten Restaurants auf der Plattform?'));
-        $this->assertSame('fr', LanguageDetector::detect('Combien de chiffre d\'affaires les plus grands restaurants apportent-ils à la plateforme ?'));
-        $this->assertSame('es', LanguageDetector::detect('¿Cuánto ingreso aportan los restaurantes más grandes de la plataforma?'));
-        $this->assertNull(LanguageDetector::detect('ok'), 'too short to be sure');
-        $this->assertNull(LanguageDetector::detect('Burger King 2026'));
+        $prompt = new PromptBuilder;
+        $rules = $prompt->stable($this->admin());
+        $this->assertStringContainsString("in the language of the user's LATEST message", $rules);
+        $this->assertStringContainsString('whatever the interface language or the language of earlier turns', $rules);
+        // the interface language is only information, and it says so; nothing is classified by the server
+        $volatile = $prompt->system($this->admin(), 'de')[1]['text'];
+        $this->assertStringContainsString('The interface language is "de"', $volatile);
+        $this->assertStringContainsString('does NOT decide the language of your answer', $volatile);
+        // the question reaches the model untouched, in its own language, and the history language does not change the prompt
+        $question = 'Quanti ordini abbiamo avuto ieri nei ristoranti?';
+        $llm = new FakeLlmClient([LlmTurn::text('Ieri abbiamo avuto 12 ordini.')]);
+        (new AgentRunner($llm))->run($this->admin(), [['role' => 'user', 'content' => 'How many?'], ['role' => 'assistant', 'content' => 'Twelve.']], $question, fn () => null, null, 'de');
+        $sent = $llm->requests[0]->messages;
+        $this->assertSame($question, end($sent)['content']);
+        $this->assertStringContainsString('The interface language is "de"', $llm->requests[0]->system[1]['text']);
     }
 
-    public function test_each_question_is_detected_on_its_own_and_the_model_is_told_the_language(): void
+    public function test_the_prompt_has_the_soft_130_token_target_for_every_level(): void
     {
-        foreach ([['Quanti ordini abbiamo avuto ieri nei ristoranti?', 'Italian'], ['How many orders did we have yesterday in the restaurants?', 'English'], ['Wie viele Bestellungen hatten wir gestern in den Restaurants?', 'German']] as [$question, $name]) {
-            [, , $llm] = $this->converse([LlmTurn::text('ok')], $this->admin(), $question);
-            $this->assertStringContainsString("The latest question is written in {$name}", $llm->requests[0]->system[1]['text']);
+        foreach ([$this->guest(), $this->actor($this->customerWithOrders()), $this->actor($this->ownerWithOrders()), $this->admin()] as $actor) {
+            $this->assertStringContainsString('Keep every final answer concise and aim for a maximum of 130 tokens. Prioritize the most important information. Do not exceed this limit unless absolutely necessary for accuracy or clarity.', (new PromptBuilder)->stable($actor));
         }
-        // the interface language never decides it
-        $volatile = (new PromptBuilder)->system($this->admin(), 'de', null, ['answer_language' => 'it'])[1]['text'];
-        $this->assertStringContainsString('written in Italian', $volatile);
-        $this->assertStringContainsString('says nothing about the language of the answer', $volatile);
-        // the history of another language does not count: only the latest message is looked at
-        $llm = new FakeLlmClient([LlmTurn::text('ok')]);
-        (new AgentRunner($llm))->run($this->admin(), [['role' => 'user', 'content' => 'Wie viele Bestellungen hatten wir gestern in den Restaurants?'], ['role' => 'assistant', 'content' => 'Es waren 12 Bestellungen im System gestern.']], 'How many restaurants do we have in total?', fn () => null);
-        $this->assertStringContainsString('written in English', $llm->requests[0]->system[1]['text']);
     }
 
-    public function test_an_answer_in_the_wrong_language_is_rewritten_in_the_language_of_the_question(): void
+    public function test_a_long_answer_is_returned_as_it_is_with_one_model_call(): void
     {
-        [$r, $events, $llm] = $this->converse([
-            LlmTurn::text('There are three restaurants in the city of Zurich that are open right now.'),
-            LlmTurn::text('Ci sono tre ristoranti a Zurigo aperti in questo momento.'),
-        ], $this->admin(), 'Quanti ristoranti sono aperti adesso a Zurigo nella piattaforma?');
-        $this->assertSame('Ci sono tre ristoranti a Zurigo aperti in questo momento.', $r->text);
-        $this->assertSame(1, $r->revisions);
-        $this->assertSame([], $r->answerProblems);
-        $this->assertContains('replace', array_column($events, 'type'));
-        $rewrite = $llm->requests[1];
-        $this->assertSame([], $rewrite->tools, 'the rewrite has no tools and no data access');
-        $this->assertStringContainsString('Write the whole answer in Italian', $rewrite->system[0]['text']);
-    }
-
-    public function test_an_answer_already_in_the_right_language_is_left_alone(): void
-    {
-        [$r, , $llm] = $this->converse([LlmTurn::text('Ci sono tre ristoranti a Zurigo aperti in questo momento.')], $this->admin(), 'Quanti ristoranti sono aperti adesso a Zurigo nella piattaforma?');
-        $this->assertSame(0, $r->revisions);
-        $this->assertCount(1, $llm->requests);
-    }
-
-    public function test_the_refusals_and_notes_use_the_language_of_the_question(): void
-    {
-        [$r] = $this->converse([LlmTurn::toolCall('run_sql', ['sql' => 'SELECT 1 FROM orders'], 't1'), LlmTurn::text('Non ho potuto leggere i dati.')], $this->admin(), 'Quanti ordini abbiamo avuto ieri nei ristoranti della piattaforma?');
-        $this->assertStringContainsString('non sono riuscito a recuperare i dati', $r->text);
-    }
-
-    // ---------------------------------------------------------------- length
-
-    public function test_the_length_is_estimated_the_same_way_in_every_language(): void
-    {
-        $this->assertSame(0, AnswerPolicy::tokens(''));
-        $this->assertLessThanOrEqual(130, AnswerPolicy::tokens(str_repeat('a', 400)));
-        $this->assertGreaterThan(130, AnswerPolicy::tokens(str_repeat('a', 500)));
-        $this->assertSame(['too_long'], AnswerPolicy::problems(str_repeat('word ', 120), null, false));
-    }
-
-    public function test_a_long_final_answer_is_rewritten_not_cut(): void
-    {
-        $this->assertGreaterThan(130, AnswerPolicy::tokens(self::LONG));
-        $short = 'Burger Station Seefeld leads with 3305 euros, then the garage with 3202 euros.';
-        [$r, $events, $llm] = $this->converse([LlmTurn::text(self::LONG), LlmTurn::text($short)], $this->admin(), 'Which restaurants have the highest revenue on the platform?');
-        $this->assertSame($short, $r->text);
-        $this->assertLessThanOrEqual(130, AnswerPolicy::tokens($r->text));
-        $this->assertSame(1, $r->revisions);
-        $replace = array_values(array_filter($events, fn ($e) => $e['type'] === 'replace'));
-        $this->assertSame($short, $replace[0]['text']);
-        $this->assertStringContainsString('Never cut a sentence in the middle', $llm->requests[1]->system[0]['text']);
-        $this->assertStringContainsString('3305 euros', $llm->requests[1]->messages[0]['content'], 'the rewrite works from the draft');
-    }
-
-    public function test_the_rewrite_is_tried_twice_at_most_and_a_stubborn_answer_is_kept_as_it_is(): void
-    {
-        [$r, , $llm] = $this->converse([LlmTurn::text(self::LONG), LlmTurn::text(self::LONG.' more'), LlmTurn::text(self::LONG.' more and more')], $this->admin(), 'Which restaurants have the highest revenue on the platform?');
-        $this->assertCount(3, $llm->requests);
-        $this->assertSame(2, $r->revisions);
-        $this->assertSame(['too_long'], $r->answerProblems);
-        $this->assertNotSame('', $r->text);
-    }
-
-    public function test_a_model_failure_in_the_rewrite_keeps_the_original_answer(): void
-    {
-        [$r] = $this->converse([LlmTurn::text(self::LONG), fn () => throw new \RuntimeException('down')], $this->admin(), 'Which restaurants have the highest revenue on the platform?');
-        $this->assertSame(self::LONG, $r->text);
-        $this->assertSame(0, $r->revisions);
-    }
-
-    public function test_the_prompt_asks_for_the_short_answer_and_the_long_analysis(): void
-    {
-        $rules = (new PromptBuilder)->stable($this->admin());
-        $this->assertStringContainsString('at most 130 tokens', $rules);
-        $this->assertStringContainsString('Do all the analysis you need first', $rules);
-    }
-
-    // ---------------------------------------------------------------- one clear recommendation
-
-    private function phrases(string $lang): array
-    {
-        return AnswerPolicy::phrases($lang);
-    }
-
-    private function good(string $lang): string
-    {
-        $p = $this->phrases($lang);
-
-        return "{$p['recommend']} X.\n\n{$p['why']}\n- A\n- B\n\n{$p['evidence']}\n- GMV 16586 EUR (recorded)\n- Fee 4147 EUR (simulated)";
-    }
-
-    public function test_the_three_part_structure_is_checked_for_every_language(): void
-    {
-        foreach (['en', 'it', 'de', 'fr', 'es'] as $lang) {
-            $this->assertTrue(AnswerPolicy::structured($this->good($lang), $lang), $lang);
-            $this->assertSame([], array_diff(AnswerPolicy::problems($this->good($lang), $lang, true), ['too_long']), $lang);
+        foreach (['Which restaurants have the highest revenue on the platform?', 'Quali ristoranti fatturano di più sulla piattaforma?'] as $question) {
+            [$r, $events, $llm] = $this->converse([LlmTurn::text(self::LONG)], $this->admin(), $question);
+            $this->assertSame(self::LONG, $r->text, 'never rewritten or cut');
+            $this->assertCount(1, $llm->requests, 'no extra call to shorten or translate');
+            $this->assertNotContains('replace', array_column($events, 'type'));
+            $this->assertSame('done', end($events)['type']);
         }
-        $p = $this->phrases('en');
-        $this->assertFalse(AnswerPolicy::structured("Option A is good. {$p['why']}\n- x\n{$p['evidence']}\n- 12", 'en'), 'does not start with the recommendation');
-        $this->assertFalse(AnswerPolicy::structured("{$p['recommend']} A. {$p['recommend']} B instead.\n{$p['why']}\n- x\n{$p['evidence']}\n- 12", 'en'), 'two recommendations');
-        $this->assertFalse(AnswerPolicy::structured("{$p['recommend']} A.\n{$p['evidence']}\n- 12\n{$p['why']}\n- x", 'en'), 'sections out of order');
-        $this->assertFalse(AnswerPolicy::structured("{$p['recommend']} A.\n{$p['why']}\n- x\n{$p['evidence']}\n- no figures", 'en'), 'evidence without figures');
     }
 
-    public function test_a_fee_decision_that_lists_options_is_rewritten_into_one_recommendation(): void
+    public function test_an_answer_in_any_language_and_any_structure_is_left_alone(): void
     {
-        $from = now()->subDays(900)->toDateString();
-        $p = $this->phrases('it');
-        $good = "{$p['recommend']} una fee mista: fissa 1,00 € sotto 15 € e progressiva sopra.\n\n{$p['why']}\n- protegge i piccoli\n- limita la dipendenza dai grandi\n\n{$p['evidence']}\n- GMV 16586 € (registrato)\n- fee simulata 4147 € (simulazione, non incassata)";
-        [$r, $events, $llm] = $this->converse([
-            LlmTurn::toolCall('simulate_fees', ['from' => $from], 't1'),
-            LlmTurn::text('Ecco tre opzioni: A) fee fissa per i piccoli, B) fee proporzionale, C) mista. Dipende da cosa preferisci, tutte hanno pro e contro.'),
-            LlmTurn::text($good),
-        ], $this->admin(), 'Conviene una fee fissa per i piccoli ristoranti o una progressiva per i grandi della piattaforma?');
-        $this->assertSame($good, $r->text);
-        $this->assertTrue(AnswerPolicy::structured($r->text, 'it'));
-        $this->assertSame(1, mb_substr_count($r->text, 'Raccomando'));
-        $this->assertSame(1, $r->revisions);
-        $this->assertStringContainsString('ONE preferred strategy and no alternatives', $llm->requests[2]->system[0]['text']);
-        $this->assertStringContainsString('Raccomando', $llm->requests[2]->system[0]['text']);
-        $this->assertStringContainsString('never call a simulated fee collected revenue', $llm->requests[2]->system[0]['text']);
+        $text = "Here are three options.\n\nA) fixed\nB) flat\nC) mixed";
+        [$r, , $llm] = $this->converse([LlmTurn::toolCall('simulate_fees', ['from' => now()->subDays(900)->toDateString()], 't1'), LlmTurn::text($text)], $this->admin(), 'Quale modello di fee dovremmo scegliere per i ristoranti?');
+        $this->assertSame($text, $r->text);
+        $this->assertCount(2, $llm->requests, 'the tool round and the answer, nothing else');
     }
 
-    public function test_a_conforming_decision_is_not_rewritten_and_a_question_without_simulation_is_not_forced_into_the_structure(): void
-    {
-        $p = $this->phrases('en');
-        $good = "{$p['recommend']} the mixed model.\n\n{$p['why']}\n- small partners\n\n{$p['evidence']}\n- GMV 100";
-        [$r] = $this->converse([LlmTurn::toolCall('simulate_fees', ['from' => now()->subDays(900)->toDateString()], 't1'), LlmTurn::text($good)], $this->admin(), 'Which fee model should we choose for our restaurants on the platform?');
-        $this->assertSame(0, $r->revisions);
-
-        [$r2] = $this->converse([LlmTurn::toolCall('run_sql', ['sql' => 'SELECT count(*) FROM biz_restaurants'], 't1'), LlmTurn::text('There are 21 restaurants.')], $this->admin(), 'How many restaurants do we have on the platform in total?');
-        $this->assertSame(0, $r2->revisions);
-    }
-
-    public function test_when_the_fee_simulation_fails_no_recommendation_is_forced(): void
-    {
-        [$r] = $this->converse([LlmTurn::toolCall('simulate_fees', ['from' => '2040-01-01', 'to' => '2040-02-01', 'max_effective_rate' => 5], 't1'), LlmTurn::text('The simulation could not run, so I cannot recommend anything.')], $this->admin(), 'Which fee model should we choose for our restaurants on the platform?');
-        $this->assertSame(0, $r->revisions);
-    }
-
-    public function test_the_prompt_defines_the_structure_with_the_phrases_of_every_language(): void
+    public function test_the_prompt_defines_the_single_recommendation_structure_with_the_phrases_of_every_language(): void
     {
         $admin = (new PromptBuilder)->stable($this->admin());
-        foreach (['en', 'it', 'de', 'fr', 'es'] as $lang) {
-            foreach ($this->phrases($lang) as $phrase) {
-                $this->assertStringContainsString($phrase, $admin, $lang);
-            }
-        }
-        foreach (['ONE strategy', 'do NOT list options of equal weight', 'RECORDED', 'SIMULATED', "never 'collected'"] as $needle) {
+        foreach (['I recommend', 'Why this best balances the competing needs:', 'Evidence from the data:', 'Raccomando', 'Perché questa scelta bilancia al meglio le esigenze in gioco:', 'Evidenze dai dati:',
+            'Ich empfehle', 'Je recommande', 'Recomiendo', 'ONE strategy', 'do NOT list options of equal weight', 'RECORDED', 'SIMULATED', "never 'collected'"] as $needle) {
             $this->assertStringContainsString($needle, $admin);
         }
-        $owner = (new PromptBuilder)->stable($this->actor($this->ownerWithOrders()));
-        $this->assertStringNotContainsString('Perché questa scelta', $owner, 'the decision structure is for the administrator');
+        $this->assertStringNotContainsString('Perché questa scelta', (new PromptBuilder)->stable($this->actor($this->ownerWithOrders())), 'the decision structure is for the administrator');
     }
 
     // ---------------------------------------------------------------- fee configuration: nothing silently replaced

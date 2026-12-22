@@ -209,7 +209,6 @@ const createAssistantActions = () => ({
                     else if (event === "thinking") commit("addAssistantThought", { id, delta: data.delta ?? "" });
                     else if (event === "demote") commit("demoteAssistantText", { id, text: data.text ?? "" });
                     else if (event === "query" && typeof data.sql === "string") commit("addAssistantQuery", { id, step: data });
-                    else if (event === "replace" && typeof data.text === "string") commit("patchAssistantMessage", { id, patch: { text: data.text } });
                     else if (event === "findings") commit("patchAssistantMessage", { id, patch: { findings: data.findings } });
                     else if (event === "proposal") commit("patchAssistantMessage", { id, patch: { proposal: data.proposal } });
                     else if (event === "meta") commit("setAssistantChatServerId", { id: chat.id, serverId: data.conversation_id });

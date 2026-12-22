@@ -2,9 +2,6 @@
 
 namespace App\Agent;
 
-use App\Agent\Answer\AnswerPolicy;
-use App\Agent\Answer\AnswerReviser;
-use App\Agent\Answer\LanguageDetector;
 use App\Agent\Guard\ScopeGate;
 use App\Agent\Trace\SqlTrace;
 use App\Agent\Llm\LlmClient;
@@ -33,15 +30,6 @@ final class AgentRunner
 
     /** statements that already FAILED in the current run (normalised text => the error): repeating them cannot work, so they are not sent to the database again */
     private array $failed = [];
-
-    /** the question, its language (null = not sure), whether the answer must be a financial recommendation, and the model: what the quality check of the final answer needs */
-    private string $question = '';
-
-    private ?string $lang = null;
-
-    private bool $strategic = false;
-
-    private string $model = '';
 
     public function __construct(private LlmClient $llm, private ?RunSqlTool $sql = null, private ?PromptBuilder $prompt = null, private ?ProposeOrderTool $propose = null, private ?ReportFindingsTool $report = null, private ?ScopeGate $gate = null, private ?ScanReviewsTool $scan = null)
     {
@@ -73,11 +61,7 @@ final class AgentRunner
         $level = $actor->level;
         $started = microtime(true);
         $messages = [...$this->cleanHistory($history, (int) $cfg['max_history_turns'], (int) $cfg['max_message_chars']), ['role' => 'user', 'content' => mb_substr($message, 0, (int) $cfg['max_message_chars'])]];
-        $this->question = $message;
-        $this->lang = LanguageDetector::detect($message);
-        $this->strategic = false;
-        $this->model = (string) $cfg['model'];
-        $system = $this->prompt->system($actor, $locale, null, ['answer_language' => $this->lang] + $context, $recall);
+        $system = $this->prompt->system($actor, $locale, null, $context, $recall);
         $tools = [RunSqlTool::definition(), ProposeOrderTool::definition(), ...($level === Actor::ADMIN ? [ScanReviewsTool::definition(), ReportFindingsTool::definition(), SimulateFeesTool::definition(), PartnerConcentrationTool::definition()] : [])];
 
         $result = new RunResult;
@@ -94,7 +78,7 @@ final class AgentRunner
             $result->addUsage($verdict['usage']);
             if ($verdict['out']) {
                 $result->blocked = true;
-                $result->text = __('site.assistant.offTopic', [], $this->lang ?? $locale);
+                $result->text = __('site.assistant.offTopic');
                 $emit(['type' => 'text', 'delta' => $result->text]);
 
                 return $this->finish($result, $emit);
@@ -217,10 +201,6 @@ final class AgentRunner
         if ($call['name'] === SimulateFeesTool::NAME && $actor->level === Actor::ADMIN) {
             $out = (new SimulateFeesTool)->execute($call['input'], $actor);
             $out[1] ? $result->failedData++ : $result->gotData++;
-            // a fee simulation with a recommendation behind it: the final answer must be ONE recommendation in the fixed structure
-            if (! $out[1] && ! str_contains($out[0], '"recommendation":null')) {
-                $this->strategic = true;
-            }
 
             return $out;
         }
@@ -303,13 +283,9 @@ final class AgentRunner
 
     private function finish(RunResult $result, callable $emit): RunResult
     {
-        // the final answer is checked: length (130 tokens), language of the question and, for a fee recommendation, the fixed structure
-        if (! $result->blocked && ! $result->error && trim($result->text) !== '') {
-            $this->polish($result, $emit);
-        }
         // the data tools failed and none ever succeeded: whatever the model wrote, the reader must know that it rests on no data
         if ($result->failedData > 0 && $result->gotData === 0 && ! $result->blocked) {
-            $note = "\n\n".__('site.assistant.noData', [], $this->lang ?? app()->getLocale());
+            $note = "\n\n".__('site.assistant.noData');
             $result->text .= $note;
             $emit(['type' => 'text', 'delta' => $note]);
             $result->incomplete = true;
@@ -320,26 +296,6 @@ final class AgentRunner
         $emit(['type' => 'done']);
 
         return $result;
-    }
-
-    /** at most two rewrites of an answer that breaks the policy; never a cut, and an answer that cannot be fixed is left as it is */
-    private function polish(RunResult $result, callable $emit): void
-    {
-        $strategic = $this->strategic && $result->failedData === 0;
-        $problems = AnswerPolicy::problems($result->text, $this->lang, $strategic);
-        $reviser = new AnswerReviser($this->llm);
-        for ($i = 0; $i < 2 && $problems !== []; $i++) {
-            $revised = $reviser->revise($this->question, $result->text, $problems, $this->lang, $strategic, $this->model);
-            $result->addUsage($revised['usage'] + ['input' => 0, 'output' => 0, 'cache_read' => 0, 'cache_write' => 0]);
-            if ($revised['text'] === null) {
-                return;
-            }
-            $result->text = $revised['text'];
-            $result->revisions++;
-            $emit(['type' => 'replace', 'text' => $result->text]);
-            $problems = AnswerPolicy::problems($result->text, $this->lang, $strategic);
-        }
-        $result->answerProblems = $problems;
     }
 
     private function stop(RunResult $result, callable $emit, string $code): RunResult
