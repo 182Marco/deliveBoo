@@ -92,7 +92,10 @@ class AgentAnswerQualityTest extends AgentTestCase
             'Ich empfehle', 'Je recommande', 'Recomiendo', 'ONE strategy', 'do NOT list options of equal weight', 'RECORDED', 'SIMULATED', "never 'collected'"] as $needle) {
             $this->assertStringContainsString($needle, $admin);
         }
-        $this->assertStringNotContainsString('Perché questa scelta', (new PromptBuilder)->stable($this->actor($this->ownerWithOrders())), 'the decision structure is for the administrator');
+        $this->assertStringContainsString('Perché questa scelta', (new PromptBuilder)->stable($this->actor($this->ownerWithOrders())), 'the restaurateur answers revenue questions with the same three parts');
+        foreach ([$this->guest(), $this->actor($this->customerWithOrders())] as $other) {
+            $this->assertStringNotContainsString('Perché questa scelta', (new PromptBuilder)->stable($other), 'the decision structure is for the business levels');
+        }
     }
 
     // ---------------------------------------------------------------- fee configuration: nothing silently replaced

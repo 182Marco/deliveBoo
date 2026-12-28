@@ -13,6 +13,7 @@ use App\Agent\Sql\Actor;
 use App\Agent\Tools\PartnerConcentrationTool;
 use App\Agent\Tools\ProposeOrderTool;
 use App\Agent\Tools\ReportFindingsTool;
+use App\Agent\Tools\RevenueOpportunitiesTool;
 use App\Agent\Tools\RunSqlTool;
 use App\Agent\Tools\ScanReviewsTool;
 use App\Agent\Tools\SimulateFeesTool;
@@ -62,7 +63,7 @@ final class AgentRunner
         $started = microtime(true);
         $messages = [...$this->cleanHistory($history, (int) $cfg['max_history_turns'], (int) $cfg['max_message_chars']), ['role' => 'user', 'content' => mb_substr($message, 0, (int) $cfg['max_message_chars'])]];
         $system = $this->prompt->system($actor, $locale, null, $context, $recall);
-        $tools = [RunSqlTool::definition(), ProposeOrderTool::definition(), ...($level === Actor::ADMIN ? [ScanReviewsTool::definition(), ReportFindingsTool::definition(), SimulateFeesTool::definition(), PartnerConcentrationTool::definition()] : [])];
+        $tools = [RunSqlTool::definition(), ProposeOrderTool::definition(), ...($level === Actor::ADMIN ? [ScanReviewsTool::definition(), ReportFindingsTool::definition(), SimulateFeesTool::definition(), PartnerConcentrationTool::definition()] : []), ...($level === Actor::PARTNER ? [RevenueOpportunitiesTool::definition()] : [])];
 
         $result = new RunResult;
         // questions that are not about the app stop here, with a fixed answer: the agent (and its tools) never sees them
@@ -206,6 +207,12 @@ final class AgentRunner
         }
         if ($call['name'] === PartnerConcentrationTool::NAME && $actor->level === Actor::ADMIN) {
             $out = (new PartnerConcentrationTool)->execute($call['input'], $actor);
+            $out[1] ? $result->failedData++ : $result->gotData++;
+
+            return $out;
+        }
+        if ($call['name'] === RevenueOpportunitiesTool::NAME && $actor->level === Actor::PARTNER) {
+            $out = (new RevenueOpportunitiesTool)->execute($call['input'], $actor);
             $out[1] ? $result->failedData++ : $result->gotData++;
 
             return $out;
