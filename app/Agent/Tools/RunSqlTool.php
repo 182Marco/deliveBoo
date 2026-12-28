@@ -3,6 +3,7 @@
 namespace App\Agent\Tools;
 
 use App\Agent\Sql\Actor;
+use App\Agent\Sql\PlanGuard;
 use App\Agent\Sql\SqlExecutor;
 use App\Agent\Sql\SqlRejected;
 
@@ -19,7 +20,7 @@ final class RunSqlTool
 
     public function __construct(private ?SqlExecutor $executor = null)
     {
-        $this->executor ??= new SqlExecutor;
+        $this->executor ??= new SqlExecutor(planGuard: new PlanGuard);
     }
 
     /** @return array{name: string, description: string, schema: array<string, mixed>} */
@@ -63,7 +64,7 @@ final class RunSqlTool
             'truncated' => $result->truncated,
         ];
         if ($result->truncated) {
-            $payload['note'] = 'The result was cut: filter, aggregate or limit to see what matters.';
+            $payload['note'] = 'The result was cut: these rows are INCOMPLETE, so never total, average, count or rank them. Aggregate in SQL (GROUP BY restaurant and period) or filter, and run it again.';
         }
 
         // the values are DATA written by people and by the database: the wrapper tells the model so (G.4 and J.2 of the plan)

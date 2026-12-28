@@ -14,6 +14,8 @@ use Illuminate\Support\Str;
  *     objects it depends on; a statement with several commands, a write, SELECT INTO or a data-modifying CTE does not even become a view
  *  2. execution: READ ONLY transaction, the signed identity as a LOCAL setting, timeouts, a cost ceiling from EXPLAIN, a cursor
  *     (DECLARE CURSOR accepts nothing but a SELECT), a bounded FETCH, then ROLLBACK (never COMMIT) and DISCARD ALL
+ * A PlanGuard, when given (the tool of the model gives one), also refuses a restaurateur's statements that would time out
+ * or give a wrong figure: help for the model, not a security layer.
  * It uses only the connection `pgsql_agent` (role foodsy_agent: no privilege on the tables, no membership, owns nothing).
  */
 final class SqlExecutor
@@ -37,6 +39,7 @@ SQL;
         private ?ContextSigner $signer = null,
         private ?SqlGuard $guard = null,
         private string $connection = 'pgsql_agent',
+        private ?PlanGuard $planGuard = null,
     ) {
         $this->signer ??= new ContextSigner;
         $this->guard ??= new SqlGuard;
@@ -96,9 +99,13 @@ SQL;
             $set = $pdo->prepare('SELECT set_config(?, ?, true)');
             $set->execute(['foodsy.ctx', $this->signer->token($actor->userId)]);
 
-            $cost = $this->planCost($pdo, $sql);
+            $plan = $this->plan($pdo, $sql);
+            $cost = (float) ($plan['Total Cost'] ?? 0);
             if ($cost > (float) config('agent.sql.max_plan_cost')) {
                 throw new SqlRejected('too_expensive', 'The statement would read too much data. Filter by restaurant or period, or aggregate.');
+            }
+            if ($level === Actor::PARTNER && $this->planGuard !== null) {
+                $this->guardPartner($pdo, $plan);
             }
 
             $pdo->prepare('DECLARE agent_cursor NO SCROLL CURSOR FOR '.$sql)->execute();
@@ -218,13 +225,50 @@ SQL;
         return $deps;
     }
 
-    private function planCost(\PDO $pdo, string $sql): float
+    /** @return array<string, mixed> the root node of the plan, views expanded and expressions written out */
+    private function plan(\PDO $pdo, string $sql): array
     {
-        $q = $pdo->prepare('EXPLAIN (FORMAT JSON) '.$sql);
+        $q = $pdo->prepare('EXPLAIN (VERBOSE, FORMAT JSON) '.$sql);
         $q->execute();
         $plan = json_decode((string) $q->fetchColumn(), true);
 
-        return (float) ($plan[0]['Plan']['Total Cost'] ?? 0);
+        return (array) ($plan[0]['Plan'] ?? []);
+    }
+
+    /** the extra checks of a restaurateur's statement (PlanGuard); its counts run in the same transaction, under the same identity */
+    private function guardPartner(\PDO $pdo, array $plan): void
+    {
+        $mine = null;
+        $owned = function () use ($pdo, &$mine): array {
+            return $mine ??= array_map('intval', $pdo->query('SELECT id FROM agent.biz_restaurants')->fetchAll(\PDO::FETCH_COLUMN));
+        };
+        $counts = [];
+        $count = function (?array $restaurants, ?string $since, string $table) use ($pdo, &$counts): int {
+            $view = $table === 'promotion_redemptions' ? 'agent.biz_redemptions' : 'agent.biz_orders';
+            $where = ['true'];
+            $values = [];
+            if ($restaurants !== null) {
+                $where[] = 'restaurant_id = ANY (?::bigint[])';
+                $values[] = '{'.implode(',', array_map('intval', $restaurants)).'}';
+            }
+            if ($since !== null) {
+                // one day of margin: the local day starts before the UTC one
+                $where[] = 'created_at >= ?::date - 1';
+                $values[] = $since;
+            }
+            $key = $view.json_encode($values);
+            if (! isset($counts[$key])) {
+                $q = $pdo->prepare("SELECT count(*) FROM {$view} WHERE ".implode(' AND ', $where));
+                $q->execute($values);
+                $counts[$key] = (int) $q->fetchColumn();
+            }
+
+            return $counts[$key];
+        };
+        $this->planGuard->check($plan, $owned, $count, [
+            'max_customer_ref_rows' => (int) config('agent.sql.partner_guard.max_customer_ref_rows'),
+            'max_correlated_orders' => (int) config('agent.sql.partner_guard.max_correlated_orders'),
+        ]);
     }
 
     /** @return array{0: list<list<mixed>>, 1: bool} */
@@ -256,13 +300,15 @@ SQL;
         }
 
         return match (true) {
-            $state === '57014' => new SqlRejected('timeout', 'The statement took too long. Filter, aggregate or reduce the period.'),
+            $state === '57014' => new SqlRejected('timeout', 'The statement took too long. Filter, aggregate or reduce the period.'
+                .($actor?->level === Actor::PARTNER ? " Do not retry it as it is: keep one restaurant_id, add local_date >= DATE 'YYYY-MM-DD' for the last 90 days at most, GROUP BY restaurant_id and period, avoid customer_ref and self-joins. Revenue, offers, time slots, dishes, customers and promotions are already in revenue_opportunities." : '')),
             $state === '42P01' && $actor !== null => new SqlRejected('unknown_relation', 'SQL error: '.Str::limit($line, 200, '').'.'.ViewHints::forMissing($this->missingRelation($line), $actor)),
             $state === '42501' => new SqlRejected('permission', 'Not available: only the documented views can be queried. Use their bare names (no public. prefix, no base tables).'.($actor !== null ? ' Views: '.implode(', ', ViewHints::available($actor)).'.' : '')),
             $state === '25006' => new SqlRejected('read_only', 'Only reading is allowed.'),
             // syntax and semantic errors (class 42) and data errors (class 22): the message helps the model to fix the statement
             // the two mistakes the model makes most: the message says how to fix them, so the next statement is right
             $state === '42702' => new SqlRejected('sql_error', 'SQL error: '.Str::limit($line, 200, '').'. Joined views share column names: prefix EVERY column with its table alias (o.restaurant_id, i.plate_id), also in GROUP BY and ORDER BY.'),
+            $state === '42701' => new SqlRejected('sql_error', 'SQL error: '.Str::limit($line, 200, '').'. Give every computed column its own alias (count(*) AS orders, count(DISTINCT x.id) AS uses).'),
             $state === '42703' => new SqlRejected('sql_error', 'SQL error: '.Str::limit($line, 200, '').'. Use only the columns listed for that view in the schema above.'),
             str_starts_with($state, '42') || str_starts_with($state, '22') || $state === '0A000' => new SqlRejected('sql_error', 'SQL error: '.Str::limit($line, 300, '')),
             default => new SqlRejected('error', 'The statement could not be run.'),

@@ -26,7 +26,10 @@ return [
         // rows returned to the model per statement, by level of the actor
         'max_rows' => ['guest' => 200, 'customer' => 200, 'partner' => 500, 'admin' => 500],
         // statement_timeout in milliseconds
-        'timeout_ms' => ['guest' => 4000, 'customer' => 5000, 'partner' => 8000, 'admin' => 8000],
+        'timeout_ms' => ['guest' => 4000, 'customer' => 5000, 'partner' => 6000, 'admin' => 8000],
+        // checks on the plan of a restaurateur's statement (App\Agent\Sql\PlanGuard): rows that may reach the per-row
+        // customer_ref (~26 µs each), and orders above which a correlated subquery is refused
+        'partner_guard' => ['max_customer_ref_rows' => 80000, 'max_correlated_orders' => 5000],
         // planner cost above which a statement is refused before it runs (EXPLAIN, no execution)
         'max_plan_cost' => (float) env('AGENT_MAX_PLAN_COST', 2000000),
         // bytes of one result handed back to the model
