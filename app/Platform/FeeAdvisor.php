@@ -49,7 +49,7 @@ final class FeeAdvisor
         }
 
         $sim = new FeeSimulator($data, $minMargin, $cap);
-        $grid = self::grid($data, $cap, (int) $cfg['max_grid']);
+        $grid = self::grid($data, $cap, (int) $cfg['max_grid'], $saved->legacyRate());
         $groups = $sim->groups();
         $months = $data->monthKeys();
         $covered = array_values(array_filter($months, fn ($m) => ($data->onlyMonths([$m])->orders()) >= (int) $cfg['min_orders_per_month']));
@@ -57,7 +57,7 @@ final class FeeAdvisor
         $raw = [];
         $leaveOut = [];
         foreach ($grid as $key => $c) {
-            $schedule = FeeSimulator::schedule($c['model'], $c['fixed'], $c['progressive'], $cap);
+            $schedule = self::scheduleOf($c, $cap);
             $rowFees = $sim->rowFees($schedule);
             // one evaluation per month, summed: the whole period and every "all but one month" come from the same pieces
             $parts = [];
@@ -66,7 +66,6 @@ final class FeeAdvisor
             }
             $evals[$key] = $sim->merge($schedule, array_values($parts));
             $total = FeeSimulator::tally($evals[$key]);
-            $total['above'] = (int) array_sum(array_map(fn ($p) => $p['cap']['months_above_cap'], $parts));
             $raw[$key] = $sim->criteria($total, $groups);
             foreach ($covered as $left) {
                 $leaveOut[$left][$key] = $sim->criteria(FeeSimulator::tallyWithout($total, FeeSimulator::tally($parts[$left])), $groups);
@@ -97,7 +96,7 @@ final class FeeAdvisor
         }
         if (($options['micro_disappear_share'] ?? null) !== null && $chosen !== []) {
             $c = $grid[$chosen[0]['key']];
-            $out['sensitivity'] = $sim->sensitivity(FeeSimulator::schedule($c['model'], $c['fixed'], $c['progressive'], $cap), (float) $options['micro_disappear_share']);
+            $out['sensitivity'] = $sim->sensitivity(self::scheduleOf($c, $cap), (float) $options['micro_disappear_share']);
         }
         $out['profile'] = $sim->profile();
 
@@ -106,7 +105,7 @@ final class FeeAdvisor
 
     /**
      * Where every number that shapes the simulation comes from, so that it can be reproduced and nothing is silently replaced:
-     * the configuration saved by the admin (or the default flat commission when NOTHING is saved: an empty admin_fee_settings is not an error),
+     * the configuration saved by the admin (or the default percentage commission when NOTHING is saved: an empty admin_fee_settings is not an error),
      * each constraint (saved / stated in this request / none), the simulated delivery cost (a configured constant, never measured) and the period.
      *
      * @return array<string, mixed>
@@ -118,8 +117,8 @@ final class FeeAdvisor
 
         return [
             'configuration' => [
-                'source' => $stored ? ($saved->isFallback() ? 'saved, but not valid: the default flat commission is applied' : 'saved by the admin') : 'default: no fee configuration has been saved (flat commission)',
-                'flat_commission_rate' => $saved->legacyRate(),
+                'source' => $stored ? ($saved->isFallback() ? 'saved, but not valid: the default percentage commission is applied' : 'saved by the admin') : 'default: no fee configuration has been saved (percentage commission)',
+                'percentage_rate' => $saved->legacyRate(),
                 'tiers' => ['fixed' => count($saved->fixed), 'progressive' => count($saved->progressive)],
             ],
             'max_effective_rate' => ['value' => $cap, 'source' => $source('max_effective_rate', $saved->maxEffectiveRate)],
@@ -146,8 +145,11 @@ final class FeeAdvisor
      *
      * @return array<string, array{key: string, model: string, family: string, index: int, fixed: list<array>, progressive: list<array>, params: array}>
      */
-    public static function grid(FeeDataset $d, ?float $cap, int $max): array
+    public static function grid(FeeDataset $d, ?float $cap, int $max, float $savedRate): array
     {
+        // the percentage candidates come first and are never cut: they are few, and they are the saved rate and its neighbours
+        $percent = self::percentCandidates($savedRate);
+        $max = max(3, $max - count($percent));
         $amounts = $d->amounts();
         $avg = $d->orders() > 0 ? $d->turnover() / $d->orders() : 10.0;
         $t1 = self::nice(FeeDataset::quantile($amounts, 1 / 3) ?? $avg * 0.7);
@@ -206,7 +208,34 @@ final class FeeAdvisor
             }
         }
 
-        return array_slice($grid, 0, $max, true);
+        return [...$percent, ...array_slice($grid, 0, $max, true)];
+    }
+
+    /** multiples of the saved percentage (PIANO_FEE_UX I7): no fixed range, the rates follow the configuration that is saved */
+    public const PERCENT_MULTIPLIERS = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0];
+
+    /**
+     * The percentage candidates: the saved rate and the values around it, each rounded to a quarter of a percentage point, at most 100%.
+     * Deterministic: the same saved rate gives the same candidates.
+     *
+     * @return array<string, array{key: string, model: string, family: string, index: int, fixed: list<array>, progressive: list<array>, rate: float, params: array}>
+     */
+    public static function percentCandidates(float $savedRate): array
+    {
+        $rates = [];
+        foreach (self::PERCENT_MULTIPLIERS as $m) {
+            $r = round(min(1.0, max(0.0025, $savedRate * $m)) / 0.0025) * 0.0025;
+            $rates[(string) round($r, 4)] = round($r, 4);
+        }
+        ksort($rates, SORT_NUMERIC);
+        $out = [];
+        foreach (array_values($rates) as $i => $r) {
+            $key = 'percentage#'.$i;
+            $out[$key] = ['key' => $key, 'model' => PlatformFeeSetting::LEGACY, 'family' => 'percentage', 'index' => $i, 'fixed' => [], 'progressive' => [],
+                'rate' => $r, 'params' => ['percentage' => $r, 'fixed' => [], 'fixed_thresholds' => [], 'progressive' => [], 'progressive_thresholds' => []]];
+        }
+
+        return $out;
     }
 
     private static function nice(float $x, int $step = 1): float
@@ -215,8 +244,8 @@ final class FeeAdvisor
     }
 
     /**
-     * Scores the candidates on the plan's criteria, each normalised between the candidates (1 = best): revenue against the current
-     * 25%, a light fee on the small restaurants, a low dependence on the top 3, few micro-orders that do not cover the simulated
+     * Scores the candidates on the plan's criteria, each normalised between the candidates (1 = best): revenue against the saved
+     * configuration, a light fee on the small restaurants, a low dependence on the top 3, few micro-orders that do not cover the simulated
      * delivery cost. Weights are explicit hypotheses in config platform.advisor.weights. Revenue is only one of the four.
      * The ranking is among ALL candidates: the feasible ones are the best of those that meet the constraints.
      *
@@ -268,23 +297,22 @@ final class FeeAdvisor
     }
 
     /**
-     * A candidate with its numbers against the BASELINE (the configuration saved by the administrator), the historic flat commission
+     * A candidate with its numbers against the BASELINE (the configuration saved by the administrator), the percentage reference
      * when it is different, and the warnings of its brackets (they never block).
      */
     private static function describe(FeeSimulator $sim, array $c, ?float $cap, bool $conforming, FeeSchedule $baseline): array
     {
-        $schedule = FeeSimulator::schedule($c['model'], $c['fixed'], $c['progressive'], $cap);
-        $cmp = $sim->compare(['candidate' => $schedule], $baseline);
+        $cmp = $sim->compare(['candidate' => self::scheduleOf($c, $cap)], $baseline);
         $warnings = [...FeeConfigValidator::warnings(PlatformFeeTier::FIXED, $c['fixed'], $cap), ...FeeConfigValidator::warnings(PlatformFeeTier::PROGRESSIVE, $c['progressive'], $cap)];
 
         return ['key' => $c['key'], 'model' => $c['model'], 'conforming' => $conforming, 'brackets' => ['fixed' => $c['fixed'], 'progressive' => $c['progressive']],
-            'warnings' => array_column($warnings, 'message'), 'baseline' => $cmp['baseline'], 'historic_commission' => $cmp['historic_commission'] ?? null,
+            'warnings' => array_column($warnings, 'message'), 'baseline' => $cmp['baseline'], 'percentage_reference' => $cmp['percentage_reference'] ?? null,
             'result' => $cmp['candidate']];
     }
 
     /** @return list<array{from: float, to: ?float, value: float}> */
     public static function scheduleOf(array $c, ?float $cap): FeeSchedule
     {
-        return FeeSimulator::schedule($c['model'], $c['fixed'], $c['progressive'], $cap);
+        return FeeSimulator::schedule($c['model'], $c['fixed'], $c['progressive'], $cap, null, $c['rate'] ?? null);
     }
 }
