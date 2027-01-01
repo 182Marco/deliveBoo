@@ -70,6 +70,82 @@ class FeeController extends Controller
         return $this->back('platform.fees.flash.constraints');
     }
 
+    /**
+     * The whole configuration in ONE atomic save (PIANO_FEE_UX step 5): model, percentage, both brackets sets, cap and margin.
+     * Validated as a whole before anything is written; written and checked in one transaction (any failure rolls everything
+     * back); one audit row with the old and the new configuration. Answers JSON: 200 with the saved configuration, 422 with the
+     * errors keyed by the input they belong to.
+     */
+    public function saveConfiguration(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'model' => ['required', Rule::in(PlatformFeeSetting::MODELS)],
+            'commission_percent' => ['required', 'numeric', 'gt:0', 'max:100'],
+            'max_effective_rate' => ['nullable', 'numeric', 'gt:0', 'max:100'],
+            'min_margin_per_order' => ['nullable', 'numeric', 'min:0', 'max:1000'],
+        ]);
+        $sets = [
+            PlatformFeeTier::FIXED => $this->validatedSet($request, PlatformFeeTier::FIXED),
+            PlatformFeeTier::PROGRESSIVE => $this->validatedSet($request, PlatformFeeTier::PROGRESSIVE),
+        ];
+        $errors = $this->configurationErrors($data['model'], $sets[PlatformFeeTier::FIXED], $sets[PlatformFeeTier::PROGRESSIVE]);
+        if ($errors !== []) {
+            throw ValidationException::withMessages($this->messages($errors));
+        }
+
+        $setting = PlatformFeeSetting::firstOrCreate([], ['model' => PlatformFeeSetting::LEGACY]);
+        $old = $this->configurationSnapshot($setting);
+        $fields = [
+            'model' => $data['model'],
+            'commission_rate' => round($data['commission_percent'] / 100, 4),
+            'max_effective_rate' => ($data['max_effective_rate'] ?? null) === null ? null : round($data['max_effective_rate'] / 100, 4),
+            'min_margin_per_order' => ($data['min_margin_per_order'] ?? null) === null ? null : round((float) $data['min_margin_per_order'], 2),
+        ];
+
+        DB::transaction(function () use ($setting, $fields, $sets, $request, $old) {
+            $setting->fill($fields);
+            $setting->updated_by = $request->user()->id;
+            $setting->save();
+            foreach ($sets as $kind => $brackets) {
+                PlatformFeeTier::where('kind', $kind)->delete();
+                foreach ($brackets as $i => $b) {
+                    $tier = new PlatformFeeTier(['kind' => $kind, 'from_amount' => $b['from'], 'to_amount' => $b['to'], 'value' => $b['value'], 'sort' => $i + 1]);
+                    $tier->updated_by = $request->user()->id;
+                    $tier->save();
+                }
+            }
+            $this->assertInUseIsValid($setting);
+            AuditLog::record(AuditLog::FEE_CONFIGURATION_SAVED, $setting, ['old' => $old, 'new' => $this->configurationSnapshot($setting->refresh())]);
+        });
+        $this->changed();
+
+        return response()->json(['saved' => true, 'configuration' => $this->configurationSnapshot($setting->refresh())]);
+    }
+
+    /** the blocking errors of a whole configuration: the kinds the model uses must be valid (activation), the others if not empty (save) */
+    private function configurationErrors(string $model, array $fixed, array $progressive): array
+    {
+        $used = [PlatformFeeSetting::FIXED => [PlatformFeeTier::FIXED], PlatformFeeSetting::PROGRESSIVE => [PlatformFeeTier::PROGRESSIVE],
+            PlatformFeeSetting::COMBINED => [PlatformFeeTier::FIXED, PlatformFeeTier::PROGRESSIVE], PlatformFeeSetting::LEGACY => []][$model];
+        $errors = FeeConfigValidator::forModel($model, [PlatformFeeTier::FIXED => $fixed, PlatformFeeTier::PROGRESSIVE => $progressive]);
+        if (! in_array(PlatformFeeTier::FIXED, $used, true) && $fixed !== []) {
+            $errors = [...$errors, ...FeeConfigValidator::bracketErrors(PlatformFeeTier::FIXED, $fixed, false)];
+        }
+        if (! in_array(PlatformFeeTier::PROGRESSIVE, $used, true) && $progressive !== []) {
+            $errors = [...$errors, ...FeeConfigValidator::bracketErrors(PlatformFeeTier::PROGRESSIVE, $progressive, true)];
+        }
+
+        return $errors;
+    }
+
+    /** the configuration as stored: what the audit row and the response show */
+    private function configurationSnapshot(PlatformFeeSetting $setting): array
+    {
+        return ['model' => $setting->model, 'commission_rate' => $setting->commission_rate, 'max_effective_rate' => $setting->max_effective_rate,
+            'min_margin_per_order' => $setting->min_margin_per_order,
+            PlatformFeeTier::FIXED => $this->bracketsOf(PlatformFeeTier::FIXED), PlatformFeeTier::PROGRESSIVE => $this->bracketsOf(PlatformFeeTier::PROGRESSIVE)];
+    }
+
     public function store(Request $request, string $kind): RedirectResponse
     {
         $kind = $this->kind($kind);
@@ -266,16 +342,7 @@ class FeeController extends Controller
         $fixed = $this->validatedSet($request, PlatformFeeTier::FIXED);
         $progressive = $this->validatedSet($request, PlatformFeeTier::PROGRESSIVE);
         $cap = ($data['max_effective_rate'] ?? null) === null ? null : round($data['max_effective_rate'] / 100, 4);
-        // blocking: the kinds the model uses must be valid to be applied (activation); the others must be storable if not empty (save)
-        $used = [PlatformFeeSetting::FIXED => [PlatformFeeTier::FIXED], PlatformFeeSetting::PROGRESSIVE => [PlatformFeeTier::PROGRESSIVE],
-            PlatformFeeSetting::COMBINED => [PlatformFeeTier::FIXED, PlatformFeeTier::PROGRESSIVE], PlatformFeeSetting::LEGACY => []][$data['model']];
-        $errors = FeeConfigValidator::forModel($data['model'], [PlatformFeeTier::FIXED => $fixed, PlatformFeeTier::PROGRESSIVE => $progressive]);
-        if (! in_array(PlatformFeeTier::FIXED, $used, true) && $fixed !== []) {
-            $errors = [...$errors, ...FeeConfigValidator::bracketErrors(PlatformFeeTier::FIXED, $fixed, false)];
-        }
-        if (! in_array(PlatformFeeTier::PROGRESSIVE, $used, true) && $progressive !== []) {
-            $errors = [...$errors, ...FeeConfigValidator::bracketErrors(PlatformFeeTier::PROGRESSIVE, $progressive, true)];
-        }
+        $errors = $this->configurationErrors($data['model'], $fixed, $progressive);
         $warnings = [...FeeConfigValidator::warnings(PlatformFeeTier::FIXED, $fixed, $cap), ...FeeConfigValidator::warnings(PlatformFeeTier::PROGRESSIVE, $progressive, $cap)];
         $saved = FeeSchedule::load();
         if ($errors !== []) {

@@ -134,6 +134,8 @@ Route::prefix('platform')
         Route::middleware('throttle:30,1')->prefix('fees')->name('fees.')->group(function () {
             Route::put('model', [FeeController::class, 'updateModel'])->name('model');
             Route::put('constraints', [FeeController::class, 'updateConstraints'])->name('constraints');
+            // the whole configuration (model, percentage, brackets, cap, margin) in one atomic save (PIANO_FEE_UX step 5)
+            Route::put('configuration', [FeeController::class, 'saveConfiguration'])->name('configuration');
             Route::post('preview', [FeeController::class, 'preview'])->name('preview');
             Route::put('{kind}/set', [FeeController::class, 'replace'])->whereIn('kind', ['fixed', 'progressive'])->name('replace');
             Route::post('{kind}', [FeeController::class, 'store'])->whereIn('kind', ['fixed', 'progressive'])->name('store');
