@@ -37,7 +37,33 @@ Stato: **in implementazione su `main`** (documento operativo). Sostituisce il pi
 
 ### 00.5 Stato di avanzamento (aggiornato a ogni step)
 
-Baseline (Step 0): `php artisan test --filter=Fee` con `APP_ENV=testing` su PostgreSQL di sviluppo (`.claude/plans/pg.sh`): **88 passati, 1 fallito già prima delle modifiche** (`AgentFeeViewsTest`: la vista `admin_fee_settings` non risulta nel DB di test PostgreSQL; problema preesistente, da sistemare a parte). Con `APP_ENV=local` (default dello script) compaiono 30 errori 419: è un problema dell'ambiente, non del codice.
+**Avanzamento complessivo: 95%.** Tutti gli step 0–11 sono implementati e verificati con i test indicati. Non è 100% perché restano limiti dichiarati (sotto, §00.7): la resa visiva in un browser reale non è stata controllata, e il gruppo di test dell'agente è rotto in questo ambiente PostgreSQL già sul codice originale.
+
+**Verifica finale (database ricreato da zero con `migrate:fresh --seed`, profilo `test`, come la CI):**
+- codice originale `0133bee`: 1117 test, 60 fallimenti;
+- codice finale: 1143 test, 60 fallimenti, **stesso insieme di fallimenti, nessuno nuovo**; 26 test in più, tutti verdi;
+- i 60 fallimenti sono tutti nel gruppo `Tests\Feature\Agent` (17 classi) e sono preesistenti (§00.7).
+- Vitest: 526 test verdi su Node 22 (`feeBrackets.spec.js` 13, `feeEditor.spec.js` 6).
+- `npm run build`: compila. `php artisan route:list`: 8 rotte fee, nessun errore.
+
+**Commit (in ordine, su `main`):**
+| Hash | Responsabilità |
+|---|---|
+| 8c752b8 | Percentuale salvata, percorso unico del ricavo, una sola regola del tetto (passi 1–3) |
+| 90d1637 | Advisor: candidati percentuali intorno al tasso salvato (passo 4) |
+| ed2856c | Salvataggio atomico della configurazione (passo 5) |
+| bcacdc2 | Anteprima: bozza completa, esempio del server, riepilogo (passo 6) |
+| 23c6240 | Interfaccia admin: bozza unica, un salvataggio, fasce come frasi (passi 7–8) |
+| c922cd2 | Pannello ristoratore: tetto dichiarato per ogni modello (passo 9) |
+| 69a2260 | Stili responsive del nuovo editor (passo 10) |
+| 5d202a4 | Mappa del progetto aggiornata |
+| 6ad91e1 | Agente: la vista delle fee può leggere `commission_rate` (difetto trovato in verifica) |
+
+**Difetti trovati e corretti durante la verifica:** (1) la violazione «tetto non applicato» contava come non conforme un caso che non esiste più (rimossa, non solo nascosta); (2) `merge()` dell'Advisor perdeva margine e tetto dello schedule; (3) `FeeView` e il simulatore avevano due regole del tetto; (4) la vista agente `admin_fee_settings` leggeva una colonna non concessa al ruolo proprietario; (5) `colRange`/`colValue` del pannello ristoratore erano usati in modo dinamico e la mia pulizia delle chiavi li aveva tolti: ripristinati; (6) il pannello ristoratore non dichiarava il tetto sul modello percentuale.
+
+| Passo | Stato |
+|---|---|
+| 0–11 | implementati e verificati (vedi tabella §00.6) |
 
 ### 00.7 Limiti dell'ambiente di test (preesistenti, non causati dal lavoro)
 
@@ -60,7 +86,7 @@ Nota operativa: `pg.sh` copia il repository nel volume Docker ma **non cancella*
 | 8 | UI fasce come frasi (`utils/feeBrackets.js`) | **completato** — `utils/feeBrackets.js`: funzioni pure e immutabili (Da derivato dalla fascia precedente, aggiungi prima dell'ultima, rimuovi con fusione, errori del server per riga); `tests/js/feeBrackets.spec.js` (13). Frasi «Da … fino a [ ] → tariffa [ ]» e ultima «Oltre … → tariffa [ ]»; stringhe in 5 lingue sotto `platform.fees.editor` (44 chiavi); chiavi inutilizzate rimosse da tutte le lingue (verificato che nessuna sia usata in forma dinamica: `colRange`/`colValue` del pannello ristoratore sono state ripristinate). Rimossi `fee-row.blade.php`, `feeRows.js`, `feeConstraints.js` e i loro test |
 | 9 | Bacheca ristoratore: modello attivo e regole applicabili | **completato** — `admin/stats/partials/fees.blade.php`: modello realmente applicato (fallback incluso), solo le regole del modello, tetto dichiarato per ogni modello (prima mancava sulla percentuale), nessun 25% di riferimento, margine Advisor mai mostrato. Testi già corretti, invariati. Test: `FeeRestaurateurPanelTest` (4) |
 | 10 | CSS responsive e assenza di overflow | **completato, verifica statica** — stili del solo blocco fee in `resources/css/platform.css` (token, una classe per selettore, nessun selettore figlio né `:has`, punti 600/900/1200); tabella dei dettagli dentro `ui-table-wrap` (scorre da sola); regole dei dialoghi vecchi rimosse. La modifica a `platform.css` revertata a mano **non** è stata ripristinata. **Non verificato in un browser reale**: la resa visiva va controllata a mano su 360, 600, 900 e 1200 px |
-| 11 | Suite completa, commit separati, push su `origin/main`, report | da fare |
+| 11 | Suite completa, commit separati, push su `origin/main`, report | **completato** — suite PHP su database ricreato da zero: 1143 test, 60 fallimenti, identici a quelli del codice originale (1117 test, 60 fallimenti); Vitest 526 verdi; build e route:list verdi. Commit e push: vedi §00.5 |
 
 Obiettivo: un recruiter che non conosce Foodsy né le commissioni deve riuscire a:
 1. capire quanto la piattaforma trattiene dagli ordini;
