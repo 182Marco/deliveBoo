@@ -117,18 +117,26 @@ class FeeController extends Controller
         return $this->back('platform.fees.flash.deleted');
     }
 
-    /** the brackets of one kind from a whole-set request (rows of amount, to, value) */
-    private function validatedSet(Request $request, string $kind, ?string $field = null): array
+    /** the period of the preview: the one asked, default the last 12 months */
+    private function previewPeriod(Request $request): Period
+    {
+        $to = $request->filled('to') ? Carbon::parse($request->input('to')) : now();
+        $from = $request->filled('from') ? Carbon::parse($request->input('from')) : $to->copy()->subMonths(12);
+
+        return Period::make($from->toDateString(), $to->toDateString());
+    }
+
+    /** the brackets of one kind from a whole-set request: rows named {kind}[i][from_amount|to_amount|value] */
+    private function validatedSet(Request $request, string $kind): array
     {
         $progressive = $kind === PlatformFeeTier::PROGRESSIVE;
-        $key = $field ?? 'tiers';
         $data = $request->validate([
-            $key => ['nullable', 'array', 'max:50'],
-            "{$key}.*.from_amount" => ['required', 'numeric', 'min:0', 'max:100000000'],
-            "{$key}.*.to_amount" => ['nullable', 'numeric', 'max:100000000'],
-            "{$key}.*.value" => ['required', 'numeric', 'min:0', $progressive ? 'max:100' : 'max:1000'],
+            $kind => ['nullable', 'array', 'max:50'],
+            "{$kind}.*.from_amount" => ['required', 'numeric', 'min:0', 'max:100000000'],
+            "{$kind}.*.to_amount" => ['nullable', 'numeric', 'max:100000000'],
+            "{$kind}.*.value" => ['required', 'numeric', 'min:0', $progressive ? 'max:100' : 'max:1000'],
         ]);
-        $rows = $data[$key] ?? [];
+        $rows = $data[$kind] ?? [];
 
         return array_map(fn (array $r) => [
             'from' => round((float) $r['from_amount'], 2),
@@ -187,7 +195,12 @@ class FeeController extends Controller
         ];
         $errors = FeeConfigValidator::forModel($model, $brackets);
         if ($errors !== []) {
-            throw ValidationException::withMessages($this->messages($errors));
+            // the model cannot be switched to (activation): the message says which row must change
+            $messages = [];
+            foreach ($errors as $e) {
+                $messages["tiers_{$e['kind']}"][] = $e['message'];
+            }
+            throw ValidationException::withMessages($messages);
         }
     }
 
@@ -198,12 +211,16 @@ class FeeController extends Controller
             ->map(fn ($t) => ['from' => (float) $t->from_amount, 'to' => $t->to_amount === null ? null : (float) $t->to_amount, 'value' => (float) $t->value])->all();
     }
 
-    /** error messages keyed by the field they belong to, so that the form shows them where they are needed */
+    /**
+     * Error messages keyed by the input they belong to ("fixed.2.from_amount"), so that the form shows each one under the
+     * field that has to change; a problem of the whole kind goes under the kind ("fixed").
+     */
     private function messages(array $errors): array
     {
         $out = [];
         foreach ($errors as $e) {
-            $out["tiers_{$e['kind']}"][] = $e['message'];
+            $key = $e['index'] !== null && $e['field'] !== null ? "{$e['kind']}.{$e['index']}.{$e['field']}" : $e['kind'];
+            $out[$key][] = $e['message'];
         }
 
         return $out;
@@ -246,16 +263,33 @@ class FeeController extends Controller
             'from' => ['nullable', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d'],
         ]);
-        $fixed = $this->validatedSet($request, PlatformFeeTier::FIXED, 'fixed');
-        $progressive = $this->validatedSet($request, PlatformFeeTier::PROGRESSIVE, 'progressive');
+        $fixed = $this->validatedSet($request, PlatformFeeTier::FIXED);
+        $progressive = $this->validatedSet($request, PlatformFeeTier::PROGRESSIVE);
         $cap = ($data['max_effective_rate'] ?? null) === null ? null : round($data['max_effective_rate'] / 100, 4);
+        // blocking: the kinds the model uses must be valid to be applied (activation); the others must be storable if not empty (save)
+        $used = [PlatformFeeSetting::FIXED => [PlatformFeeTier::FIXED], PlatformFeeSetting::PROGRESSIVE => [PlatformFeeTier::PROGRESSIVE],
+            PlatformFeeSetting::COMBINED => [PlatformFeeTier::FIXED, PlatformFeeTier::PROGRESSIVE], PlatformFeeSetting::LEGACY => []][$data['model']];
         $errors = FeeConfigValidator::forModel($data['model'], [PlatformFeeTier::FIXED => $fixed, PlatformFeeTier::PROGRESSIVE => $progressive]);
+        if (! in_array(PlatformFeeTier::FIXED, $used, true) && $fixed !== []) {
+            $errors = [...$errors, ...FeeConfigValidator::bracketErrors(PlatformFeeTier::FIXED, $fixed, false)];
+        }
+        if (! in_array(PlatformFeeTier::PROGRESSIVE, $used, true) && $progressive !== []) {
+            $errors = [...$errors, ...FeeConfigValidator::bracketErrors(PlatformFeeTier::PROGRESSIVE, $progressive, true)];
+        }
         $warnings = [...FeeConfigValidator::warnings(PlatformFeeTier::FIXED, $fixed, $cap), ...FeeConfigValidator::warnings(PlatformFeeTier::PROGRESSIVE, $progressive, $cap)];
-
-        $to = isset($data['to']) ? Carbon::parse($data['to']) : now();
-        $from = isset($data['from']) ? Carbon::parse($data['from']) : $to->copy()->subMonths(12);
-        $period = Period::make($from->toDateString(), $to->toDateString());
         $saved = FeeSchedule::load();
+        if ($errors !== []) {
+            // nothing is simulated from a set that cannot be applied: the admin sees the errors and the saved numbers
+            $sim = new FeeSimulator(FeeDataset::load($this->previewPeriod($request)), $saved->minMarginPerOrder, $cap);
+            $baseline = $sim->evaluate($saved);
+
+            return response()->json(['valid' => false, 'errors' => $errors, 'warnings' => $warnings, 'baseline' => $baseline, 'candidate' => null,
+                'disclosure' => 'Nothing is saved. The proposal has blocking errors: it is not simulated.']);
+        }
+
+        $period = $this->previewPeriod($request);
+        $from = $period->from;
+        $to = $period->to;
         $candidate = FeeSimulator::schedule($data['model'], $fixed, $progressive, $cap);
         $sim = new FeeSimulator(FeeDataset::load($period), $saved->minMarginPerOrder, $cap);
         $result = $sim->compare(['candidate' => $candidate], $saved);

@@ -24,7 +24,7 @@ class FeeReplaceTest extends TestCase
     /** the seeded fixed brackets: 0–15, 15–30, 30–60, 60– (in euros) */
     private function fixedSet(array $rows): array
     {
-        return ['tiers' => array_map(fn ($r) => ['from_amount' => $r[0], 'to_amount' => $r[1], 'value' => $r[2]], $rows)];
+        return ['fixed' => array_map(fn ($r) => ['from_amount' => $r[0], 'to_amount' => $r[1], 'value' => $r[2]], $rows)];
     }
 
     public function test_the_active_set_can_lose_a_middle_bracket_in_one_step(): void
@@ -52,8 +52,8 @@ class FeeReplaceTest extends TestCase
         $before = PlatformFeeTier::where('kind', 'fixed')->count();
         // 0–20 and 20.01–50: an order of exactly 20 € would fall into the gap
         $response = $this->from('/platform/maps')->put('/platform/fees/fixed/set', $this->fixedSet([[0, 20, 1.5], [20.01, 50, 1.0], [50, null, 0.5]]));
-        $response->assertSessionHasErrors('tiers_fixed');
-        $message = $response->baseResponse->getSession()->get('errors')->first('tiers_fixed');
+        $response->assertSessionHasErrors('fixed.1.from_amount');
+        $message = $response->baseResponse->getSession()->get('errors')->first('fixed.1.from_amount');
         $this->assertStringContainsString('Set "From" of bracket 2 to 20', $message);
         // nothing was written: the set is all or nothing
         $this->assertSame($before, PlatformFeeTier::where('kind', 'fixed')->count());
@@ -63,13 +63,13 @@ class FeeReplaceTest extends TestCase
     public function test_the_active_set_cannot_be_left_empty(): void
     {
         $this->actingAs($this->admin())->put('/platform/fees/model', ['model' => 'fixed'])->assertSessionHasNoErrors();
-        $this->put('/platform/fees/fixed/set', ['tiers' => []])->assertSessionHasErrors('tiers_fixed');
+        $this->put('/platform/fees/fixed/set', ['fixed' => []])->assertSessionHasErrors('fixed');
         $this->assertSame(4, PlatformFeeTier::where('kind', 'fixed')->count());
     }
 
     public function test_an_inactive_kind_may_be_emptied_and_the_model_then_refuses_activation(): void
     {
-        $this->actingAs($this->admin())->put('/platform/fees/progressive/set', ['tiers' => []])->assertSessionHasNoErrors();
+        $this->actingAs($this->admin())->put('/platform/fees/progressive/set', ['progressive' => []])->assertSessionHasNoErrors();
         $this->assertSame(0, PlatformFeeTier::where('kind', 'progressive')->count());
         $this->put('/platform/fees/model', ['model' => 'progressive'])->assertSessionHasErrors('tiers_progressive');
         $this->assertSame('legacy', PlatformFeeSetting::first()->model);
@@ -97,6 +97,18 @@ class FeeReplaceTest extends TestCase
         $this->assertFalse($json['valid']);
         $this->assertSame('activate', $json['errors'][0]['blocks']);
         $this->assertSame('gap', $json['errors'][0]['code']);
+    }
+
+    public function test_a_proposal_with_errors_is_not_simulated_and_points_at_the_field(): void
+    {
+        $json = $this->actingAs($this->admin())->postJson('/platform/fees/preview', [
+            'model' => 'fixed', 'fixed' => [['from_amount' => 0, 'to_amount' => 20, 'value' => 1.0], ['from_amount' => 25, 'to_amount' => null, 'value' => 0.5]],
+        ])->assertOk()->json();
+        $this->assertFalse($json['valid']);
+        $this->assertNull($json['candidate']);
+        $this->assertNotNull($json['baseline']);
+        $this->assertSame(1, $json['errors'][0]['index']);
+        $this->assertSame('from_amount', $json['errors'][0]['field']);
     }
 
     public function test_only_an_admin_reaches_the_set_and_the_preview(): void

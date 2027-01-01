@@ -39,31 +39,31 @@ final class FeeConfigValidator
         $last = count($brackets) - 1;
         $errors = [];
         if ((float) $brackets[0]['from'] !== 0.0) {
-            $errors[] = self::error($kind, 1, 'first_from_not_zero', ['from' => self::eur($brackets[0]['from'])], self::BLOCKS_SAVE, $translate);
+            $errors[] = self::error($kind, 1, 'first_from_not_zero', ['from' => self::eur($brackets[0]['from'])], self::BLOCKS_SAVE, $translate, $brackets[0]['_i'], 'from_amount');
         }
         foreach ($brackets as $i => $b) {
             $row = $i + 1;
             $ok = $percent ? ($b['value'] >= 0 && $b['value'] <= 1) : $b['value'] >= 0;
             if (! $ok) {
-                $errors[] = self::error($kind, $row, 'value_out_of_range', ['row' => $row, 'range' => $percent ? '0 – 100 %' : '0 – 1000 €'], self::BLOCKS_SAVE, $translate);
+                $errors[] = self::error($kind, $row, 'value_out_of_range', ['row' => $row, 'range' => $percent ? '0 – 100 %' : '0 – 1000 €'], self::BLOCKS_SAVE, $translate, $b['_i'], 'value');
             }
             if ($b['to'] !== null && $b['to'] <= $b['from']) {
-                $errors[] = self::error($kind, $row, 'to_not_after_from', ['row' => $row, 'from' => self::eur($b['from'])], self::BLOCKS_SAVE, $translate);
+                $errors[] = self::error($kind, $row, 'to_not_after_from', ['row' => $row, 'from' => self::eur($b['from'])], self::BLOCKS_SAVE, $translate, $b['_i'], 'to_amount');
             }
             if ($i === $last) {
                 if ($b['to'] !== null) {
-                    $errors[] = self::error($kind, $row, 'last_has_limit', ['row' => $row], self::BLOCKS_SAVE, $translate);
+                    $errors[] = self::error($kind, $row, 'last_has_limit', ['row' => $row], self::BLOCKS_SAVE, $translate, $b['_i'], 'to_amount');
                 }
 
                 continue;
             }
             $next = $brackets[$i + 1];
             if ($b['to'] === null) {
-                $errors[] = self::error($kind, $row, 'open_not_last', ['row' => $row], self::BLOCKS_SAVE, $translate);
+                $errors[] = self::error($kind, $row, 'open_not_last', ['row' => $row], self::BLOCKS_SAVE, $translate, $b['_i'], 'to_amount');
             } elseif ((float) $b['to'] < (float) $next['from']) {
-                $errors[] = self::error($kind, $row + 1, 'gap', ['row' => $row, 'prev_to' => self::eur($b['to']), 'next' => $row + 1, 'next_from' => self::eur($next['from']), 'fix' => self::eur($b['to'])], self::BLOCKS_SAVE, $translate);
+                $errors[] = self::error($kind, $row + 1, 'gap', ['row' => $row, 'prev_to' => self::eur($b['to']), 'next' => $row + 1, 'next_from' => self::eur($next['from']), 'fix' => self::eur($b['to'])], self::BLOCKS_SAVE, $translate, $next['_i'], 'from_amount');
             } elseif ((float) $b['to'] > (float) $next['from']) {
-                $errors[] = self::error($kind, $row, 'overlap', ['row' => $row, 'to' => self::eur($b['to']), 'next' => $row + 1, 'fix' => self::eur($next['from'])], self::BLOCKS_SAVE, $translate);
+                $errors[] = self::error($kind, $row, 'overlap', ['row' => $row, 'to' => self::eur($b['to']), 'next' => $row + 1, 'fix' => self::eur($next['from'])], self::BLOCKS_SAVE, $translate, $b['_i'], 'to_amount');
             }
         }
 
@@ -89,17 +89,17 @@ final class FeeConfigValidator
         foreach ($brackets as $i => $b) {
             $row = $i + 1;
             if ($kind === PlatformFeeTier::PROGRESSIVE && $cap !== null && $b['value'] > $cap) {
-                $out[] = self::error($kind, $row, 'rate_above_cap', ['row' => $row, 'rate' => self::pct($b['value']), 'cap' => self::pct($cap)], self::BLOCKS_NONE);
+                $out[] = self::error($kind, $row, 'rate_above_cap', ['row' => $row, 'rate' => self::pct($b['value']), 'cap' => self::pct($cap)], self::BLOCKS_NONE, true, $b['_i'], 'value');
             }
             if ($kind === PlatformFeeTier::FIXED) {
                 if ($i > 0 && $b['value'] > $brackets[$i - 1]['value']) {
-                    $out[] = self::error($kind, $row, 'fee_increases', ['row' => $row], self::BLOCKS_NONE);
+                    $out[] = self::error($kind, $row, 'fee_increases', ['row' => $row], self::BLOCKS_NONE, true, $b['_i'], 'value');
                 }
                 if ($cap !== null && $b['from'] > 0 && $b['value'] / $b['from'] > $cap) {
-                    $out[] = self::error($kind, $row, 'fee_above_cap_at_floor', ['row' => $row, 'fee' => self::eur($b['value']), 'from' => self::eur($b['from']), 'cap' => self::pct($cap)], self::BLOCKS_NONE);
+                    $out[] = self::error($kind, $row, 'fee_above_cap_at_floor', ['row' => $row, 'fee' => self::eur($b['value']), 'from' => self::eur($b['from']), 'cap' => self::pct($cap)], self::BLOCKS_NONE, true, $b['_i'], 'value');
                 }
                 if ($b['value'] >= $micro) {
-                    $out[] = self::error($kind, $row, 'fee_high_for_micro', ['row' => $row, 'fee' => self::eur($b['value']), 'micro' => self::eur($micro)], self::BLOCKS_NONE);
+                    $out[] = self::error($kind, $row, 'fee_high_for_micro', ['row' => $row, 'fee' => self::eur($b['value']), 'micro' => self::eur($micro)], self::BLOCKS_NONE, true, $b['_i'], 'value');
                 }
             }
         }
@@ -164,16 +164,22 @@ final class FeeConfigValidator
     /** @return list<array{kind: string, row: int, code: string, message: string, blocks: string}> */
     private static function sorted(array $brackets): array
     {
+        $brackets = array_values($brackets);
+        foreach ($brackets as $i => $b) {
+            $brackets[$i]['_i'] = $brackets[$i]['_i'] ?? $i;
+        }
         usort($brackets, fn ($a, $b) => (float) $a['from'] <=> (float) $b['from']);
 
         return array_values($brackets);
     }
 
     /** @return array{kind: string, row: int, code: string, message: string, blocks: string} */
-    private static function error(string $kind, int $row, string $code, array $params, string $blocks, bool $translate = true): array
+    private static function error(string $kind, int $row, string $code, array $params, string $blocks, bool $translate = true, ?int $index = null, ?string $field = null): array
     {
-        // codes only (no translator needed) when the caller just wants to know whether a set is valid
-        return ['kind' => $kind, 'row' => $row, 'code' => $code, 'message' => $translate ? __("platform.fees.check.{$code}", $params) : '', 'blocks' => $blocks];
+        // codes only (no translator needed) when the caller just wants to know whether a set is valid.
+        // index = position of the row in the submitted set (0-based), field = the input that the message belongs to
+        return ['kind' => $kind, 'row' => $row, 'code' => $code, 'message' => $translate ? __("platform.fees.check.{$code}", $params) : '',
+            'blocks' => $blocks, 'index' => $index, 'field' => $field];
     }
 
     private static function eur(float $value): string
