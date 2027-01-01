@@ -91,7 +91,7 @@ final class Manifest
                 'delivered', 'delivery_minutes_sum', 'status']],
             // the admin's fee configuration: read-only for the agent, rows only for the admin (policies below)
             'platform_fee_tiers' => ['biz' => ['id', 'kind', 'from_amount', 'to_amount', 'value', 'sort']],
-            'platform_fee_settings' => ['biz' => ['id', 'model', 'max_effective_rate', 'min_margin_per_order']],
+            'platform_fee_settings' => ['biz' => ['id', 'model', 'commission_rate', 'max_effective_rate', 'min_margin_per_order']],
             'saved_restaurants' => ['own' => ['user_id', 'restaurant_id', 'created_at']],
             'saved_plates' => ['own' => ['user_id', 'plate_id', 'created_at']],
         ];
