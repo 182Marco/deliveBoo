@@ -147,6 +147,8 @@ if (form && dataEl) {
     // ---- fields ------------------------------------------------------------------------------------------------------------
     form.querySelectorAll("[data-fee-model]").forEach(input => input.addEventListener("change", () => {
         draft.model = input.value;
+        // the chosen card is marked with a modifier class (the radio itself stays visible and keyboard-operable)
+        form.querySelectorAll("[data-fee-model]").forEach(radio => radio.closest(".plat-fee-model-card").classList.toggle("plat-fee-model-card--on", radio.checked));
         showEditors();
         refresh();
     }));
@@ -246,7 +248,7 @@ if (form && dataEl) {
             : fill(strings.capHit, { limit: `${num.format(s.cap.limit * 100)}%`, months: String(s.cap.months_capped), lost: money.format(s.cap.revenue_lost) })));
         const details = document.createElement("details");
         details.className = "plat-fee-technical";
-        details.append(text("summary", strings.technical));
+        details.append(text("summary", strings.technical, "plat-fee-title plat-fee-summary"));
         const table = document.createElement("table");
         table.className = "ui-table plat-fee-table";
         const rowOf = (label, a, b) => {
@@ -254,11 +256,16 @@ if (form && dataEl) {
             tr.append(text("th", label, "ui-th"), text("td", a, "ui-td ui-td--num"), text("td", b, "ui-td ui-td--num"));
             return tr;
         };
+        // the table scrolls on its own on a narrow screen: it never widens the page
+        const wrap = document.createElement("div");
+        wrap.className = "ui-table-wrap";
+        wrap.append(table);
+        details.append(wrap);
         table.append(rowOf(strings.techItem, strings.techSaved, strings.techDraft));
         table.append(rowOf(strings.techFees, money.format(data.baseline.fees), money.format(data.candidate.fees)));
         table.append(rowOf(strings.techRate, data.baseline.effective_rate === null ? "—" : `${num.format(data.baseline.effective_rate * 100)}%`,
             data.candidate.effective_rate === null ? "—" : `${num.format(data.candidate.effective_rate * 100)}%`));
-        details.append(table, line("plat-note", fill(strings.techPeriod, { from: data.period.from, to: data.period.to })));
+        details.append(line("plat-note", fill(strings.techPeriod, { from: data.period.from, to: data.period.to })));
         box.append(details);
     };
     document.querySelector("[data-fee-preview]").addEventListener("click", async event => {

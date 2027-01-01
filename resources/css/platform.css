@@ -421,27 +421,72 @@
     }
 }
 
-/* ---------- fee configuration under the map (platform/partials/fees.blade.php) ---------- */
+/* ---------- fee configuration under the map (platform/partials/fees.blade.php, jsBack/platform/fees.js) ---------- */
 .plat-fees {
     margin-top: var(--space-6);
 }
 
-.plat-fee-model {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-2);
-}
-
-.plat-fee-select {
-    width: auto;
-    min-height: 40px;
-}
-
-.plat-fee-grid {
+.plat-fee-config {
     display: grid;
-    gap: var(--space-5);
+    gap: var(--space-6);
     margin-top: var(--space-4);
+    min-width: 0;
+}
+
+.plat-fee-models {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.plat-fee-model-grid {
+    display: grid;
+    gap: var(--space-3);
+    margin-top: var(--space-3);
+}
+
+.plat-fee-model-card {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    min-width: 0;
+    padding: var(--space-4);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    cursor: pointer;
+}
+
+.plat-fee-model-card--on {
+    border-color: var(--forest);
+    box-shadow: inset 0 0 0 1px var(--forest);
+}
+
+.plat-fee-model-input {
+    flex: 0 0 auto;
+    margin-top: var(--space-1);
+    accent-color: var(--forest);
+}
+
+.plat-fee-model-text {
+    display: grid;
+    gap: var(--space-1);
+    min-width: 0;
+}
+
+.plat-fee-model-name {
+    font-family: var(--font-display);
+    font-weight: var(--weight-bold);
+    color: var(--ink);
+}
+
+.plat-fee-editor {
+    display: grid;
+    gap: var(--space-3);
+    min-width: 0;
+    padding-top: var(--space-5);
+    border-top: 1px solid var(--line);
 }
 
 .plat-fee-title {
@@ -450,18 +495,104 @@
     color: var(--ink);
 }
 
-.plat-fee-constraints {
+.plat-fee-brackets {
     display: grid;
-    gap: var(--space-4);
-    margin-top: var(--space-3);
+    gap: var(--space-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
 }
 
-.plat-fee-dialog {
+.plat-fee-bracket {
     display: grid;
-    gap: var(--space-4);
+    gap: var(--space-2);
+    min-width: 0;
+    padding: var(--space-3);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+}
+
+.plat-fee-sentence {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    color: var(--ink);
+}
+
+.plat-fee-input {
+    width: 7.5rem;
+    max-width: 100%;
+    min-height: 40px;
+}
+
+.plat-fee-advanced {
+    display: grid;
+    gap: var(--space-3);
+    padding-top: var(--space-5);
+    border-top: 1px solid var(--line);
+}
+
+.plat-fee-summary {
+    cursor: pointer;
+}
+
+.plat-fee-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    padding-top: var(--space-5);
+    border-top: 1px solid var(--line);
+}
+
+.plat-fee-preview-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    margin-top: var(--space-6);
+}
+
+.plat-fee-preview {
+    display: grid;
+    gap: var(--space-3);
+    min-width: 0;
+    margin-top: var(--space-4);
+    padding: var(--space-4);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--paper);
+}
+
+.plat-fee-line {
+    margin: 0;
+    color: var(--ink);
+}
+
+.plat-fee-technical {
+    min-width: 0;
+}
+
+.plat-fee-grid {
+    display: grid;
+    gap: var(--space-5);
+    margin-top: var(--space-4);
+}
+
+@media (min-width: 600px) {
+    .plat-fee-model-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
 
 @media (min-width: 900px) {
+    .plat-fee-model-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
     .plat-fee-grid {
         grid-template-columns: 1fr 1fr;
     }

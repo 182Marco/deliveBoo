@@ -58,10 +58,12 @@
             <legend class="ui-eyebrow">{{ $f('editor.modelLegend') }}</legend>
             <div class="plat-fee-model-grid">
                 @foreach ($fees['models'] as $model)
-                    <label class="plat-fee-model-card">
+                    <label @class(['plat-fee-model-card', 'plat-fee-model-card--on' => $model === $fees['model']])>
                         <input type="radio" name="model" value="{{ $model }}" class="plat-fee-model-input" @checked($model === $fees['model']) data-fee-model>
-                        <span class="plat-fee-model-name">{{ $f('models.'.$model) }}</span>
-                        <span class="plat-note">{{ $f('editor.modelDesc.'.$model) }}</span>
+                        <span class="plat-fee-model-text">
+                            <span class="plat-fee-model-name">{{ $f('models.'.$model) }}</span>
+                            <span class="plat-note">{{ $f('editor.modelDesc.'.$model) }}</span>
+                        </span>
                     </label>
                 @endforeach
             </div>
@@ -90,7 +92,7 @@
         </div>
 
         <details class="plat-fee-advanced">
-            <summary class="plat-fee-title">{{ $f('editor.advanced') }}</summary>
+            <summary class="plat-fee-title plat-fee-summary">{{ $f('editor.advanced') }}</summary>
             <x-field name="max_effective_rate" id="feeCap" type="number" min="0.01" max="100" step="0.01" inputmode="decimal" :placeholder="$f('constraints.none')"
                 :label="$f('editor.capLabel')" :hint="$f('editor.capHint')" :value="$data['saved']['max_effective_rate']" />
             <p class="ui-field-error" data-error-for="max_effective_rate" hidden></p>
