@@ -3,6 +3,11 @@
 Documento di lavoro. Al passo 0 diventa `.claude/plans/PIANO_FEE_PIATTAFORMA.md` nel repo (regola AGENTS.md: i piani stanno in `.claude/plans/`; riga `F(...)` in `dev/mappa.html`) e da lì è la fonte unica e la memoria tra reset di contesto: per ogni step, stato, file toccati, esito test, problemi aperti. Un solo piano, nessun secondo file.
 
 ## Stato di avanzamento (aggiornare a ogni step)
+
+> **Rationalisation (demo, 2027-01-01):** validatore unico `FeeConfigValidator`; salvataggio atomico dell'insieme e anteprima;
+> baseline dell'Advisor = configurazione salvata (il 25 % è solo storico, etichettato); tetto = clamp sul modello attivo, violazione
+> solo sotto `legacy`; fasce `[da, a)` con a escluso dichiarato; le fee sono stime demo, la modifica di una fascia ricalcola lo storico.
+> Nessun versioning temporale, nessuno split payout. Dettagli e stato: vedi i commit della branch `main` dal 2027-01-01.
 | Step | Stato | Note |
 |---|---|---|
 | 0 | DONE | piano nel repo, branch `feature/platform-fees`, riga F(...) in `dev/mappa.html` |

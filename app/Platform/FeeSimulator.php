@@ -18,7 +18,7 @@ final class FeeSimulator
 {
     public function __construct(private FeeDataset $data, private ?float $minMargin = null, private ?float $cap = null) {}
 
-    /** the scenario A of the plan: the current flat commission, WITHOUT the cap (its violations are reported) */
+    /** the historic flat commission of the config, WITHOUT the cap (where the cap is not enforced its violations are reported) */
     public static function legacySchedule(): FeeSchedule
     {
         return new FeeSchedule(PlatformFeeSetting::LEGACY, [], [], null, null, (float) config('platform.commission_rate'));
@@ -47,6 +47,9 @@ final class FeeSimulator
         $capHits = 0;
         $capLoss = 0.0;
         $aboveCap = 0;
+        $boundMonths = 0;
+        $cap = $this->cap ?? $s->maxEffectiveRate;
+        $enforced = $cap !== null && $s->effectiveModel() !== PlatformFeeSetting::LEGACY;
         $microBelowCost = 0;
         $microOrders = 0;
         $microFee = 0.0;
@@ -55,9 +58,13 @@ final class FeeSimulator
             $m = $this->data->months[$i];
             $rows++;
             [$raw, $fee, $below] = $rowFees[$i] ?? $this->monthFees($s, $m);
-            $cap = $this->cap ?? $s->maxEffectiveRate;
-            if ($cap !== null && $m['turnover'] > 0 && $fee > round($m['turnover'] * $cap, 2)) {
-                $aboveCap++;
+            // the cap BINDS when the fee before the cap is above it; where it is enforced (fixed, progressive, combined) the
+            // fee is cut and the loss reported, so only a cap that is NOT enforced (legacy) is a violation
+            if ($cap !== null && $m['turnover'] > 0 && $raw > round($m['turnover'] * $cap, 2)) {
+                $boundMonths++;
+                if (! $enforced) {
+                    $aboveCap++;
+                }
             }
             if ($raw > $fee) {
                 $capHits++;
@@ -117,7 +124,8 @@ final class FeeSimulator
             'avg_fee_per_order' => $orders > 0 ? round($fees / $orders, 4) : null,
             'effective_rate' => $turnover > 0 ? round($fees / $turnover, 4) : null,
             'restaurant_months' => $rows,
-            'cap' => ['hit_months' => $capHits, 'revenue_lost_to_cap' => round($capLoss, 2), 'months_above_cap' => $aboveCap],
+            'cap' => ['limit' => $cap, 'enforced' => $enforced, 'months_capped' => $boundMonths, 'hit_months' => $capHits,
+                'revenue_lost_to_cap' => round($capLoss, 2), 'months_above_cap' => $aboveCap],
             'micro_orders' => ['count' => $microOrders, 'threshold' => $this->data->micro, 'fixed_fee_below_delivery_cost' => $microBelowCost, 'fee_allocated' => round($microFee, 2)],
             'by_restaurant' => $byRestaurant,
             'by_month' => array_values($monthly),
@@ -320,7 +328,8 @@ final class FeeSimulator
             $monthsMeeting = count(array_filter($monthly, fn ($mo) => $mo['margin_per_order'] !== null && $mo['margin_per_order'] >= $this->minMargin));
         }
 
-        return ['meets_constraints' => $violations === [], 'violations' => $violations, 'months_meeting_min_margin' => $monthsMeeting, 'months' => count($monthly)];
+        return ['meets_constraints' => $violations === [], 'violations' => $violations, 'months_meeting_min_margin' => $monthsMeeting, 'months' => count($monthly),
+            'cap_enforced' => $cap !== null && $s->effectiveModel() !== PlatformFeeSetting::LEGACY];
     }
 
     /** true when the cap and the minimum margin cannot both hold on this data */
@@ -332,34 +341,57 @@ final class FeeSimulator
     }
 
     /**
-     * Compares candidates with scenario A (the current commission, no cap): revenue delta, who pays more and who pays less.
+     * Compares candidates with a BASELINE: the configuration really saved by the administrator (default: the flat commission of the
+     * config, only when no baseline is given). Every delta is against the baseline; the historic flat commission is added as a
+     * separate, labelled scenario when the baseline is not the flat commission.
      *
      * @param array<string, FeeSchedule> $candidates name => schedule
      * @return array<string, mixed>
      */
-    public function compare(array $candidates): array
+    public function compare(array $candidates, ?FeeSchedule $baseline = null): array
     {
-        $a = $this->evaluate(self::legacySchedule());
-        $baseline = $a;
-        $out = ['A' => $baseline, 'incompatible_constraints' => $this->incompatible()];
+        $baseline ??= self::legacySchedule();
+        $base = $this->evaluate($baseline);
         $groups = $this->groups();
-        $out['A']['by_group'] = $this->byGroup($baseline['by_restaurant'], $groups);
+        $out = ['baseline' => $base + ['label' => $baseline->label()], 'incompatible_constraints' => $this->incompatible()];
+        $out['baseline']['by_group'] = $this->byGroup($base['by_restaurant'], $groups);
+        if ($baseline->effectiveModel() !== PlatformFeeSetting::LEGACY) {
+            $historic = $this->evaluate(self::legacySchedule());
+            $out['historic_commission'] = ['label' => 'flat commission of the config (historic)', 'fees' => $historic['fees'], 'effective_rate' => $historic['effective_rate'],
+                'delta_vs_baseline' => round($historic['fees'] - $base['fees'], 2)];
+        }
         foreach ($candidates as $name => $s) {
             $e = $this->evaluate($s);
-            $e['delta_vs_A'] = [
-                'fees' => round($e['fees'] - $a['fees'], 2),
-                'fees_pct' => $a['fees'] > 0 ? round(($e['fees'] - $a['fees']) / $a['fees'], 4) : null,
+            $e['delta_vs_baseline'] = [
+                'fees' => round($e['fees'] - $base['fees'], 2),
+                'fees_pct' => $base['fees'] > 0 ? round(($e['fees'] - $base['fees']) / $base['fees'], 4) : null,
             ];
+            $e['delta_revenue'] = $e['delta_vs_baseline']['fees'];
             $e['by_group'] = $this->byGroup($e['by_restaurant'], $groups);
             $e['top_dependence'] = self::topShares($e['by_restaurant'], 'fees');
-            $e['restaurants_vs_A'] = $this->winnersAndLosers($e['by_restaurant'], $a['by_restaurant']);
+            $e['restaurants_vs_baseline'] = $this->winnersAndLosers($e['by_restaurant'], $base['by_restaurant']);
+            $e['top_contributors_impact'] = $this->topContributors($base['by_restaurant'], $e['by_restaurant']);
             unset($e['by_restaurant']);
             $out[$name] = $e;
         }
-        $out['A']['top_dependence'] = self::topShares($a['by_restaurant'], 'fees');
-        unset($out['A']['by_restaurant']);
+        $out['baseline']['top_dependence'] = self::topShares($base['by_restaurant'], 'fees');
+        unset($out['baseline']['by_restaurant']);
 
         return $out;
+    }
+
+    /** the biggest payers of the baseline and what the candidate changes for each of them (the restaurants that matter most) */
+    private function topContributors(array $baseline, array $scenario, int $limit = 5): array
+    {
+        uasort($baseline, fn ($x, $y) => $y['fees'] <=> $x['fees']);
+        $rows = [];
+        foreach (array_slice($baseline, 0, $limit, true) as $id => $r) {
+            $fees = (float) ($scenario[$id]['fees'] ?? 0.0);
+            $rows[] = ['restaurant_id' => $id, 'name' => $this->data->names[$id] ?? null, 'baseline_fees' => round($r['fees'], 2),
+                'candidate_fees' => round($fees, 2), 'delta' => round($fees - $r['fees'], 2)];
+        }
+
+        return $rows;
     }
 
     /** small / medium / large = terciles of the median monthly turnover of each restaurant in this dataset (the definition is reported with the numbers) */

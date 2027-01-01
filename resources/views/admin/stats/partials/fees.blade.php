@@ -18,6 +18,7 @@
 <section class="plat-panel plat-fees plat-fees--readonly" aria-labelledby="partnerFeesTitle">
     <h2 id="partnerFeesTitle" class="plat-panel-title">{{ $f('title') }} · {{ __('platform.fees.models.'.$model) }}</h2>
     <p class="plat-note">{{ $f('lead') }}</p>
+    <p class="plat-note"><strong>{{ __('platform.fees.demoNote') }}</strong> {{ __('platform.fees.formula.'.$model) }}</p>
     @if ($model === 'legacy')
         <p>{{ $f('legacy', ['rate' => $pct($fees['legacyRate'])]) }}</p>
     @else

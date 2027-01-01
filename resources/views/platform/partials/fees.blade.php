@@ -16,6 +16,8 @@
         <div>
             <h2 id="feesTitle" class="plat-panel-title">{{ $f('title') }}</h2>
             <p class="plat-note">{{ $f('lead') }}</p>
+            <p class="plat-note plat-fee-demo"><strong>{{ $f('demoNote') }}</strong></p>
+            <p class="plat-note" data-fee-formula>{{ $f('formula.'.$fees['applied']) }}</p>
         </div>
         <form class="plat-fee-model" method="POST" action="{{ route('platform.fees.model') }}">
             @csrf
@@ -40,7 +42,7 @@
     @endif
     @foreach ($fees['warnings'] as $warning)
         <div class="ui-notice ui-notice--info" role="status">
-            {{ $f('warnings.'.$warning, ['rate' => number_format($fees['legacyRate'] * 100, 0).'%', 'average' => $euro($fees['average'] ?? 0)]) }}
+            <p>{{ $warning }}</p>
         </div>
     @endforeach
 
@@ -49,7 +51,9 @@
             <section class="plat-fee-section" aria-labelledby="fees-{{ $kind }}">
                 <div class="plat-panel-head">
                     <div>
-                        <h3 id="fees-{{ $kind }}" class="plat-fee-title">{{ $f($kind.'.title') }}</h3>
+                        <h3 id="fees-{{ $kind }}" class="plat-fee-title">{{ $f($kind.'.title') }}
+                            <span class="ui-badge {{ $fees['inUse'][$kind] ? 'ui-badge--basil' : '' }}" data-fee-state="{{ $fees['inUse'][$kind] ? 'in-use' : 'not-in-use' }}">{{ $fees['inUse'][$kind] ? $f('inUse') : $f('notInUse') }}</span>
+                        </h3>
                         <p class="plat-note">{{ $f($kind.'.lead') }}</p>
                     </div>
                     <button type="button" class="ui-btn ui-btn--outline ui-btn--sm" data-fee-add
@@ -119,7 +123,8 @@
             </div>
             <div class="ui-field">
                 <label class="ui-label" for="feeTo">{{ $f('fieldTo') }}</label>
-                <input id="feeTo" class="ui-input" type="number" name="to_amount" min="0" step="0.01">
+                <input id="feeTo" class="ui-input" type="number" name="to_amount" min="0" step="0.01" aria-describedby="feeToHint">
+                <p class="plat-note" id="feeToHint">{{ $f('fieldToHint') }}</p>
             </div>
             <div class="ui-field">
                 <label class="ui-label" for="feeValue" data-fee-value-label data-fixed="{{ $f('fieldFee') }}" data-progressive="{{ $f('fieldRate') }}">{{ $f('fieldFee') }}</label>

@@ -201,50 +201,18 @@ final class FeeSchedule
     }
 
     /**
-     * Problems of a configuration (empty = valid). Brackets: [['from' =>, 'to' =>, 'value' =>], …] of one kind.
-     * The keys are error codes the controller maps to translated messages.
+     * Codes of the problems of one kind of brackets (empty = valid): the rules live in FeeConfigValidator.
+     * Brackets: [['from' =>, 'to' =>, 'value' =>], …].
      */
     public static function validateBrackets(array $brackets, bool $percent): array
     {
-        if ($brackets === []) {
-            return ['empty'];
-        }
-        usort($brackets, fn ($a, $b) => $a['from'] <=> $b['from']);
-        $errors = [];
-        if ((float) $brackets[0]['from'] !== 0.0) {
-            $errors[] = 'first_from_not_zero';
-        }
-        $last = count($brackets) - 1;
-        foreach ($brackets as $i => $b) {
-            if ($b['value'] < 0 || ($percent && $b['value'] > 1)) {
-                $errors[] = 'value_out_of_range';
-            }
-            if ($b['to'] !== null && $b['to'] <= $b['from']) {
-                $errors[] = 'to_not_after_from';
-            }
-            if ($i < $last && ($b['to'] === null || (float) $b['to'] !== (float) $brackets[$i + 1]['from'])) {
-                $errors[] = $b['to'] === null || $b['to'] > $brackets[$i + 1]['from'] ? 'overlap' : 'gap';
-            }
-            if ($i === $last && $b['to'] !== null) {
-                $errors[] = 'last_has_limit';
-            }
-        }
-
-        return array_values(array_unique($errors));
+        return FeeConfigValidator::codes($percent ? PlatformFeeTier::PROGRESSIVE : PlatformFeeTier::FIXED, $brackets, $percent);
     }
 
-    /** problems of the constraints on their own */
+    /** problems of the constraints on their own (codes) */
     public static function validateConstraints(?float $maxEffectiveRate, ?float $minMarginPerOrder): array
     {
-        $errors = [];
-        if ($maxEffectiveRate !== null && ($maxEffectiveRate <= 0 || $maxEffectiveRate > 1)) {
-            $errors[] = 'cap_out_of_range';
-        }
-        if ($minMarginPerOrder !== null && $minMarginPerOrder < 0) {
-            $errors[] = 'margin_negative';
-        }
-
-        return $errors;
+        return array_values(array_unique(array_column(FeeConfigValidator::constraintErrors($maxEffectiveRate, $minMarginPerOrder, false), 'code')));
     }
 
     /**

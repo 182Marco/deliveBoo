@@ -4,6 +4,7 @@ namespace App\Platform;
 
 use App\Analytics\Period;
 use App\PlatformFeeSetting;
+use App\PlatformFeeTier;
 
 /**
  * Strategic Pricing Advisor (.claude/plans/PIANO_FEE_PIATTAFORMA.md): runs the accounting simulations, chooses candidates that
@@ -85,12 +86,12 @@ final class FeeAdvisor
             $out['recommendation'] = null;
             $out['note'] = 'No simulated scenario satisfies all the constraints'.($out['incompatible_constraints'] ? ' (the cap and the minimum margin cannot hold together on this data)' : '').'.';
             if ($closest !== null) {
-                $out['closest_non_conforming'] = self::describe($sim, $grid[$closest], $cap, false);
+                $out['closest_non_conforming'] = self::describe($sim, $grid[$closest], $cap, false, $saved);
             }
         } else {
             $out['recommendation'] = [];
             foreach ($chosen as $r) {
-                $out['recommendation'][] = ['candidate' => self::describe($sim, $grid[$r['key']], $cap, true), 'criteria' => $r['criteria'], 'score' => $r['score']];
+                $out['recommendation'][] = ['candidate' => self::describe($sim, $grid[$r['key']], $cap, true, $saved), 'criteria' => $r['criteria'], 'score' => $r['score']];
             }
             $out['stability'] = FeeStability::analyse($data, $grid, $leaveOut, $chosen[0]['key'], $evals, $minMargin);
         }
@@ -266,14 +267,19 @@ final class FeeAdvisor
         return $best;
     }
 
-    /** a candidate with its numbers compared with scenario A */
-    private static function describe(FeeSimulator $sim, array $c, ?float $cap, bool $conforming): array
+    /**
+     * A candidate with its numbers against the BASELINE (the configuration saved by the administrator), the historic flat commission
+     * when it is different, and the warnings of its brackets (they never block).
+     */
+    private static function describe(FeeSimulator $sim, array $c, ?float $cap, bool $conforming, FeeSchedule $baseline): array
     {
         $schedule = FeeSimulator::schedule($c['model'], $c['fixed'], $c['progressive'], $cap);
-        $cmp = $sim->compare(['candidate' => $schedule]);
+        $cmp = $sim->compare(['candidate' => $schedule], $baseline);
+        $warnings = [...FeeConfigValidator::warnings(PlatformFeeTier::FIXED, $c['fixed'], $cap), ...FeeConfigValidator::warnings(PlatformFeeTier::PROGRESSIVE, $c['progressive'], $cap)];
 
         return ['key' => $c['key'], 'model' => $c['model'], 'conforming' => $conforming, 'brackets' => ['fixed' => $c['fixed'], 'progressive' => $c['progressive']],
-            'scenario_A_current_commission' => $cmp['A'], 'result' => $cmp['candidate']];
+            'warnings' => array_column($warnings, 'message'), 'baseline' => $cmp['baseline'], 'historic_commission' => $cmp['historic_commission'] ?? null,
+            'result' => $cmp['candidate']];
     }
 
     /** @return list<array{from: float, to: ?float, value: float}> */

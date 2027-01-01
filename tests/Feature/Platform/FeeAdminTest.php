@@ -143,10 +143,10 @@ class FeeAdminTest extends TestCase
     public function testAnIncompatibleConstraintPairIsShownNotHidden()
     {
         $this->actingAs($this->admin())->put('/platform/fees/constraints', ['max_effective_rate' => 1, 'min_margin_per_order' => 900]);
-        $this->get('/platform/maps?from=2020-01-01&to=2027-12-31')->assertOk()->assertSee('These constraints cannot be met together', false);
+        $this->get('/platform/maps?from=2020-01-01&to=2027-12-31')->assertOk()->assertSee('leaves less than the minimum margin', false);
         // compatible constraints show no warning
         $this->put('/platform/fees/constraints', ['max_effective_rate' => 90, 'min_margin_per_order' => 0.5]);
-        $this->get('/platform/maps?from=2020-01-01&to=2027-12-31')->assertOk()->assertDontSee('These constraints cannot be met together', false);
+        $this->get('/platform/maps?from=2020-01-01&to=2027-12-31')->assertOk()->assertDontSee('leaves less than the minimum margin', false);
     }
 
     public function testTheSavedConfigurationDrivesTheDashboard()

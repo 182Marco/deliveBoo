@@ -134,6 +134,8 @@ Route::prefix('platform')
         Route::middleware('throttle:30,1')->prefix('fees')->name('fees.')->group(function () {
             Route::put('model', [FeeController::class, 'updateModel'])->name('model');
             Route::put('constraints', [FeeController::class, 'updateConstraints'])->name('constraints');
+            Route::post('preview', [FeeController::class, 'preview'])->name('preview');
+            Route::put('{kind}/set', [FeeController::class, 'replace'])->whereIn('kind', ['fixed', 'progressive'])->name('replace');
             Route::post('{kind}', [FeeController::class, 'store'])->whereIn('kind', ['fixed', 'progressive'])->name('store');
             Route::put('{tier}', [FeeController::class, 'update'])->whereNumber('tier')->name('update');
             Route::delete('{tier}', [FeeController::class, 'destroy'])->whereNumber('tier')->name('destroy');

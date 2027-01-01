@@ -72,7 +72,7 @@ class FeeAdvisorTest extends TestCase
         $cost = (float) config('platform.simulated_delivery_cost');
         $this->assertEqualsWithDelta($res['fees'] - $cost * $res['orders'], $res['margin_after_simulated_delivery_cost'], 0.011);
         $this->assertEqualsWithDelta(array_sum(array_column($res['by_month'], 'fees')), $res['fees'], 0.02);
-        $a = $r['recommendation'][0]['candidate']['scenario_A_current_commission'];
+        $a = $r['recommendation'][0]['candidate']['baseline'];
         $this->assertEqualsWithDelta($a['turnover'] * config('platform.commission_rate'), $a['fees'], 0.01 * $a['restaurant_months'] + 0.01);
         $this->assertSame($a['orders'], $res['orders'], 'every scenario runs on the same orders');
     }
