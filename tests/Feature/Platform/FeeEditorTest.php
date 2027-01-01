@@ -216,15 +216,16 @@ class FeeEditorTest extends TestCase
         $this->assertSame(3, PlatformFeeTier::where('kind', PlatformFeeTier::FIXED)->count(), 'nothing is written when the set is refused');
     }
 
-    public function testTheEditorRendersOneWholeSetFormPerKindAndNoSingleBracketDialog()
+    public function testTheEditorIsOneDraftWithOneSaveAndNoSingleBracketDialog()
     {
         $html = $this->actingAs($this->admin())->get('/platform/maps')->assertOk()->getContent();
-        $this->assertStringContainsString('data-fee-set', $html);
-        $this->assertStringContainsString('action="'.route('platform.fees.replace', 'fixed').'"', $html);
-        $this->assertStringContainsString('action="'.route('platform.fees.replace', 'progressive').'"', $html);
-        $this->assertStringContainsString('name="fixed[0][from_amount]"', $html);
+        // one form, one save: the script posts the whole draft to the atomic endpoint (its URL is in the page data)
+        $this->assertStringContainsString('id="feeConfig"', $html);
+        preg_match('/<script type="application\/json" id="feeData">(.*?)<\/script>/s', $html, $m);
+        $this->assertSame(route('platform.fees.configuration'), json_decode($m[1], true)['urls']['save']);
         $this->assertStringContainsString('data-fee-preview', $html);
+        $this->assertStringNotContainsString('data-fee-set', $html);
         $this->assertStringNotContainsString('feeTierDialog', $html);
-        $this->assertStringNotContainsString('data-fee-edit', $html);
+        $this->assertStringNotContainsString('data-fee-edit="', $html); // the old quick-edit attribute (data-fee-editor is the section)
     }
 }

@@ -94,6 +94,6 @@
         </div>
     @endif
 
-    {{-- fee configuration of the admin, under the map (jsBack/platform/fees.js opens the quick-edit dialogs) --}}
+    {{-- fee configuration of the admin, under the map: one draft, saved atomically (jsBack/platform/fees.js) --}}
     @include('platform.partials.fees', ['fees' => $fees])
 @endsection

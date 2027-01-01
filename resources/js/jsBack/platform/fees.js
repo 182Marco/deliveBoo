@@ -1,200 +1,290 @@
-// Fee configuration under the map (platform/partials/fees.blade.php). Each kind is one editor: the rows are edited in
-// place, the whole set is sent on save (PUT …/{kind}/set, sorted by "from" first), and the preview posts the proposal
-// (POST …/preview) and shows it next to the saved configuration. Nothing is written by the preview.
-import { validateConstraints } from "../../utils/feeConstraints.js";
-import { orderByFrom, rowPayload } from "../../utils/feeRows.js";
+// Fee configuration of the admin (platform/partials/fees.blade.php). One draft in memory: the model, the percentage, the two
+// bracket sets, the cap and the margin. "Save" sends the whole draft in one request (PUT fees/configuration): all or nothing.
+// "Simulate" sends the same draft to the preview (POST fees/preview), which writes nothing. Nothing is kept in the browser storage.
+import {
+    addBracket, derivedFrom, errorsByRow, removeBracket, rowsFromSaved, setTo, setValue, toPayload,
+} from "../../utils/feeBrackets.js";
 
-const strings = JSON.parse(document.getElementById("feeStrings")?.textContent || "{}");
-const fieldSuffix = { from_amount: "from", to_amount: "to", value: "value" };
+const form = document.getElementById("feeConfig");
+const dataEl = document.getElementById("feeData");
+if (form && dataEl) {
+    const data = JSON.parse(dataEl.textContent);
+    const { strings, urls, saved, steps, locale } = data;
+    const money = new Intl.NumberFormat(locale, { style: "currency", currency: "EUR" });
+    const num = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+    const fill = (text, values) => Object.entries(values).reduce((t, [k, v]) => t.replaceAll(`:${k}`, v), text);
+    const sign = value => (value > 0 ? "+" : "");
 
-// the rows of one set are named {kind}[i][field] and have ids {kind}-i-suffix; this keeps them in step with the order on screen
-const reindex = form => {
-    const kind = form.dataset.kind;
-    form.querySelectorAll("[data-fee-row]").forEach((row, i) => {
-        row.querySelectorAll("input[data-field]").forEach(input => {
-            const field = input.dataset.field;
-            input.name = `${kind}[${i}][${field}]`;
-            input.id = `${kind}-${i}-${fieldSuffix[field]}`;
-            const label = input.previousElementSibling;
-            if (label?.tagName === "LABEL") label.htmlFor = input.id;
-        });
-    });
-};
-
-const markDirty = form => {
-    const note = form.querySelector("[data-fee-dirty]");
-    if (note) note.hidden = false;
-};
-
-const readRows = form =>
-    [...form.querySelectorAll("[data-fee-row]")].map(row => {
-        const get = field => row.querySelector(`[data-field="${field}"]`).value;
-        return { from: get("from_amount"), to: get("to_amount"), value: get("value") };
-    });
-
-// rows are put on screen in the order the server will validate them
-const sortRows = form => {
-    const tbody = form.querySelector("[data-fee-rows]");
-    const rows = [...tbody.querySelectorAll("[data-fee-row]")].map(element => ({
-        element,
-        from: element.querySelector('[data-field="from_amount"]').value,
-    }));
-    orderByFrom(rows).forEach(({ element }) => tbody.append(element));
-    reindex(form);
-};
-
-document.querySelectorAll("[data-fee-set]").forEach(form => {
-    reindex(form);
-    form.addEventListener("input", () => markDirty(form));
-    form.addEventListener("submit", () => sortRows(form));
-    form.querySelector("[data-fee-add]")?.addEventListener("click", () => {
-        const node = form.querySelector("[data-fee-template]").content.firstElementChild.cloneNode(true);
-        form.querySelector("[data-fee-rows]").append(node);
-        reindex(form);
-        markDirty(form);
-        node.querySelector("input")?.focus();
-    });
-    form.querySelector("[data-fee-rows]").addEventListener("click", event => {
-        const button = event.target.closest("[data-fee-remove]");
-        if (!button) return;
-        button.closest("[data-fee-row]").remove();
-        reindex(form);
-        markDirty(form);
-    });
-});
-
-// constraints form: validate before sending, with the same rules as the server (messages come from data-msg-*)
-const constraintsForm = document.querySelector("[data-fee-constraints-form]");
-if (constraintsForm) {
-    const show = (input, message) => {
-        input.parentElement.querySelector(".ui-field-error")?.remove();
-        input.classList.toggle("ui-input--error", Boolean(message));
-        if (!message) return input.removeAttribute("aria-invalid");
-        const note = document.createElement("p");
-        note.id = `${input.id}-error`;
-        note.className = "ui-field-error";
-        note.setAttribute("role", "alert");
-        note.textContent = message;
-        input.parentElement.append(note);
-        input.setAttribute("aria-invalid", "true");
-        input.setAttribute("aria-describedby", note.id);
+    // the draft: what the form shows and what is sent; the saved copy is what "cancel" and "unsaved" compare with
+    const draft = {
+        model: saved.model,
+        commission: saved.commission_percent,
+        cap: saved.max_effective_rate,
+        margin: saved.min_margin_per_order,
+        rows: { fixed: rowsFromSaved(saved.fixed), progressive: rowsFromSaved(saved.progressive) },
     };
-    constraintsForm.addEventListener("submit", event => {
-        const { max_effective_rate: cap, min_margin_per_order: margin } = constraintsForm.elements;
-        const result = validateConstraints({ cap: cap.value, margin: margin.value });
-        const d = constraintsForm.dataset;
-        show(cap, result.cap && (result.cap === "number" ? d.msgNumber : d.msgCap));
-        show(margin, result.margin && (result.margin === "number" ? d.msgNumber : d.msgMargin));
-        if (result.cap || result.margin) {
+    let baseline = JSON.stringify(draft);
+    // the errors of the last save or simulation: shown, never part of the draft
+    let errorState = { fixed: { byRow: {}, set: [] }, progressive: { byRow: {}, set: [] } };
+
+    const payload = () => ({
+        model: draft.model,
+        commission_percent: draft.commission === "" || draft.commission === null ? null : Number(draft.commission),
+        max_effective_rate: draft.cap === "" || draft.cap === null ? null : Number(draft.cap),
+        min_margin_per_order: draft.margin === "" || draft.margin === null ? null : Number(draft.margin),
+        fixed: toPayload(draft.rows.fixed),
+        progressive: toPayload(draft.rows.progressive),
+    });
+    const isDirty = () => JSON.stringify(draft) !== baseline;
+
+    // ---- the editors shown for the chosen model ---------------------------------------------------------------------------
+    const usesKind = {
+        legacy: { fixed: false, progressive: false, percent: true },
+        fixed: { fixed: true, progressive: false, percent: false },
+        progressive: { fixed: false, progressive: true, percent: false },
+        combined: { fixed: true, progressive: true, percent: false },
+    };
+    const showEditors = () => {
+        const use = usesKind[draft.model];
+        form.querySelectorAll("[data-fee-editor]").forEach(el => {
+            el.hidden = !use[el.dataset.feeEditor];
+        });
+    };
+
+    // ---- bracket rows: the lower limit is a sentence, only the upper limit and the value are inputs -------------------------
+    const unit = kind => (kind === "progressive" ? "%" : "€");
+    const field = (label, value, onInput, onChange, extra = {}) => {
+        const input = document.createElement("input");
+        input.className = "ui-input plat-fee-input";
+        input.type = "number";
+        input.inputMode = "decimal";
+        input.step = "0.01";
+        input.min = "0";
+        input.value = value === null || value === undefined ? "" : value;
+        input.setAttribute("aria-label", label);
+        Object.assign(input, extra);
+        input.addEventListener("input", () => onInput(input.value));
+        input.addEventListener("change", onChange);
+
+        return input;
+    };
+    const text = (tag, content, cls = "") => {
+        const node = document.createElement(tag);
+        node.textContent = content;
+        if (cls) node.className = cls;
+
+        return node;
+    };
+
+    const renderBrackets = kind => {
+        const list = form.querySelector(`[data-fee-brackets="${kind}"]`);
+        const rows = draft.rows[kind];
+        const from = derivedFrom(rows);
+        const errors = errorState[kind];
+        list.replaceChildren();
+        rows.forEach((row, i) => {
+            const last = i === rows.length - 1;
+            const li = document.createElement("li");
+            li.className = "plat-fee-bracket";
+            const sentence = document.createElement("p");
+            sentence.className = "plat-fee-sentence";
+            if (last) {
+                sentence.append(text("span", fill(strings.open, { from: money.format(from[i]) })));
+            } else {
+                sentence.append(text("span", fill(strings.from, { from: money.format(from[i]) })));
+                sentence.append(text("span", strings.to));
+                sentence.append(field(`${strings.to} (${i + 1})`, row.to, v => {
+                    draft.rows[kind] = setTo(draft.rows[kind], i, v === "" ? null : Number(v));
+                }, () => renderBrackets(kind), { required: true }));
+                sentence.append(text("span", "€"));
+            }
+            sentence.append(text("span", strings.rate));
+            sentence.append(field(`${strings.rate} (${i + 1})`, row.value, v => {
+                draft.rows[kind] = setValue(draft.rows[kind], i, v === "" ? null : Number(v));
+            }, () => renderBrackets(kind), { required: true }));
+            sentence.append(text("span", unit(kind)));
+            li.append(sentence);
+            const remove = text("button", strings.removeBracket, "ui-btn ui-btn--ghost ui-btn--sm");
+            remove.type = "button";
+            remove.addEventListener("click", () => {
+                draft.rows[kind] = removeBracket(draft.rows[kind], i);
+                renderBrackets(kind);
+                refresh();
+            });
+            li.append(remove);
+            (errors.byRow[i] ?? []).forEach(message => li.append(text("p", message, "ui-field-error")));
+            list.append(li);
+        });
+        const setError = form.querySelector(`[data-error-set="${kind}"]`);
+        setError.replaceChildren(...errors.set.map(m => text("span", m)));
+        setError.hidden = errors.set.length === 0;
+        if (rows.length === 0) list.append(text("li", strings.noBracket, "plat-note"));
+    };
+
+    const renderAll = () => {
+        showEditors();
+        renderBrackets("fixed");
+        renderBrackets("progressive");
+        form.querySelector("#feeCommission").value = draft.commission ?? "";
+        form.querySelector("#feeCap").value = draft.cap ?? "";
+        form.querySelector("#feeMargin").value = draft.margin ?? "";
+        refresh();
+    };
+
+    // ---- unsaved state and the warning before leaving ----------------------------------------------------------------------
+    const refresh = () => {
+        const dirty = isDirty();
+        form.querySelector("[data-fee-dirty]").hidden = !dirty;
+    };
+    window.addEventListener("beforeunload", event => {
+        // only while this form is on the page: a form that was removed can no longer lose anything
+        if (form.isConnected && isDirty()) {
             event.preventDefault();
-            (result.cap ? cap : margin).focus();
+            event.returnValue = "";
         }
     });
-}
 
-// ---- preview -------------------------------------------------------------------------------------------------------
-const el = (tag, text = "", className = "") => {
-    const node = document.createElement(tag);
-    if (text !== "") node.textContent = text;
-    if (className) node.className = className;
-    return node;
-};
-const euro = value => (value === null || value === undefined ? "—" : `€${Number(value).toFixed(2)}`);
-const rate = value => (value === null || value === undefined ? "—" : `${(Number(value) * 100).toFixed(2)}%`);
-
-const proposal = () => {
-    const sets = {};
-    document.querySelectorAll("[data-fee-set]").forEach(form => {
-        sets[form.dataset.kind] = readRows(form).map(rowPayload);
+    // ---- fields ------------------------------------------------------------------------------------------------------------
+    form.querySelectorAll("[data-fee-model]").forEach(input => input.addEventListener("change", () => {
+        draft.model = input.value;
+        showEditors();
+        refresh();
+    }));
+    form.querySelector("#feeCommission").addEventListener("input", event => { draft.commission = event.target.value; refresh(); });
+    form.querySelector("#feeCap").addEventListener("input", event => { draft.cap = event.target.value; refresh(); });
+    form.querySelector("#feeMargin").addEventListener("input", event => { draft.margin = event.target.value; refresh(); });
+    form.querySelectorAll("[data-fee-add]").forEach(button => button.addEventListener("click", () => {
+        const kind = button.dataset.feeAdd;
+        draft.rows[kind] = addBracket(draft.rows[kind], steps[kind]);
+        renderBrackets(kind);
+        refresh();
+    }));
+    form.querySelector("[data-fee-cancel]").addEventListener("click", () => {
+        Object.assign(draft, JSON.parse(baseline));
+        clearErrors();
+        renderAll();
     });
-    const cap = constraintsForm?.elements.max_effective_rate.value;
-    return {
-        model: document.querySelector("[data-fee-model]").value,
-        max_effective_rate: cap === undefined || cap === "" ? null : Number(cap),
-        ...sets,
+
+    // ---- errors of the server, each under the input it belongs to ------------------------------------------------------------
+    const FIELD_ERRORS = ["commission_percent", "max_effective_rate", "min_margin_per_order"];
+    const clearErrors = () => {
+        form.querySelectorAll("[data-error-for]").forEach(p => { p.hidden = true; p.textContent = ""; });
+        form.querySelector("[data-fee-status]").textContent = "";
+        errorState = { fixed: { byRow: {}, set: [] }, progressive: { byRow: {}, set: [] } };
+        renderBrackets("fixed");
+        renderBrackets("progressive");
     };
-};
-
-const comparisonRow = (label, saved, proposed) => {
-    const row = el("tr");
-    row.append(el("th", label, "ui-th"), el("td", saved, "ui-td ui-td--num"), el("td", proposed, "ui-td ui-td--num"));
-    return row;
-};
-
-const renderPreview = (box, data) => {
-    box.replaceChildren();
-    const status = el("p", data.valid ? strings.previewOk : strings.previewBlocked);
-    status.className = data.valid ? "ui-notice ui-notice--info" : "ui-notice ui-notice--error";
-    box.append(status);
-
-    if (data.errors?.length) {
-        const list = el("ul", "", "plat-fee-preview-list");
-        box.append(el("h4", strings.previewErrors, "plat-fee-title"), list);
-        data.errors.forEach(error => {
-            const item = el("li", `${strings.row} ${error.index + 1} · ${strings[error.field] ?? error.field}: ${error.message}`);
-            list.append(item);
+    const showErrors = (errors) => {
+        clearErrors();
+        Object.entries(errors).forEach(([key, messages]) => {
+            const named = FIELD_ERRORS.find(f => key === f);
+            if (named) {
+                const p = form.querySelector(`[data-error-for="${named}"]`);
+                if (p) { p.textContent = messages.join(" "); p.hidden = false; }
+            }
         });
-    }
-    if (data.warnings?.length) {
-        const list = el("ul", "", "plat-fee-preview-list");
-        box.append(el("h4", strings.previewWarnings, "plat-fee-title"), list);
-        data.warnings.forEach(warning => list.append(el("li", warning.message ?? warning)));
-    }
+        errorState = { fixed: errorsByRow(errors, "fixed"), progressive: errorsByRow(errors, "progressive") };
+        renderBrackets("fixed");
+        renderBrackets("progressive");
+        form.querySelector("[data-fee-status]").textContent = strings.saveFailed;
+    };
 
-    const table = el("table", "", "ui-table plat-fee-table");
-    const head = el("tr");
-    head.append(el("th", "", "ui-th"), el("th", strings.previewSaved, "ui-th ui-th--num"), el("th", strings.previewProposed, "ui-th ui-th--num"));
-    table.append(el("thead"), el("tbody"));
-    table.querySelector("thead").append(head);
-    const body = table.querySelector("tbody");
-    const base = data.baseline;
-    const cand = data.candidate;
-    body.append(comparisonRow(strings.previewFees, euro(base?.fees), cand ? euro(cand.fees) : "—"));
-    body.append(comparisonRow(strings.previewRate, rate(base?.effective_rate), cand ? rate(cand.effective_rate) : "—"));
-    if (cand?.delta_vs_baseline) {
-        const { fees, fees_pct: pct } = cand.delta_vs_baseline;
-        const delta = fees === 0 ? strings.noDelta : `${fees > 0 ? "+" : ""}${euro(fees)}${pct === null ? "" : ` (${pct > 0 ? "+" : ""}${(pct * 100).toFixed(2)}%)`}`;
-        body.append(comparisonRow(strings.previewDelta, "", delta));
-    }
-    box.append(table);
-
-    if (cand?.top_contributors_impact?.length) {
-        const list = el("ul", "", "plat-fee-preview-list");
-        box.append(el("h4", strings.previewTop, "plat-fee-title"), list);
-        cand.top_contributors_impact.forEach(r => {
-            const change = r.delta === 0 ? strings.noDelta : `${r.delta > 0 ? "+" : ""}${euro(r.delta)}`;
-            list.append(el("li", `${r.name ?? `#${r.restaurant_id}`}: ${euro(r.baseline_fees)} → ${euro(r.candidate_fees)} (${change})`));
-        });
-    }
-    box.append(el("p", strings.previewDisclosure, "plat-note"));
-};
-
-const previewButton = document.querySelector("[data-fee-preview]");
-const previewBox = document.getElementById("feePreview");
-previewButton?.addEventListener("click", async () => {
-    previewBox.hidden = false;
-    previewBox.replaceChildren(el("p", "…", "plat-note"));
-    // the errors of the last preview point at the inputs; clear them before a new one
-    document.querySelectorAll("[data-fee-row] input.ui-input--error").forEach(input => input.classList.remove("ui-input--error"));
-    try {
-        const response = await fetch(previewButton.dataset.action, {
-            method: "POST",
+    // ---- save: one request, all or nothing -------------------------------------------------------------------------------
+    const request = async (url, method, body) => {
+        const response = await fetch(url, {
+            method,
             credentials: "same-origin",
             headers: {
                 "Content-Type": "application/json",
                 Accept: "application/json",
                 "X-CSRF-TOKEN": document.querySelector('meta[name="csrf-token"]')?.content ?? "",
             },
-            body: JSON.stringify(proposal()),
+            body: JSON.stringify(body),
         });
-        const data = await response.json();
-        if (!response.ok) throw new Error(String(response.status));
-        renderPreview(previewBox, data);
-        (data.errors ?? []).forEach(error => {
-            const input = document.querySelector(`[name="${error.kind}[${error.index}][${error.field}]"]`);
-            input?.classList.add("ui-input--error");
-        });
-    } catch {
-        previewBox.replaceChildren(el("p", strings.previewFailed, "ui-notice ui-notice--error"));
-    }
-});
+        const json = await response.json().catch(() => ({}));
+
+        return { status: response.status, json };
+    };
+
+    form.addEventListener("submit", async event => {
+        event.preventDefault();
+        clearErrors();
+        const status = form.querySelector("[data-fee-status]");
+        status.textContent = strings.saving;
+        try {
+            const { status: code, json } = await request(urls.save, "PUT", payload());
+            if (code === 422) return showErrors(json.errors ?? {});
+            if (code !== 200) throw new Error(String(code));
+            baseline = JSON.stringify(draft);
+            status.textContent = strings.saved;
+            refresh();
+        } catch {
+            status.textContent = strings.networkError;
+        }
+    });
+
+    // ---- simulation: the draft against the saved configuration, no writes ---------------------------------------------------
+    const previewBox = document.getElementById("feePreview");
+    const line = (cls, content) => text("p", content, cls);
+    const renderSummary = (box, data) => {
+        const s = data.summary;
+        const ex = s.example.candidate;
+        if (ex.fee !== null) {
+            box.append(line("plat-fee-line", fill(strings.example, { amount: money.format(s.example.amount), fee: money.format(ex.fee) })));
+        } else {
+            box.append(line("plat-fee-line", fill(strings.exampleMonthly, { amount: money.format(s.example.amount) })));
+        }
+        if (s.example.capped_monthly && ex.basis === "percentage") box.append(line("plat-note", strings.exampleCap));
+        const r = s.revenue;
+        const pct = r.delta_pct === null ? "—" : `${sign(r.delta_pct)}${num.format(r.delta_pct * 100)}%`;
+        box.append(line("plat-fee-line", fill(strings.revenue, {
+            saved: money.format(r.baseline), proposed: money.format(r.candidate), delta: `${sign(r.delta)}${money.format(r.delta)}`, pct,
+        })));
+        box.append(line("plat-fee-line", fill(strings.restaurants, { more: String(s.restaurants.more), less: String(s.restaurants.less) })));
+        box.append(line("plat-note", s.cap.limit === null || s.cap.limit === undefined
+            ? strings.capNone
+            : fill(strings.capHit, { limit: `${num.format(s.cap.limit * 100)}%`, months: String(s.cap.months_capped), lost: money.format(s.cap.revenue_lost) })));
+        const details = document.createElement("details");
+        details.className = "plat-fee-technical";
+        details.append(text("summary", strings.technical));
+        const table = document.createElement("table");
+        table.className = "ui-table plat-fee-table";
+        const rowOf = (label, a, b) => {
+            const tr = document.createElement("tr");
+            tr.append(text("th", label, "ui-th"), text("td", a, "ui-td ui-td--num"), text("td", b, "ui-td ui-td--num"));
+            return tr;
+        };
+        table.append(rowOf(strings.techItem, strings.techSaved, strings.techDraft));
+        table.append(rowOf(strings.techFees, money.format(data.baseline.fees), money.format(data.candidate.fees)));
+        table.append(rowOf(strings.techRate, data.baseline.effective_rate === null ? "—" : `${num.format(data.baseline.effective_rate * 100)}%`,
+            data.candidate.effective_rate === null ? "—" : `${num.format(data.candidate.effective_rate * 100)}%`));
+        details.append(table, line("plat-note", fill(strings.techPeriod, { from: data.period.from, to: data.period.to })));
+        box.append(details);
+    };
+    document.querySelector("[data-fee-preview]").addEventListener("click", async event => {
+        previewBox.hidden = false;
+        previewBox.replaceChildren(text("p", strings.simulating, "plat-note"));
+        try {
+            const { status: code, json } = await request(event.currentTarget.dataset.action, "POST", payload());
+            if (code === 422) {
+                previewBox.replaceChildren(text("p", strings.previewBlocked, "ui-notice ui-notice--error"));
+                return showErrors(json.errors ?? {});
+            }
+            if (code !== 200) throw new Error(String(code));
+            previewBox.replaceChildren();
+            if ((json.errors ?? []).length > 0) {
+                // the preview found blocking errors in the draft: the same errors as the save, under the same inputs
+                previewBox.append(text("p", strings.previewBlocked, "ui-notice ui-notice--error"));
+                const byKey = {};
+                json.errors.forEach(e => { const k = e.index === null ? e.kind : `${e.kind}.${e.index}.${e.field}`; byKey[k] = [...(byKey[k] ?? []), e.message]; });
+                return showErrors(byKey);
+            }
+            (json.warnings ?? []).forEach(w => previewBox.append(text("p", w.message ?? w, "ui-notice ui-notice--info")));
+            renderSummary(previewBox, json);
+        } catch {
+            previewBox.replaceChildren(text("p", strings.previewFailed, "ui-notice ui-notice--error"));
+        }
+    });
+
+    renderAll();
+}
