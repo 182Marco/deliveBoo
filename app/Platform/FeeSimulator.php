@@ -466,7 +466,9 @@ final class FeeSimulator
         }
         usort($rows, fn ($x, $y) => $y['delta'] <=> $x['delta']);
 
-        return ['pay_more' => array_values(array_filter(array_slice($rows, 0, $limit), fn ($r) => $r['delta'] > 0)),
+        // the counts are over ALL the restaurants; the lists are the biggest moves only
+        return ['count_more' => count(array_filter($rows, fn ($r) => $r['delta'] > 0)), 'count_less' => count(array_filter($rows, fn ($r) => $r['delta'] < 0)),
+            'pay_more' => array_values(array_filter(array_slice($rows, 0, $limit), fn ($r) => $r['delta'] > 0)),
             'pay_less' => array_values(array_filter(array_slice(array_reverse($rows), 0, $limit), fn ($r) => $r['delta'] < 0))];
     }
 

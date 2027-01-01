@@ -153,6 +153,24 @@ final class FeeSchedule
         return $this->capped(round($fee, 2), $turnover);
     }
 
+    /**
+     * What Foodsy keeps on ONE order of this amount (the example shown to the admin). The monthly parts do not belong to one order:
+     * the progressive part and the cap work on the month, so they are reported by 'basis', not added here.
+     *
+     * @return array{amount: float, fee: ?float, basis: string}
+     */
+    public function orderExample(float $amount): array
+    {
+        if ($this->effectiveModel() === PlatformFeeSetting::LEGACY) {
+            return ['amount' => $amount, 'fee' => round($amount * $this->legacyRate, 2), 'basis' => 'percentage'];
+        }
+        if ($this->usesFixed()) {
+            return ['amount' => $amount, 'fee' => $this->fixedFor($amount), 'basis' => 'fixed'];
+        }
+
+        return ['amount' => $amount, 'fee' => null, 'basis' => 'monthly'];
+    }
+
     /** the fee of a restaurant-month computed from the amounts of its orders */
     public function monthFeeForOrders(float $turnover, array $orderAmounts): float
     {

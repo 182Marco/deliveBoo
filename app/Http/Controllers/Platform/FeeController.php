@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Platform;
 use App\AuditLog;
 use App\Http\Controllers\Controller;
 use App\Platform\FeeConfigValidator;
+use App\Platform\FeePreviewSummary;
 use App\Platform\FeeSchedule;
 use App\Platform\FeeSimulator;
 use App\Analytics\Period;
@@ -335,7 +336,9 @@ class FeeController extends Controller
     {
         $data = $request->validate([
             'model' => ['required', Rule::in(PlatformFeeSetting::MODELS)],
+            'commission_percent' => ['nullable', 'numeric', 'gt:0', 'max:100'],
             'max_effective_rate' => ['nullable', 'numeric', 'gt:0', 'max:100'],
+            'min_margin_per_order' => ['nullable', 'numeric', 'min:0', 'max:1000'],
             'from' => ['nullable', 'date_format:Y-m-d'],
             'to' => ['nullable', 'date_format:Y-m-d'],
         ]);
@@ -358,7 +361,10 @@ class FeeController extends Controller
         $period = $this->previewPeriod($request);
         $from = $period->from;
         $to = $period->to;
-        $candidate = FeeSimulator::schedule($data['model'], $fixed, $progressive, $cap, $saved->minMarginPerOrder);
+        // the draft carries its own percentage and margin; a field it does not carry keeps the saved value
+        $rate = ($data['commission_percent'] ?? null) === null ? $saved->legacyRate() : round($data['commission_percent'] / 100, 4);
+        $margin = $request->has('min_margin_per_order') ? ($data['min_margin_per_order'] ?? null) : $saved->minMarginPerOrder;
+        $candidate = FeeSimulator::schedule($data['model'], $fixed, $progressive, $cap, $margin === null ? null : round((float) $margin, 2), $rate);
         $sim = new FeeSimulator(FeeDataset::load($period));
         $result = $sim->compare(['candidate' => $candidate], $saved);
 
@@ -369,6 +375,7 @@ class FeeController extends Controller
             'period' => ['from' => $from->toDateString(), 'to' => $to->toDateString()],
             'baseline' => $result['baseline'],
             'candidate' => $result['candidate'],
+            'summary' => FeePreviewSummary::of($result, $saved, $candidate),
             'disclosure' => 'Simulation on the completed orders of the period. Nothing is saved; the real fees are unchanged until the set is applied.',
         ]);
     }
