@@ -559,6 +559,7 @@
             "title": { "en": "Platform fees", "it": "Fee di piattaforma", "de": "Plattformgebühren", "fr": "Frais de plateforme", "es": "Tarifas de plataforma" },
             "lead": { "en": "What the platform charges on your completed orders. Only the platform admin can change these values; the figures on this page already use them.", "it": "Quanto la piattaforma addebita sui tuoi ordini completati. Solo l'admin della piattaforma può modificare questi valori; i numeri di questa pagina li usano già.", "de": "Was die Plattform auf Ihre abgeschlossenen Bestellungen berechnet. Nur der Plattform-Admin kann diese Werte ändern; die Zahlen auf dieser Seite verwenden sie bereits.", "fr": "Ce que la plateforme facture sur vos commandes terminées. Seul l'admin de la plateforme peut modifier ces valeurs ; les chiffres de cette page les utilisent déjà.", "es": "Lo que la plataforma cobra por sus pedidos completados. Solo el admin de la plataforma puede cambiar estos valores; las cifras de esta página ya los usan." },
             "legacy": { "en": "A flat commission of :rate on completed orders.", "it": "Una commissione piatta del :rate sugli ordini completati.", "de": "Eine Pauschalprovision von :rate auf abgeschlossene Bestellungen.", "fr": "Une commission fixe de :rate sur les commandes terminées.", "es": "Una comisión fija del :rate sobre los pedidos completados." },
+            "combined": { "en": "The fixed fee per order and the monthly progressive commission are added together first; the cap then limits that total.", "it": "La fee fissa per ordine e la commissione progressiva mensile si sommano prima; il tetto limita poi il totale.", "de": "Die feste Gebühr pro Bestellung und die monatliche progressive Provision werden zuerst addiert; die Obergrenze begrenzt dann die Summe.", "fr": "La commission fixe par commande et la commission progressive mensuelle sont d'abord additionnées ; le plafond limite ensuite ce total.", "es": "La tarifa fija por pedido y la comisión progresiva mensual se suman primero; el tope limita después ese total." },
             "cap": { "en": "The fee of a restaurant in a month never exceeds :rate of its turnover that month.", "it": "La fee di un ristorante in un mese non supera mai il :rate del suo fatturato di quel mese.", "de": "Die Gebühr eines Restaurants in einem Monat übersteigt nie :rate seines Umsatzes in diesem Monat.", "fr": "Les frais d'un restaurant pour un mois ne dépassent jamais :rate de son chiffre d'affaires de ce mois.", "es": "La tarifa de un restaurante en un mes nunca supera el :rate de su facturación de ese mes." },
             "noCap": { "en": "No cap on the monthly fee.", "it": "Nessun tetto alla fee mensile.", "de": "Keine Obergrenze für die Monatsgebühr.", "fr": "Pas de plafond sur les frais mensuels.", "es": "Sin tope en la tarifa mensual." },
             "estimate": { "en": "Part of the period is an estimate (months kept only as monthly totals).", "it": "Una parte del periodo è una stima (mesi conservati solo come totali mensili).", "de": "Ein Teil des Zeitraums ist eine Schätzung (Monate nur als Monatssummen gespeichert).", "fr": "Une partie de la période est une estimation (mois conservés uniquement en totaux mensuels).", "es": "Una parte del periodo es una estimación (meses conservados solo como totales mensuales)." },
@@ -1347,6 +1348,190 @@
     },
     "platform": {
         "fees": {
+            "ui": {
+                "from": {
+                    "en": "From (€)",
+                    "it": "Da (€)",
+                    "de": "Ab (€)",
+                    "fr": "De (€)",
+                    "es": "Desde (€)"
+                },
+                "to": {
+                    "en": "To (€, excluded)",
+                    "it": "A (€, escluso)",
+                    "de": "Bis (€, ausgeschlossen)",
+                    "fr": "À (€, exclu)",
+                    "es": "Hasta (€, excluido)"
+                },
+                "value": {
+                    "en": "Value",
+                    "it": "Valore",
+                    "de": "Wert",
+                    "fr": "Valeur",
+                    "es": "Valor"
+                },
+                "unitFixed": {
+                    "en": "€ per order",
+                    "it": "€ per ordine",
+                    "de": "€ pro Bestellung",
+                    "fr": "€ par commande",
+                    "es": "€ por pedido"
+                },
+                "unitProgressive": {
+                    "en": "% of monthly turnover",
+                    "it": "% del fatturato mensile",
+                    "de": "% des Monatsumsatzes",
+                    "fr": "% du chiffre mensuel",
+                    "es": "% de la facturación mensual"
+                },
+                "unsaved": {
+                    "en": "Unsaved changes",
+                    "it": "Modifiche non salvate",
+                    "de": "Nicht gespeicherte Änderungen",
+                    "fr": "Modifications non enregistrées",
+                    "es": "Cambios sin guardar"
+                },
+                "noLimit": {
+                    "en": "no limit",
+                    "it": "nessun limite",
+                    "de": "kein Limit",
+                    "fr": "sans limite",
+                    "es": "sin límite"
+                },
+                "remove": {
+                    "en": "Remove",
+                    "it": "Rimuovi",
+                    "de": "Entfernen",
+                    "fr": "Supprimer",
+                    "es": "Quitar"
+                },
+                "activeModel": {
+                    "en": "Active model",
+                    "it": "Modello attivo",
+                    "de": "Aktives Modell",
+                    "fr": "Modèle actif",
+                    "es": "Modelo activo"
+                },
+                "preview": {
+                    "en": "Preview",
+                    "it": "Anteprima",
+                    "de": "Vorschau",
+                    "fr": "Aperçu",
+                    "es": "Vista previa"
+                },
+                "previewHint": {
+                    "en": "Compares the proposal above with the saved configuration. Nothing is saved.",
+                    "it": "Confronta la proposta con la configurazione salvata. Non salva nulla.",
+                    "de": "Vergleicht den Vorschlag mit der gespeicherten Konfiguration. Es wird nichts gespeichert.",
+                    "fr": "Compare la proposition à la configuration enregistrée. Rien n'est enregistré.",
+                    "es": "Compara la propuesta con la configuración guardada. No guarda nada."
+                },
+                "previewSaved": {
+                    "en": "Saved configuration",
+                    "it": "Configurazione salvata",
+                    "de": "Gespeicherte Konfiguration",
+                    "fr": "Configuration enregistrée",
+                    "es": "Configuración guardada"
+                },
+                "previewProposed": {
+                    "en": "Proposal",
+                    "it": "Proposta",
+                    "de": "Vorschlag",
+                    "fr": "Proposition",
+                    "es": "Propuesta"
+                },
+                "previewFees": {
+                    "en": "Platform fees",
+                    "it": "Fee di piattaforma",
+                    "de": "Plattformgebühren",
+                    "fr": "Frais de plateforme",
+                    "es": "Comisiones de la plataforma"
+                },
+                "previewRate": {
+                    "en": "Effective rate",
+                    "it": "Aliquota effettiva",
+                    "de": "Effektiver Satz",
+                    "fr": "Taux effectif",
+                    "es": "Tasa efectiva"
+                },
+                "previewDelta": {
+                    "en": "Difference",
+                    "it": "Differenza",
+                    "de": "Differenz",
+                    "fr": "Différence",
+                    "es": "Diferencia"
+                },
+                "previewTop": {
+                    "en": "Biggest restaurants",
+                    "it": "Ristoranti a maggior peso",
+                    "de": "Größte Restaurants",
+                    "fr": "Plus gros restaurants",
+                    "es": "Restaurantes de mayor peso"
+                },
+                "previewErrors": {
+                    "en": "Blocking errors",
+                    "it": "Errori bloccanti",
+                    "de": "Blockierende Fehler",
+                    "fr": "Erreurs bloquantes",
+                    "es": "Errores bloqueantes"
+                },
+                "previewWarnings": {
+                    "en": "Economic warnings (they do not block)",
+                    "it": "Avvisi economici (non bloccano)",
+                    "de": "Wirtschaftliche Hinweise (blockieren nicht)",
+                    "fr": "Avertissements économiques (non bloquants)",
+                    "es": "Avisos económicos (no bloquean)"
+                },
+                "previewOk": {
+                    "en": "The proposal is valid.",
+                    "it": "La proposta è valida.",
+                    "de": "Der Vorschlag ist gültig.",
+                    "fr": "La proposition est valide.",
+                    "es": "La propuesta es válida."
+                },
+                "previewBlocked": {
+                    "en": "The proposal cannot be applied: fix the errors shown in the tables. Nothing is simulated.",
+                    "it": "La proposta non si può applicare: correggi gli errori nelle tabelle. Non viene simulata.",
+                    "de": "Der Vorschlag kann nicht angewendet werden: Korrigiere die Fehler in den Tabellen. Es wird nichts simuliert.",
+                    "fr": "La proposition ne peut pas être appliquée : corrigez les erreurs des tableaux. Aucune simulation.",
+                    "es": "La propuesta no se puede aplicar: corrige los errores de las tablas. No se simula nada."
+                },
+                "previewFailed": {
+                    "en": "The preview could not be computed. Nothing was saved.",
+                    "it": "Impossibile calcolare l'anteprima. Non è stato salvato nulla.",
+                    "de": "Die Vorschau konnte nicht berechnet werden. Es wurde nichts gespeichert.",
+                    "fr": "L'aperçu n'a pas pu être calculé. Rien n'a été enregistré.",
+                    "es": "No se pudo calcular la vista previa. No se guardó nada."
+                },
+                "row": {
+                    "en": "Row",
+                    "it": "Riga",
+                    "de": "Zeile",
+                    "fr": "Ligne",
+                    "es": "Fila"
+                },
+                "field": {
+                    "en": "Field",
+                    "it": "Campo",
+                    "de": "Feld",
+                    "fr": "Champ",
+                    "es": "Campo"
+                },
+                "noDelta": {
+                    "en": "No change",
+                    "it": "Nessuna variazione",
+                    "de": "Keine Änderung",
+                    "fr": "Aucun changement",
+                    "es": "Sin cambios"
+                },
+                "previewDisclosure": {
+                    "en": "Simulation on the completed orders of the period. Estimate only: no charge or payout is made.",
+                    "it": "Simulazione sugli ordini completati del periodo. Solo stima: non è un addebito né un pagamento.",
+                    "de": "Simulation auf den abgeschlossenen Bestellungen des Zeitraums. Nur Schätzung: keine Belastung und keine Auszahlung.",
+                    "fr": "Simulation sur les commandes terminées de la période. Estimation seulement : aucun prélèvement ni versement.",
+                    "es": "Simulación sobre los pedidos completados del periodo. Solo estimación: no hay cobro ni pago."
+                }
+            },
  "check": { "empty": { "en": "No brackets defined: add at least one, from 0 € with no upper limit.", "it": "Nessuna fascia definita: aggiungine almeno una, da 0 € senza limite superiore.", "de": "Keine Stufen definiert: füge mindestens eine hinzu, ab 0 € ohne Obergrenze.", "fr": "Aucune tranche définie : ajoutes-en au moins une, à partir de 0 € sans limite.", "es": "No hay tramos definidos: añade al menos uno, desde 0 € sin límite superior." }, "first_from_not_zero": { "en": "The first bracket must start at 0 €: set \"From\" of bracket 1 to 0 € (it is :from now).", "it": "La prima fascia deve partire da 0 €: imposta «Da» della fascia 1 a 0 € (ora è :from).", "de": "Die erste Stufe muss bei 0 € beginnen: setze «Von» der Stufe 1 auf 0 € (jetzt :from).", "fr": "La première tranche doit commencer à 0 € : mets « De » de la tranche 1 à 0 € (actuellement :from).", "es": "El primer tramo debe empezar en 0 €: pon «Desde» del tramo 1 en 0 € (ahora es :from)." }, "to_not_after_from": { "en": "Bracket :row: \"To\" must be greater than \"From\" (:from).", "it": "Fascia :row: «A» deve essere maggiore di «Da» (:from).", "de": "Stufe :row: «Bis» muss größer als «Von» (:from) sein.", "fr": "Tranche :row : « À » doit être supérieur à « De » (:from).", "es": "Tramo :row: «Hasta» debe ser mayor que «Desde» (:from)." }, "value_out_of_range": { "en": "Bracket :row: the value is out of range (allowed :range).", "it": "Fascia :row: il valore è fuori intervallo (ammesso :range).", "de": "Stufe :row: der Wert liegt außerhalb des Bereichs (erlaubt :range).", "fr": "Tranche :row : la valeur est hors plage (autorisé :range).", "es": "Tramo :row: el valor está fuera de rango (permitido :range)." }, "last_has_limit": { "en": "Bracket :row is the last one and must have no upper limit: empty its \"To\".", "it": "Fascia :row: è l'ultima e deve restare senza limite: svuota «A».", "de": "Stufe :row ist die letzte und muss ohne Obergrenze sein: leere «Bis».", "fr": "La tranche :row est la dernière et doit rester sans limite : vide « À ».", "es": "El tramo :row es el último y debe quedar sin límite: vacía «Hasta»." }, "open_not_last": { "en": "Bracket :row has no upper limit but is not the last one: set its \"To\" to where the next bracket starts.", "it": "Fascia :row: non ha un limite ma non è l'ultima: imposta «A» dove inizia la fascia successiva.", "de": "Stufe :row hat keine Obergrenze, ist aber nicht die letzte: setze «Bis» auf den Beginn der nächsten Stufe.", "fr": "La tranche :row n'a pas de limite mais n'est pas la dernière : mets « À » là où commence la tranche suivante.", "es": "El tramo :row no tiene límite pero no es el último: pon «Hasta» donde empieza el tramo siguiente." }, "gap": { "en": "Bracket :next starts at :next_from, but bracket :row ends at :prev_to: there is a gap. Set \"From\" of bracket :next to :fix (the upper limit is excluded, so :fix belongs to bracket :next).", "it": "La fascia :next inizia a :next_from, ma la fascia :row finisce a :prev_to: c'è un buco. Imposta «Da» della fascia :next a :fix (A è escluso: :fix appartiene alla fascia :next).", "de": "Stufe :next beginnt bei :next_from, Stufe :row endet bei :prev_to: es gibt eine Lücke. Setze «Von» der Stufe :next auf :fix (die Obergrenze ist ausgeschlossen, :fix gehört zur Stufe :next).", "fr": "La tranche :next commence à :next_from, mais la tranche :row finit à :prev_to : il y a un trou. Mets « De » de la tranche :next à :fix (la limite haute est exclue, donc :fix appartient à la tranche :next).", "es": "El tramo :next empieza en :next_from, pero el tramo :row termina en :prev_to: hay un hueco. Pon «Desde» del tramo :next en :fix (el límite superior se excluye, así que :fix pertenece al tramo :next)." }, "overlap": { "en": "Bracket :row: \"To\" (:to) goes past the start of bracket :next (:fix). Set \"To\" of bracket :row to :fix.", "it": "Fascia :row: «A» (:to) supera l'inizio della fascia :next (:fix). Imposta «A» della fascia :row a :fix.", "de": "Stufe :row: «Bis» (:to) reicht über den Beginn der Stufe :next (:fix) hinaus. Setze «Bis» der Stufe :row auf :fix.", "fr": "Tranche :row : « À » (:to) dépasse le début de la tranche :next (:fix). Mets « À » de la tranche :row à :fix.", "es": "Tramo :row: «Hasta» (:to) se pasa del inicio del tramo :next (:fix). Pon «Hasta» del tramo :row en :fix." }, "rate_above_cap": { "en": "Bracket :row: the rate :rate is above the cap :cap, so with this cap the bracket has no effect.", "it": "Fascia :row: l'aliquota :rate supera il tetto :cap: con questo tetto la fascia non ha effetto.", "de": "Stufe :row: der Satz :rate liegt über der Obergrenze :cap, die Stufe wirkt mit dieser Obergrenze nicht.", "fr": "Tranche :row : le taux :rate dépasse le plafond :cap, la tranche n'a donc aucun effet avec ce plafond.", "es": "Tramo :row: la tasa :rate supera el tope :cap, así que con este tope el tramo no tiene efecto." }, "fee_increases": { "en": "Bracket :row: the fee is higher than in the previous bracket, so bigger orders pay more. Check that this is intended.", "it": "Fascia :row: la fee è più alta della fascia precedente, quindi gli ordini più grandi pagano di più. Verifica che sia voluto.", "de": "Stufe :row: die Gebühr ist höher als in der vorherigen Stufe, größere Bestellungen zahlen also mehr. Prüfe, ob das gewollt ist.", "fr": "Tranche :row : les frais sont plus élevés que dans la tranche précédente, donc les grosses commandes paient plus. Vérifie que c'est voulu.", "es": "Tramo :row: la tarifa es más alta que en el tramo anterior, así que los pedidos grandes pagan más. Comprueba que es intencionado." }, "fee_above_cap_at_floor": { "en": "Bracket :row: the fee :fee on the lowest amount of the bracket (:from) is above the cap :cap: smaller orders in the bracket pay a disproportionate share.", "it": "Fascia :row: la fee :fee sull'importo minimo della fascia (:from) supera il tetto :cap: gli ordini più piccoli della fascia pagano una quota sproporzionata.", "de": "Stufe :row: die Gebühr :fee beim Mindestbetrag der Stufe (:from) übersteigt die Obergrenze :cap: kleinere Bestellungen zahlen einen unverhältnismäßigen Anteil.", "fr": "Tranche :row : les frais :fee sur le montant minimum de la tranche (:from) dépassent le plafond :cap : les petites commandes paient une part disproportionnée.", "es": "Tramo :row: la tarifa :fee sobre el importe mínimo del tramo (:from) supera el tope :cap: los pedidos pequeños pagan una parte desproporcionada." }, "fee_high_for_micro": { "en": "Bracket :row: the fee :fee is at or above the micro-order threshold (:micro).", "it": "Fascia :row: la fee :fee è uguale o superiore alla soglia dei micro-ordini (:micro).", "de": "Stufe :row: die Gebühr :fee liegt auf oder über der Micro-Bestellschwelle (:micro).", "fr": "Tranche :row : les frais :fee sont égaux ou supérieurs au seuil des micro-commandes (:micro).", "es": "Tramo :row: la tarifa :fee es igual o superior al umbral de micropedidos (:micro)." }, "cap_out_of_range": { "en": "The cap must be above 0 % and at most 100 %.", "it": "Il tetto deve essere maggiore di 0 % e al massimo 100 %.", "de": "Die Obergrenze muss über 0 % und höchstens 100 % liegen.", "fr": "Le plafond doit être supérieur à 0 % et au plus 100 %.", "es": "El tope debe ser mayor que 0 % y como máximo 100 %." }, "margin_negative": { "en": "The minimum margin cannot be negative.", "it": "Il margine minimo non può essere negativo.", "de": "Die Mindestmarge darf nicht negativ sein.", "fr": "La marge minimale ne peut pas être négative.", "es": "El margen mínimo no puede ser negativo." }, "incompatible": { "en": "With an average order of :average the cap :cap leaves less than the minimum margin plus the simulated delivery cost (:needed). To make them hold: a cap of at least :cap_needed, or an average order of at least :average_needed.", "it": "Con un ordine medio di :average il tetto :cap lascia meno del margine minimo più il costo di consegna simulato (:needed). Per farli coincidere: un tetto di almeno :cap_needed, oppure un ordine medio di almeno :average_needed.", "de": "Bei einem Durchschnittsbestellwert von :average lässt die Obergrenze :cap weniger als die Mindestmarge plus die simulierte Liefergebühr (:needed). Damit es passt: eine Obergrenze von mindestens :cap_needed oder ein Durchschnittsbestellwert von mindestens :average_needed.", "fr": "Avec une commande moyenne de :average, le plafond :cap laisse moins que la marge minimale plus le coût de livraison simulé (:needed). Pour que ça passe : un plafond d'au moins :cap_needed, ou une commande moyenne d'au moins :average_needed.", "es": "Con un pedido medio de :average, el tope :cap deja menos que el margen mínimo más el coste de entrega simulado (:needed). Para que encaje: un tope de al menos :cap_needed, o un pedido medio de al menos :average_needed." } },
  "inUse": { "en": "in use", "it": "in uso", "de": "in Verwendung", "fr": "utilisé", "es": "en uso" },
  "notInUse": { "en": "saved, not applied by the active model", "it": "salvata, non applicata dal modello attivo", "de": "gespeichert, vom aktiven Modell nicht angewendet", "fr": "enregistré, non appliqué par le modèle actif", "es": "guardado, no aplicado por el modelo activo" },

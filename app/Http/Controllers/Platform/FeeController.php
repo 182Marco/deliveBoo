@@ -318,6 +318,7 @@ class FeeController extends Controller
 
     private function back(string $flash): RedirectResponse
     {
-        return redirect()->route('platform.maps', request()->only(['from', 'to', 'city', 'cuisine']))->with('status', __($flash));
+        // back to the fee section, where the change was made
+        return redirect()->route('platform.maps', request()->only(['from', 'to', 'city', 'cuisine']))->withFragment('fees')->with('status', __($flash));
     }
 }

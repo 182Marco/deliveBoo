@@ -1,29 +1,48 @@
+{{-- Platform fees (Maps tab). One editor per kind: the whole set of a kind is saved at once (PUT {kind}/set); the preview
+     posts the proposal and writes nothing (POST preview). Errors sit under the input that has to change.
+     jsBack/platform/fees.js wires rows, unsaved state and preview. --}}
 @php
     $f = fn (string $key, array $r = []) => __("platform.fees.{$key}", $r);
     $euro = fn ($v) => '€'.number_format((float) $v, 2);
     $pct = fn ($v) => rtrim(rtrim(number_format((float) $v * 100, 2), '0'), '.').'%';
-    $range = fn ($t) => $t->to_amount === null
-        ? $f('rangeFrom', ['from' => $euro($t->from_amount)])
-        : $f('rangeBetween', ['from' => $euro($t->from_amount), 'to' => $euro($t->to_amount)]);
-    $kinds = [
-        'fixed' => ['rows' => $fees['fixed'], 'show' => $euro, 'edit' => fn ($t) => number_format((float) $t->value, 2, '.', '')],
-        'progressive' => ['rows' => $fees['progressive'], 'show' => $pct, 'edit' => fn ($t) => rtrim(rtrim(number_format((float) $t->value * 100, 2, '.', ''), '0'), '.')],
+    $sets = [
+        'fixed' => [
+            'rows' => $fees['fixed'],
+            'value' => fn ($t) => number_format((float) $t->value, 2, '.', ''),
+            'unit' => $f('ui.unitFixed'),
+            'max' => 1000,
+        ],
+        'progressive' => [
+            'rows' => $fees['progressive'],
+            'value' => fn ($t) => rtrim(rtrim(number_format((float) $t->value * 100, 2, '.', ''), '0'), '.'),
+            'unit' => $f('ui.unitProgressive'),
+            'max' => 100,
+        ],
+    ];
+    $strings = [
+        'unsaved' => $f('ui.unsaved'), 'noLimit' => $f('ui.noLimit'), 'remove' => $f('ui.remove'),
+        'previewSaved' => $f('ui.previewSaved'), 'previewProposed' => $f('ui.previewProposed'), 'previewFees' => $f('ui.previewFees'),
+        'previewRate' => $f('ui.previewRate'), 'previewDelta' => $f('ui.previewDelta'), 'previewTop' => $f('ui.previewTop'),
+        'previewErrors' => $f('ui.previewErrors'), 'previewWarnings' => $f('ui.previewWarnings'), 'previewOk' => $f('ui.previewOk'),
+        'previewBlocked' => $f('ui.previewBlocked'), 'previewFailed' => $f('ui.previewFailed'), 'row' => $f('ui.row'),
+        'field' => $f('ui.field'), 'from_amount' => $f('ui.from'), 'to_amount' => $f('ui.to'), 'value' => $f('ui.value'),
+        'fixed' => $f('fixed.title'), 'progressive' => $f('progressive.title'), 'noDelta' => $f('ui.noDelta'),
+        'disclosure' => $f('ui.previewDisclosure'),
     ];
 @endphp
 
-<section class="plat-panel plat-fees" id="fees" aria-labelledby="feesTitle">
+<section class="plat-panel plat-fees" id="fees" aria-labelledby="feesTitle" data-fee-panel>
     <div class="plat-panel-head">
         <div>
             <h2 id="feesTitle" class="plat-panel-title">{{ $f('title') }}</h2>
             <p class="plat-note">{{ $f('lead') }}</p>
             <p class="plat-note plat-fee-demo"><strong>{{ $f('demoNote') }}</strong></p>
-            <p class="plat-note" data-fee-formula>{{ $f('formula.'.$fees['applied']) }}</p>
         </div>
         <form class="plat-fee-model" method="POST" action="{{ route('platform.fees.model') }}">
             @csrf
             @method('PUT')
             <label class="ui-label" for="feeModel">{{ $f('modelLabel') }}</label>
-            <select id="feeModel" name="model" class="ui-input plat-fee-select">
+            <select id="feeModel" name="model" class="ui-input plat-fee-select" data-fee-model>
                 @foreach ($fees['models'] as $model)
                     <option value="{{ $model }}" @selected($model === $fees['model'])>{{ $f('models.'.$model) }}</option>
                 @endforeach
@@ -32,65 +51,70 @@
         </form>
     </div>
 
-    @php($tierErrors = collect($errors->messages())->except(['max_effective_rate', 'min_margin_per_order'])->flatten())
-    @if ($tierErrors->isNotEmpty())
+    <p class="plat-note" data-fee-formula><span class="ui-eyebrow">{{ $f('ui.activeModel') }}</span> <strong>{{ $f('models.'.$fees['applied']) }}</strong> — {{ $f('formula.'.$fees['applied']) }}</p>
+
+    {{-- errors that are not on one input: activation of the model, an empty set in use, and so on --}}
+    @php($summary = collect($errors->messages())->reject(fn ($m, $key) => str_contains($key, '.') || in_array($key, ['max_effective_rate', 'min_margin_per_order'])))
+    @if ($summary->isNotEmpty())
         <div class="ui-notice ui-notice--error" role="alert">
-            @foreach ($tierErrors as $message)
+            @foreach ($summary->flatten() as $message)
                 <p>{{ $message }}</p>
             @endforeach
         </div>
     @endif
     @foreach ($fees['warnings'] as $warning)
-        <div class="ui-notice ui-notice--info" role="status">
+        <div class="ui-notice ui-notice--info" role="status" data-fee-warning>
             <p>{{ $warning }}</p>
         </div>
     @endforeach
 
     <div class="plat-fee-grid">
-        @foreach ($kinds as $kind => $cfg)
-            <section class="plat-fee-section" aria-labelledby="fees-{{ $kind }}">
+        @foreach ($sets as $kind => $cfg)
+            @php($rows = old($kind) !== null ? collect(old($kind))->map(fn ($r) => ['from' => $r['from_amount'] ?? '', 'to' => $r['to_amount'] ?? '', 'value' => $r['value'] ?? ''])->values()->all() : $cfg['rows']->map(fn ($t) => ['from' => number_format((float) $t->from_amount, 2, '.', ''), 'to' => $t->to_amount === null ? '' : number_format((float) $t->to_amount, 2, '.', ''), 'value' => ($cfg['value'])($t)])->all())
+            <section class="plat-fee-section" aria-labelledby="fees-{{ $kind }}" data-fee-kind="{{ $kind }}">
                 <div class="plat-panel-head">
                     <div>
-                        <h3 id="fees-{{ $kind }}" class="plat-fee-title">{{ $f($kind.'.title') }}
+                        <h3 id="fees-{{ $kind }}" class="plat-fee-title">
+                            {{ $f($kind.'.title') }}
                             <span class="ui-badge {{ $fees['inUse'][$kind] ? 'ui-badge--basil' : '' }}" data-fee-state="{{ $fees['inUse'][$kind] ? 'in-use' : 'not-in-use' }}">{{ $fees['inUse'][$kind] ? $f('inUse') : $f('notInUse') }}</span>
                         </h3>
                         <p class="plat-note">{{ $f($kind.'.lead') }}</p>
                     </div>
-                    <button type="button" class="ui-btn ui-btn--outline ui-btn--sm" data-fee-add
-                        data-action="{{ route('platform.fees.store', $kind) }}" data-kind="{{ $kind }}" data-title="{{ $f($kind.'.title') }}">
-                        <x-icon name="plus" size="16" /> {{ $f('add') }}
-                    </button>
                 </div>
-                <div class="ui-table-wrap">
-                    <table class="ui-table">
-                        <thead>
-                            <tr>
-                                <th class="ui-th" scope="col">{{ $f($kind.'.colRange') }}</th>
-                                <th class="ui-th ui-th--num" scope="col">{{ $f($kind.'.colValue') }}</th>
-                                <th class="ui-th ui-th--num" scope="col"><span class="ui-sr-only">{{ $f('edit', ['what' => '']) }}</span></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($cfg['rows'] as $tier)
+
+                <form method="POST" action="{{ route('platform.fees.replace', $kind) }}" class="plat-fee-set" data-fee-set data-kind="{{ $kind }}" novalidate>
+                    @csrf
+                    @method('PUT')
+                    @error($kind)
+                        <div class="ui-notice ui-notice--error" role="alert"><p>{{ $message }}</p></div>
+                    @enderror
+                    <div class="ui-table-wrap">
+                        <table class="ui-table plat-fee-table">
+                            <thead>
                                 <tr>
-                                    <td class="ui-td">{{ $range($tier) }}</td>
-                                    <td class="ui-td ui-td--num">{{ ($cfg['show'])($tier->value) }}</td>
-                                    <td class="ui-td ui-td--num">
-                                        <button type="button" class="ui-btn ui-btn--ghost ui-btn--icon-sm" data-fee-edit
-                                            aria-label="{{ $f('edit', ['what' => $range($tier)]) }}"
-                                            data-action="{{ route('platform.fees.update', $tier) }}" data-delete="{{ route('platform.fees.destroy', $tier) }}"
-                                            data-kind="{{ $kind }}" data-title="{{ $f('edit', ['what' => $range($tier)]) }}"
-                                            data-from="{{ number_format((float) $tier->from_amount, 2, '.', '') }}"
-                                            data-to="{{ $tier->to_amount === null ? '' : number_format((float) $tier->to_amount, 2, '.', '') }}"
-                                            data-value="{{ ($cfg['edit'])($tier) }}">
-                                            <x-icon name="edit" size="16" />
-                                        </button>
-                                    </td>
+                                    <th class="ui-th" scope="col">{{ $f('ui.from') }}</th>
+                                    <th class="ui-th" scope="col">{{ $f('ui.to') }}</th>
+                                    <th class="ui-th ui-th--num" scope="col">{{ $f('ui.value') }} <span class="plat-note">{{ $cfg['unit'] }}</span></th>
+                                    <th class="ui-th" scope="col"><span class="ui-sr-only">{{ $f('ui.remove') }}</span></th>
                                 </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
+                            </thead>
+                            <tbody data-fee-rows>
+                                @foreach ($rows as $i => $r)
+                                    @include('platform.partials.fee-row', ['kind' => $kind, 'i' => $i, 'r' => $r, 'max' => $cfg['max']])
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                    {{-- blank row copied by "Add" (the index placeholder is replaced by the script) --}}
+                    <template data-fee-template>
+                        @include('platform.partials.fee-row', ['kind' => $kind, 'i' => '__I__', 'r' => ['from' => '', 'to' => '', 'value' => ''], 'max' => $cfg['max']])
+                    </template>
+                    <div class="plat-fee-actions">
+                        <button type="button" class="ui-btn ui-btn--outline ui-btn--sm" data-fee-add><x-icon name="plus" size="16" /> {{ $f('add') }}</button>
+                        <span class="plat-note" data-fee-dirty hidden>{{ $f('ui.unsaved') }}</span>
+                        <button type="submit" class="ui-btn ui-btn--primary ui-btn--sm">{{ $f('save') }}</button>
+                    </div>
+                </form>
             </section>
         @endforeach
 
@@ -111,34 +135,12 @@
         </section>
     </div>
 
-    {{-- quick-edit dialog of a bracket (hidden until the pencil or "Add" opens it; closes with the shared fade) --}}
-    <div id="feeTierDialog" class="ui-modal-backdrop" hidden>
-        <form class="ui-modal plat-fee-dialog" method="POST" action="" role="dialog" aria-modal="true" aria-labelledby="feeTierTitle">
-            @csrf
-            <input type="hidden" name="_method" value="POST" data-fee-method>
-            <h3 id="feeTierTitle" class="plat-fee-title" data-fee-title></h3>
-            <div class="ui-field">
-                <label class="ui-label" for="feeFrom">{{ $f('fieldFrom') }}</label>
-                <input id="feeFrom" class="ui-input" type="number" name="from_amount" min="0" step="0.01" required>
-            </div>
-            <div class="ui-field">
-                <label class="ui-label" for="feeTo">{{ $f('fieldTo') }}</label>
-                <input id="feeTo" class="ui-input" type="number" name="to_amount" min="0" step="0.01" aria-describedby="feeToHint">
-                <p class="plat-note" id="feeToHint">{{ $f('fieldToHint') }}</p>
-            </div>
-            <div class="ui-field">
-                <label class="ui-label" for="feeValue" data-fee-value-label data-fixed="{{ $f('fieldFee') }}" data-progressive="{{ $f('fieldRate') }}">{{ $f('fieldFee') }}</label>
-                <input id="feeValue" class="ui-input" type="number" name="value" min="0" step="0.01" required>
-            </div>
-            <div class="ui-modal-actions">
-                <button type="submit" class="ui-btn ui-btn--primary">{{ $f('save') }}</button>
-                <button type="submit" class="ui-btn ui-btn--danger" data-fee-delete form="feeDeleteForm" hidden>{{ $f('delete') }}</button>
-                <button type="button" class="ui-btn ui-btn--ghost" data-fee-cancel>{{ $f('cancel') }}</button>
-            </div>
-        </form>
-        <form id="feeDeleteForm" method="POST" action="">
-            @csrf
-            @method('DELETE')
-        </form>
+    {{-- preview: reads the proposal in the forms above and writes nothing --}}
+    <div class="plat-fee-preview-bar">
+        <button type="button" class="ui-btn ui-btn--outline" data-fee-preview data-action="{{ route('platform.fees.preview') }}">{{ $f('ui.preview') }}</button>
+        <span class="plat-note">{{ $f('ui.previewHint') }}</span>
     </div>
+    <div id="feePreview" class="plat-fee-preview" hidden aria-live="polite"></div>
+
+    <script type="application/json" id="feeStrings">@json($strings)</script>
 </section>

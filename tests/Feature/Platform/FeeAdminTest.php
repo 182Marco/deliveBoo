@@ -35,7 +35,7 @@ class FeeAdminTest extends TestCase
         $this->actingAs($this->admin());
         $this->get('/platform/maps')->assertOk()
             ->assertSee(__('platform.fees.fixed.title'))->assertSee(__('platform.fees.progressive.title'))
-            ->assertSee(__('platform.fees.constraints.capField'))->assertSee('data-fee-edit', false)->assertSee('feeTierDialog', false)
+            ->assertSee(__('platform.fees.constraints.capField'))->assertSee('data-fee-set', false)->assertSee('data-fee-preview', false)
             ->assertSeeInOrder(['id="platform-map"', 'id="fees"'], false);
     }
 
