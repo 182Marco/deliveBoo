@@ -5,9 +5,9 @@ namespace App\Analytics;
 use App\Platform\FeeSchedule;
 
 /**
- * Platform revenue (the fee) of a period per restaurant and month, from FeeSchedule: the one place where the
- * dashboards turn orders into fees (.claude/plans/PIANO_FEE_PIATTAFORMA.md). With the "legacy" model nothing is
- * calculated here: OrderMetrics keeps its flat rate, so the numbers stay the same as before the fees existed.
+ * Platform revenue (the fee) of a period per restaurant and month, from FeeSchedule: the ONE rule of every dashboard, table,
+ * chart and simulation (.claude/plans/PIANO_FEE_UX.md §00.1–00.2). Every model, the percentage one included, goes through here:
+ * the cent is rounded once per restaurant and month, and the cap applies to that month.
  *
  * - Months in the detail: exact (the fixed fee is summed order by order in SQL).
  * - Months frozen in stats_monthly: the progressive part is exact; the fixed part is an ESTIMATE
@@ -18,12 +18,6 @@ use App\Platform\FeeSchedule;
  */
 final class FeeRevenue
 {
-    /** the schedule is not the flat legacy rate: the fee must be computed per restaurant and month */
-    public static function active(): bool
-    {
-        return FeeSchedule::load()->effectiveModel() !== 'legacy';
-    }
-
     /**
      * @return array<int, array{id: int, month: string, orders: int, turnover: float, fixed: float, fee: float, estimated: bool, capped: bool}>
      */

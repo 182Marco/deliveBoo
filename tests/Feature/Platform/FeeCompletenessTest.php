@@ -87,7 +87,9 @@ class FeeCompletenessTest extends TestCase
 
         $this->model('legacy');
         $legacy = OrderMetrics::totals($period);
-        $this->assertEqualsWithDelta($legacy['completed_value'] * 0.25, $legacy['revenue'], 0.01);
+        // one rounding to the cent per restaurant and month (PIANO_FEE_UX §00.1): the bound is half a cent for each of them
+        $months = count(\App\Analytics\FeeRevenue::restaurantMonths($period));
+        $this->assertEqualsWithDelta($legacy['completed_value'] * 0.25, $legacy['revenue'], 0.005 * $months + 0.005);
 
         $this->model('combined', 0.3);
         $page = $this->get('/admin/stats?from=2020-01-01&to=2027-12-31')->assertOk();

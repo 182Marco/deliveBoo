@@ -65,11 +65,16 @@ class FeeScheduleTest extends TestCase
         $this->assertSame(10.0, $this->schedule(PlatformFeeSetting::COMBINED)->monthFeeForOrders(70.0, [10, 20, 40]));
     }
 
-    public function testLegacyIsTheFlatRateAndIgnoresTheCap()
+    public function testThePercentageIsTheRateAndTheCapAppliesToIt()
     {
+        // PIANO_FEE_UX §00.1: the cap is one rule for every model, the percentage one included
+        $uncapped = $this->schedule(PlatformFeeSetting::LEGACY);
+        $this->assertSame(25.0, $uncapped->monthFee(100.0));
+
         $s = $this->schedule(PlatformFeeSetting::LEGACY, 0.05);
-        $this->assertSame(25.0, $s->monthFee(100.0));
-        $this->assertFalse($s->exceedsCap(25.0, 100.0));
+        $this->assertSame(5.0, $s->monthFee(100.0)); // min(25, 5% of 100)
+        $this->assertTrue($s->exceedsCap(25.0, 100.0));
+        $this->assertFalse($s->exceedsCap(5.0, 100.0));
     }
 
     public function testInvalidOrEmptyConfigurationFallsBackToLegacy()

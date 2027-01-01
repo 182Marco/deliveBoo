@@ -348,6 +348,7 @@
     "admin_fee_settings": [
         "id:bigint",
         "model:character varying(12)",
+        "commission_rate:numeric(5,4)",
         "max_effective_rate:numeric(5,4)",
         "min_margin_per_order:numeric(8,2)"
     ],

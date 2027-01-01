@@ -61,13 +61,16 @@ class FeeSimulatorTest extends TestCase
         $this->assertTrue($capped['constraints']['meets_constraints']);
     }
 
-    public function test_the_historic_commission_is_compared_without_cap_and_reports_the_violations_it_does_not_enforce(): void
+    public function test_the_percentage_is_capped_like_every_model_and_the_cap_is_enforced(): void
     {
+        // 25% of 120 would be 30; the cap of 20% of the monthly turnover binds in both months: 20% of 120 = 24
         $sim = new FeeSimulator($this->data(), null, 0.20);
-        $a = $sim->compare([])['baseline'];
-        $this->assertSame(30.0, $a['fees']); // 25% of 120
-        $this->assertSame(2, $a['cap']['months_above_cap']);
-        $this->assertFalse($a['constraints']['meets_constraints']);
+        $a = $sim->evaluate(FeeSimulator::percentageSchedule(0.25));
+        $this->assertSame(24.0, $a['fees']);
+        $this->assertTrue($a['cap']['enforced']);
+        $this->assertSame(2, $a['cap']['months_capped']);
+        $this->assertSame(6.0, $a['cap']['revenue_lost_to_cap']);
+        $this->assertTrue($a['constraints']['meets_constraints']);
     }
 
     public function test_an_enforced_cap_is_counted_as_capped_months_and_never_makes_a_candidate_non_conforming(): void
@@ -77,19 +80,17 @@ class FeeSimulatorTest extends TestCase
         $c = $sim->evaluate(FeeSimulator::schedule('progressive', [], [['from' => 0.0, 'to' => null, 'value' => 0.25]], 0.05));
         $this->assertTrue($c['cap']['enforced']);
         $this->assertSame(2, $c['cap']['months_capped']);
-        $this->assertSame(0, $c['cap']['months_above_cap']);
         $this->assertGreaterThan(0.0, $c['cap']['revenue_lost_to_cap']);
         $this->assertTrue($c['constraints']['meets_constraints']);
         $this->assertTrue($c['constraints']['cap_enforced']);
     }
 
-    public function test_a_cap_that_is_not_enforced_under_the_flat_commission_is_a_reported_violation(): void
+    public function test_the_percentage_with_a_cap_is_never_a_violation(): void
     {
-        $sim = new FeeSimulator($this->data(), null, 0.05);
-        $b = $sim->evaluate(FeeSimulator::legacySchedule());
-        $this->assertFalse($b['cap']['enforced']);
-        $this->assertSame(2, $b['cap']['months_above_cap']);
-        $this->assertFalse($b['constraints']['meets_constraints']);
+        $sim = new FeeSimulator($this->data(), null, null);
+        $b = $sim->evaluate(new FeeSchedule(PlatformFeeSetting::LEGACY, [], [], 0.05, null, 0.25));
+        $this->assertTrue($b['cap']['enforced']);
+        $this->assertTrue($b['constraints']['meets_constraints']);
     }
 
     public function test_the_deltas_are_against_the_saved_baseline_and_name_the_biggest_payers(): void
@@ -102,13 +103,14 @@ class FeeSimulatorTest extends TestCase
         $this->assertSame(round($r['cand']['fees'] - $r['baseline']['fees'], 2), $r['cand']['delta_vs_baseline']['fees']);
         $this->assertSame($r['cand']['delta_vs_baseline']['fees'], $r['cand']['delta_revenue']);
         $this->assertNotEmpty($r['cand']['top_contributors_impact']);
-        $this->assertSame('flat commission of the config (historic)', $r['historic_commission']['label']);
+        // the baseline is a fixed schedule: the percentage reference (without cap) is stated next to it
+        $this->assertSame('reference percentage, without cap', $r['percentage_reference']['label']);
     }
 
     public function test_a_minimum_margin_not_reached_is_a_violation_and_never_hidden(): void
     {
         config(['platform.simulated_delivery_cost' => 5.0]);
-        $legacy = FeeSimulator::legacySchedule();
+        $legacy = FeeSimulator::percentageSchedule(0.25);
         $e = (new FeeSimulator($this->data(), 2.0))->evaluate($legacy);
         $this->assertSame(30.0, $e['fees']);
         $this->assertSame(1.0, $e['margin_per_order']); // (30 - 25) / 5

@@ -118,9 +118,7 @@ class TableController extends Controller
         // the totals of this restaurant only: same definitions, filtered on its id
         $scoped = function (Period $p) use ($model) {
             $row = (array) OrderMetrics::orders($p)->where('o.restaurant_id', $model->id)->selectRaw(OrderMetrics::aggregates())->first();
-            if (FeeRevenue::active()) {
-                $row['fee'] = FeeRevenue::total($p, $model->id)['fee'];
-            }
+            $row['fee'] = FeeRevenue::total($p, $model->id)['fee'];
 
             return OrderMetrics::derive($row);
         };
@@ -129,7 +127,7 @@ class TableController extends Controller
         $series = OrderMetrics::orders($period)->where('o.restaurant_id', $model->id)
             ->selectRaw("{$bucket} AS bucket, ".OrderMetrics::aggregates())->groupByRaw($bucket)->get()->keyBy('bucket');
 
-        [$feeByMonth, $turnoverByMonth] = FeeRevenue::active() ? FeeRevenue::byMonth($period, $model->id) : [[], []];
+        [$feeByMonth, $turnoverByMonth] = FeeRevenue::byMonth($period, $model->id);
 
         return view('platform.tables.restaurant', [
             'period' => $period,
@@ -139,9 +137,7 @@ class TableController extends Controller
             'unit' => $unit,
             'series' => array_reverse(array_map(function ($key) use ($series, $unit, $feeByMonth, $turnoverByMonth) {
                 $row = isset($series[$key]) ? (array) $series[$key] : [];
-                if (FeeRevenue::active()) {
-                    $row['fee'] = FeeRevenue::allocate($key, $unit, (float) ($row['completed_value'] ?? 0), $feeByMonth, $turnoverByMonth);
-                }
+                $row['fee'] = FeeRevenue::allocate($key, $unit, (float) ($row['completed_value'] ?? 0), $feeByMonth, $turnoverByMonth);
 
                 return ['bucket' => $key, ...OrderMetrics::derive($row ?: null)];
             }, OrderMetrics::buckets($period, $unit))),

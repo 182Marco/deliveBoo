@@ -13,14 +13,19 @@ use App\PlatformFeeTier;
  *                    of the turnover that falls inside its own bracket [from, to)
  * - combined         fixed + progressive, summed per restaurant and month
  * - cap              max_effective_rate: the fee applied to a restaurant in a month is min(fee, cap × turnover);
- *                    "effective" = fee / turnover, never the nominal rate of a bracket. Not applied to "legacy".
- * - legacy           the old flat commission (config platform.commission_rate); also the fallback when the chosen
+ *                    "effective" = fee / turnover, never the nominal rate of a bracket. It applies to EVERY model, the percentage one
+ *                    included (PIANO_FEE_UX §00.1): min(fee of the model, cap × monthly turnover), rounded to the cent once.
+ * - legacy           the percentage commission: legacyRate of each completed order (PlatformFeeSetting::commission_rate, NULL =
+ *                    config platform.commission_rate); also the fallback when the chosen
  *                    model has no valid brackets, so a bad configuration never changes the numbers silently to zero.
  * All amounts are rounded to the cent bracket by bracket; no database access outside load().
  */
 final class FeeSchedule
 {
     private const INSTANCE = 'platform.fee-schedule';
+
+    /** the percentage used by a value object built without a configuration (tests, candidates that do not depend on the rate) */
+    public const DEFAULT_RATE = 0.25;
 
     private ?string $effective = null;
 
@@ -31,7 +36,7 @@ final class FeeSchedule
         public readonly array $progressive = [],
         public readonly ?float $maxEffectiveRate = null,
         public readonly ?float $minMarginPerOrder = null,
-        public readonly float $legacyRate = 0.25,
+        public readonly float $legacyRate = self::DEFAULT_RATE,
     ) {
     }
 
@@ -65,7 +70,8 @@ final class FeeSchedule
             $of(PlatformFeeTier::PROGRESSIVE),
             $setting?->max_effective_rate,
             $setting?->min_margin_per_order,
-            (float) config('platform.commission_rate'),
+            // the percentage of the legacy model: the admin's value, or the config default while none is saved (NULL)
+            $setting?->commission_rate !== null ? (float) $setting->commission_rate : (float) config('platform.commission_rate'),
         );
     }
 
@@ -140,7 +146,7 @@ final class FeeSchedule
     {
         $model = $this->effectiveModel();
         if ($model === PlatformFeeSetting::LEGACY) {
-            return round($turnover * $this->legacyRate, 2);
+            return $this->capped(round($turnover * $this->legacyRate, 2), $turnover);
         }
         $fee = ($this->usesFixed() ? $fixedTotal : 0.0) + ($this->usesProgressive() ? $this->progressiveFor($turnover) : 0.0);
 
@@ -163,7 +169,7 @@ final class FeeSchedule
     /** the cap applied to a fee of a restaurant-month ("effective" rate = fee / turnover) */
     public function capped(float $fee, float $turnover): float
     {
-        if ($this->maxEffectiveRate === null || $this->effectiveModel() === PlatformFeeSetting::LEGACY) {
+        if ($this->maxEffectiveRate === null) {
             return $fee;
         }
 
@@ -173,11 +179,10 @@ final class FeeSchedule
     /** true when the cap would cut this fee */
     public function exceedsCap(float $fee, float $turnover): bool
     {
-        return $this->maxEffectiveRate !== null && $this->effectiveModel() !== PlatformFeeSetting::LEGACY
-            && $fee > round($turnover * $this->maxEffectiveRate, 2);
+        return $this->maxEffectiveRate !== null && $fee > round($turnover * $this->maxEffectiveRate, 2);
     }
 
-    /** the flat rate of the legacy model */
+    /** the percentage of the legacy model (the percentage commission) */
     public function legacyRate(): float
     {
         return $this->legacyRate;

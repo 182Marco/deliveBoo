@@ -26,9 +26,6 @@ final class FeeView
         if ($schedule->isFallback()) {
             $warnings[] = __('platform.fees.warnings.fallback', ['rate' => number_format($schedule->legacyRate() * 100, 0).'%']);
         }
-        if ($applied === PlatformFeeSetting::LEGACY && $cap !== null) {
-            $warnings[] = __('platform.fees.capInactive');
-        }
         if ($averageOrder !== null && ($incompatible = FeeConfigValidator::incompatibility($cap, $schedule->minMarginPerOrder, $averageOrder, (float) config('platform.simulated_delivery_cost')))) {
             $warnings[] = $incompatible['message'];
         }
@@ -49,13 +46,14 @@ final class FeeView
             'warnings' => $warnings,
             'legacyRate' => $schedule->legacyRate(),
             'average' => $averageOrder,
-            // the model really applied (a fallback applies the flat commission) and the kinds it uses
+            // the model really applied (a fallback applies the percentage commission) and the kinds it uses
             'applied' => $applied,
             'inUse' => [
                 PlatformFeeTier::FIXED => in_array($applied, [PlatformFeeSetting::FIXED, PlatformFeeSetting::COMBINED], true),
                 PlatformFeeTier::PROGRESSIVE => in_array($applied, [PlatformFeeSetting::PROGRESSIVE, PlatformFeeSetting::COMBINED], true),
             ],
-            'capApplies' => $applied !== PlatformFeeSetting::LEGACY && $cap !== null,
+            // the cap applies to every model (PIANO_FEE_UX §00.1): it is stated whenever it is saved
+            'capApplies' => $cap !== null,
         ];
     }
 }

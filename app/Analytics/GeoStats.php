@@ -31,9 +31,9 @@ final class GeoStats
 
             $points = [];
             $missing = [];
-            $fees = FeeRevenue::active() ? FeeRevenue::byRestaurant($period) : [];
+            $fees = FeeRevenue::byRestaurant($period);
             foreach ($rows as $r) {
-                $metrics = OrderMetrics::derive(FeeRevenue::active() ? [...(array) $r, 'fee' => $fees[(int) $r->id] ?? 0] : $r);
+                $metrics = OrderMetrics::derive([...(array) $r, 'fee' => $fees[(int) $r->id] ?? 0]);
                 $point = [
                     'id' => (int) $r->id,
                     'name' => $r->name,

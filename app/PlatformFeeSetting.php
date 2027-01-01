@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 
 // The single row with the active fee model and the admin's constraints.
-#[Fillable(['model', 'max_effective_rate', 'min_margin_per_order'])]
+#[Fillable(['model', 'commission_rate', 'max_effective_rate', 'min_margin_per_order'])]
 class PlatformFeeSetting extends Model
 {
     public const LEGACY = 'legacy';
@@ -18,6 +18,7 @@ class PlatformFeeSetting extends Model
     protected function casts(): array
     {
         return [
+            'commission_rate' => 'float',
             'max_effective_rate' => 'float',
             'min_margin_per_order' => 'float',
         ];

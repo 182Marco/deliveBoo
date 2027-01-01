@@ -47,12 +47,14 @@ class FeeRevenueTest extends TestCase
         return round($total, 2);
     }
 
-    public function testLegacyKeepsTheFlatRate()
+    public function testThePercentageIsTheRateOfEachRestaurantMonth()
     {
         $this->use(PlatformFeeSetting::LEGACY);
         $totals = OrderMetrics::totals($this->period());
         $this->assertGreaterThan(0, $totals['completed_value']);
-        $this->assertEqualsWithDelta($totals['completed_value'] * 0.25, $totals['revenue'], 0.01);
+        // the same rule as every other model: one rounding to the cent per restaurant and month
+        $months = count(\App\Analytics\FeeRevenue::restaurantMonths($this->period()));
+        $this->assertEqualsWithDelta($totals['completed_value'] * 0.25, $totals['revenue'], 0.005 * $months + 0.005);
     }
 
     public function testEveryModelMatchesTheFeeComputedOrderByOrder()

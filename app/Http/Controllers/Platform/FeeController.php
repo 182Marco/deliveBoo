@@ -280,7 +280,8 @@ class FeeController extends Controller
         $saved = FeeSchedule::load();
         if ($errors !== []) {
             // nothing is simulated from a set that cannot be applied: the admin sees the errors and the saved numbers
-            $sim = new FeeSimulator(FeeDataset::load($this->previewPeriod($request)), $saved->minMarginPerOrder, $cap);
+            // the baseline is the saved configuration with its own cap and margin: never the ones of the proposal
+            $sim = new FeeSimulator(FeeDataset::load($this->previewPeriod($request)));
             $baseline = $sim->evaluate($saved);
 
             return response()->json(['valid' => false, 'errors' => $errors, 'warnings' => $warnings, 'baseline' => $baseline, 'candidate' => null,
@@ -290,8 +291,8 @@ class FeeController extends Controller
         $period = $this->previewPeriod($request);
         $from = $period->from;
         $to = $period->to;
-        $candidate = FeeSimulator::schedule($data['model'], $fixed, $progressive, $cap);
-        $sim = new FeeSimulator(FeeDataset::load($period), $saved->minMarginPerOrder, $cap);
+        $candidate = FeeSimulator::schedule($data['model'], $fixed, $progressive, $cap, $saved->minMarginPerOrder);
+        $sim = new FeeSimulator(FeeDataset::load($period));
         $result = $sim->compare(['candidate' => $candidate], $saved);
 
         return response()->json([

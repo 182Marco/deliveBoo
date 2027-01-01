@@ -83,7 +83,6 @@ class FeeAdvisorTest extends TestCase
         foreach ($r['recommendation'] ?? [] as $rec) {
             $res = $rec['candidate']['result'];
             $this->assertTrue($res['constraints']['meets_constraints']);
-            $this->assertSame(0, $res['cap']['months_above_cap']);
             $this->assertGreaterThanOrEqual(0.5, $res['margin_per_order']);
         }
         // an impossible pair is reported, with the closest scenario marked as not conforming

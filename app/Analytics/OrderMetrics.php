@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\DB;
  * - cancelled value    paid orders cancelled afterwards (cancelled is not the same as refunded)
  * - failed payments    attempts refused by the payment provider: never part of any revenue
  * - average order      completed value / completed orders
- * - platform revenue   ESTIMATE: simulated commission (config platform.commission_rate) × completed value
+ * - platform revenue   ESTIMATE: the fee of FeeSchedule per restaurant and month (percentage, brackets, cap), completed orders
  * Pending orders (payment never finished) are left out of everything.
  * Zones and cuisines are the ones of the restaurant: orders store no customer location.
  * Months frozen by the demo upkeep are read from stats_monthly (Archive), never from the detail: totals, monthly
@@ -33,24 +33,19 @@ final class OrderMetrics
     public const FAILED = "(o.status = 'failed')";
     public const GROSS = "(o.status = 'paid' AND (o.fulfillment_status IS NULL OR o.fulfillment_status <> 'cancelled'))";
 
-    /** the flat rate of the legacy model (the fee brackets live in App\Platform\FeeSchedule) */
+    /** the percentage the platform keeps of each completed order: FeeSchedule is the only source (PIANO_FEE_UX §00.2) */
     public static function commissionRate(): float
     {
-        return (float) config('platform.commission_rate');
+        return FeeSchedule::load()->legacyRate();
     }
 
     /**
-     * The platform revenue of a row: its own `fee` when the caller added it (restaurant and month brackets, see
-     * FeeRevenue), the flat legacy rate when that is the active model, null when the active model needs the fee and
-     * the caller could not provide it (shown as an em dash, never a wrong number).
+     * The platform revenue of a row: its `fee`, computed per restaurant and month by FeeSchedule (see FeeRevenue) and added by the
+     * caller. Null when the caller did not provide it: shown as an em dash, never a wrong number.
      */
     private static function revenueOf(array $row): ?float
     {
-        if (array_key_exists('fee', $row)) {
-            return round((float) $row['fee'], 2);
-        }
-
-        return FeeRevenue::active() ? null : round((float) ($row['completed_value'] ?? 0) * self::commissionRate(), 2);
+        return array_key_exists('fee', $row) ? round((float) $row['fee'], 2) : null;
     }
 
     /** orders of the period (o) with their restaurant (r), filtered by city and cuisine, or by the partner scope */
@@ -149,7 +144,7 @@ final class OrderMetrics
                 'previous_period' => ['from' => $period->previous()->from->toDateString(), 'to' => $period->previous()->to->toDateString()],
                 'commission_rate' => self::commissionRate(),
                 // which fee produced `revenue`: legacy = the flat rate; otherwise the admin's brackets (see FeeRevenue)
-                'fee' => ['model' => FeeSchedule::load()->effectiveModel(), ...(FeeRevenue::active() ? FeeRevenue::total($period) : [])],
+                'fee' => ['model' => FeeSchedule::load()->effectiveModel(), ...FeeRevenue::total($period)],
             ];
         });
     }
@@ -162,9 +157,7 @@ final class OrderMetrics
         if ($archived->isNotEmpty()) {
             $row = self::merge($row, Archive::sum($archived->all()));
         }
-        if (FeeRevenue::active()) {
-            $row['fee'] = FeeRevenue::total($period)['fee'];
-        }
+        $row['fee'] = FeeRevenue::total($period)['fee'];
 
         return self::derive($row);
     }
@@ -228,17 +221,15 @@ final class OrderMetrics
             }
 
             // fees are monthly: a day or a week gets the share of its month (the month's fee / turnover × its own turnover)
-            [$feeByMonth, $turnoverByMonth] = FeeRevenue::active() ? FeeRevenue::byMonth($period) : [[], []];
+            [$feeByMonth, $turnoverByMonth] = FeeRevenue::byMonth($period);
             $points = [];
             foreach (self::buckets($period, $granularity) as $key) {
                 $row = $rows[$key] ?? [];
-                if (FeeRevenue::active()) {
-                    $row['fee'] = FeeRevenue::allocate($key, $granularity, (float) ($row['completed_value'] ?? 0), $feeByMonth, $turnoverByMonth);
-                }
+                $row['fee'] = FeeRevenue::allocate($key, $granularity, (float) ($row['completed_value'] ?? 0), $feeByMonth, $turnoverByMonth);
                 $points[] = ['bucket' => $key, ...self::derive($row ?: null)];
             }
 
-            return ['granularity' => $granularity, 'points' => $points, 'fee_allocated' => FeeRevenue::active() && $granularity !== 'month'];
+            return ['granularity' => $granularity, 'points' => $points, 'fee_allocated' => $granularity !== 'month'];
         });
     }
 
@@ -273,11 +264,9 @@ final class OrderMetrics
                 $rows[$id] = array_intersect_key(self::merge($rows[$id] ?? [], $archived), array_flip(self::ADDITIVE));
             }
             ksort($rows);
-            if (FeeRevenue::active()) {
-                $fees = FeeRevenue::byRestaurant($period);
-                foreach ($rows as $id => $row) {
-                    $rows[$id]['fee'] = $fees[$id] ?? 0;
-                }
+            $fees = FeeRevenue::byRestaurant($period);
+            foreach ($rows as $id => $row) {
+                $rows[$id]['fee'] = $fees[$id] ?? 0;
             }
 
             return $rows;
@@ -297,9 +286,7 @@ final class OrderMetrics
         foreach ($total as $key => $value) {
             $total[$key] = str_ends_with($key, '_value') ? round($value, 2) : (int) $value;
         }
-        if (FeeRevenue::active()) {
-            $total['fee'] = round(array_sum(array_map(fn ($row) => (float) ($row['fee'] ?? 0), $rows)), 2);
-        }
+        $total['fee'] = round(array_sum(array_map(fn ($row) => (float) ($row['fee'] ?? 0), $rows)), 2);
 
         return $total;
     }

@@ -16,18 +16,36 @@ use Illuminate\Support\Facades\DB;
  */
 final class FeeSimulator
 {
+    /**
+     * The cap and the margin of one schedule: the schedule's own values, unless the caller (the Advisor) imposes the ones of this run.
+     * The saved configuration is always evaluated with its own cap and margin, never with the ones of a proposal.
+     */
     public function __construct(private FeeDataset $data, private ?float $minMargin = null, private ?float $cap = null) {}
 
-    /** the historic flat commission of the config, WITHOUT the cap (where the cap is not enforced its violations are reported) */
-    public static function legacySchedule(): FeeSchedule
+    /** the schedule with the cap and the margin in force for this simulation: the Advisor's own, when it imposes them */
+    private function effective(FeeSchedule $s): FeeSchedule
     {
-        return new FeeSchedule(PlatformFeeSetting::LEGACY, [], [], null, null, (float) config('platform.commission_rate'));
+        if ($this->cap === null && $this->minMargin === null) {
+            return $s;
+        }
+
+        return new FeeSchedule($s->model, $s->fixed, $s->progressive, $this->cap ?? $s->maxEffectiveRate,
+            $this->minMargin ?? $s->minMarginPerOrder, $s->legacyRate());
+    }
+
+    /**
+     * The percentage reference: $rate of each completed order, WITHOUT the cap. It is the comparison the Advisor states next to a
+     * configuration that is not the percentage one (PIANO_FEE_UX I4: "percentuale di riferimento", never shown as the active model).
+     */
+    public static function percentageSchedule(float $rate): FeeSchedule
+    {
+        return new FeeSchedule(PlatformFeeSetting::LEGACY, [], [], null, null, $rate);
     }
 
     /** @param list<array{from: float, to: ?float, value: float}> $fixed @param list<array{from: float, to: ?float, value: float}> $progressive */
-    public static function schedule(string $model, array $fixed = [], array $progressive = [], ?float $cap = null): FeeSchedule
+    public static function schedule(string $model, array $fixed = [], array $progressive = [], ?float $cap = null, ?float $margin = null, ?float $rate = null): FeeSchedule
     {
-        return new FeeSchedule($model, $fixed, $progressive, $cap, null, (float) config('platform.commission_rate'));
+        return new FeeSchedule($model, $fixed, $progressive, $cap, $margin, $rate ?? FeeSchedule::DEFAULT_RATE);
     }
 
     /**
@@ -37,6 +55,7 @@ final class FeeSimulator
      */
     public function evaluate(FeeSchedule $s, ?array $months = null, ?array $rowFees = null): array
     {
+        $s = $this->effective($s);
         $delivery = (float) config('platform.simulated_delivery_cost');
         $fees = 0.0;
         $estimatedFees = 0.0;
@@ -46,10 +65,8 @@ final class FeeSimulator
         $monthly = [];
         $capHits = 0;
         $capLoss = 0.0;
-        $aboveCap = 0;
         $boundMonths = 0;
-        $cap = $this->cap ?? $s->maxEffectiveRate;
-        $enforced = $cap !== null && $s->effectiveModel() !== PlatformFeeSetting::LEGACY;
+        $cap = $s->maxEffectiveRate;
         $microBelowCost = 0;
         $microOrders = 0;
         $microFee = 0.0;
@@ -58,13 +75,9 @@ final class FeeSimulator
             $m = $this->data->months[$i];
             $rows++;
             [$raw, $fee, $below] = $rowFees[$i] ?? $this->monthFees($s, $m);
-            // the cap BINDS when the fee before the cap is above it; where it is enforced (fixed, progressive, combined) the
-            // fee is cut and the loss reported, so only a cap that is NOT enforced (legacy) is a violation
+            // the cap BINDS when the fee before the cap is above it: the fee is cut and the loss reported (one rule, every model)
             if ($cap !== null && $m['turnover'] > 0 && $raw > round($m['turnover'] * $cap, 2)) {
                 $boundMonths++;
-                if (! $enforced) {
-                    $aboveCap++;
-                }
             }
             if ($raw > $fee) {
                 $capHits++;
@@ -124,12 +137,12 @@ final class FeeSimulator
             'avg_fee_per_order' => $orders > 0 ? round($fees / $orders, 4) : null,
             'effective_rate' => $turnover > 0 ? round($fees / $turnover, 4) : null,
             'restaurant_months' => $rows,
-            'cap' => ['limit' => $cap, 'enforced' => $enforced, 'months_capped' => $boundMonths, 'hit_months' => $capHits,
-                'revenue_lost_to_cap' => round($capLoss, 2), 'months_above_cap' => $aboveCap],
+            'cap' => ['limit' => $cap, 'enforced' => $cap !== null, 'months_capped' => $boundMonths, 'hit_months' => $capHits,
+                'revenue_lost_to_cap' => round($capLoss, 2)],
             'micro_orders' => ['count' => $microOrders, 'threshold' => $this->data->micro, 'fixed_fee_below_delivery_cost' => $microBelowCost, 'fee_allocated' => round($microFee, 2)],
             'by_restaurant' => $byRestaurant,
             'by_month' => array_values($monthly),
-            'constraints' => $this->constraints($s, $perOrder, $aboveCap, $monthly, $delivery),
+            'constraints' => $this->constraints($s, $perOrder, $monthly, $delivery),
         ];
     }
 
@@ -146,14 +159,14 @@ final class FeeSimulator
         }
 
         return ['fees' => $eval['fees'], 'orders' => $eval['orders'], 'turnover' => $eval['turnover'], 'micro' => $eval['micro_orders']['count'],
-            'below' => $eval['micro_orders']['fixed_fee_below_delivery_cost'], 'above' => $eval['cap']['months_above_cap'] ?? 0, 'by' => $by];
+            'below' => $eval['micro_orders']['fixed_fee_below_delivery_cost'], 'by' => $by];
     }
 
     /** the tally of everything except one month, from the tally of everything and the one of that month */
     public static function tallyWithout(array $total, array $part): array
     {
         $out = $total;
-        foreach (['fees', 'orders', 'turnover', 'micro', 'below', 'above'] as $k) {
+        foreach (['fees', 'orders', 'turnover', 'micro', 'below'] as $k) {
             $out[$k] = $total[$k] - $part[$k];
         }
         foreach ($part['by'] as $id => [$fees, $turnover]) {
@@ -173,8 +186,8 @@ final class FeeSimulator
     {
         $delivery = (float) config('platform.simulated_delivery_cost');
         $perOrder = $tally['orders'] > 0 ? round(($tally['fees'] - $delivery * $tally['orders']) / $tally['orders'], 4) : null;
-        $meets = ! ($this->cap !== null && $tally['above'] > 0)
-            && ! ($this->minMargin !== null && ($perOrder === null || $perOrder < $this->minMargin));
+        // the cap needs no check here: it cuts the fee of every month, so a candidate cannot exceed it
+        $meets = ! ($this->minMargin !== null && ($perOrder === null || $perOrder < $this->minMargin));
         $smallFees = 0.0;
         $smallTurnover = 0.0;
         $fees = [];
@@ -224,6 +237,7 @@ final class FeeSimulator
      */
     public function merge(FeeSchedule $s, array $parts): array
     {
+        $s = $this->effective($s); // the same cap and margin as evaluate(): the merged evaluation is the evaluation of all the months
         $delivery = (float) config('platform.simulated_delivery_cost');
         $sum = fn (string $key) => array_sum(array_column($parts, $key));
         $fees = round($sum('fees'), 2);
@@ -251,7 +265,6 @@ final class FeeSimulator
             $r['effective_rate'] = $r['turnover'] > 0 ? round($r['fees'] / $r['turnover'], 4) : null;
         }
         unset($r);
-        $aboveCap = (int) array_sum(array_map(fn ($p) => $p['cap']['months_above_cap'], $parts));
 
         return [
             'model' => $s->effectiveModel(), 'fees' => $fees, 'orders' => $orders, 'turnover' => round($sum('turnover'), 2),
@@ -259,7 +272,7 @@ final class FeeSimulator
             'micro_orders' => ['count' => array_sum(array_map(fn ($p) => $p['micro_orders']['count'], $parts)),
                 'fixed_fee_below_delivery_cost' => array_sum(array_map(fn ($p) => $p['micro_orders']['fixed_fee_below_delivery_cost'], $parts))],
             'by_restaurant' => $byRestaurant, 'by_month' => array_values($monthly),
-            'constraints' => $this->constraints($s, $perOrder, $aboveCap, $monthly, $delivery),
+            'constraints' => $this->constraints($s, $perOrder, $monthly, $delivery),
         ];
     }
 
@@ -304,32 +317,26 @@ final class FeeSimulator
         // the schedule without the cap, then the cap (the one of the scenario, or of the admin settings)
         $uncapped ??= new FeeSchedule($s->model, $s->fixed, $s->progressive, null, null, $s->legacyRate());
         $raw = $uncapped->monthFee($m['turnover'], round($fixed, 2));
-        $cap = $this->cap ?? $s->maxEffectiveRate;
-        if ($s->effectiveModel() === PlatformFeeSetting::LEGACY || $cap === null) {
-            return [$raw, $raw, $microBelow];
-        }
-
-        return [$raw, min($raw, round($m['turnover'] * $cap, 2)), $microBelow];
+        // the cap of FeeSchedule::capped(), the same rule for every model
+        return [$raw, $s->capped($raw, $m['turnover']), $microBelow];
     }
 
     /** @return array<string, mixed> */
-    private function constraints(FeeSchedule $s, ?float $perOrder, int $aboveCap, array $monthly, float $delivery): array
+    private function constraints(FeeSchedule $s, ?float $perOrder, array $monthly, float $delivery): array
     {
-        $cap = $this->cap ?? $s->maxEffectiveRate;
+        $cap = $s->maxEffectiveRate;
         $violations = [];
-        if ($cap !== null && $aboveCap > 0) {
-            $violations[] = ['constraint' => 'max_effective_rate', 'limit' => $cap, 'restaurant_months_above' => $aboveCap];
-        }
         $monthsMeeting = null;
-        if ($this->minMargin !== null) {
-            if ($perOrder === null || $perOrder < $this->minMargin) {
-                $violations[] = ['constraint' => 'min_margin_per_order', 'limit' => $this->minMargin, 'value' => $perOrder];
+        $margin = $s->minMarginPerOrder;
+        if ($margin !== null) {
+            if ($perOrder === null || $perOrder < $margin) {
+                $violations[] = ['constraint' => 'min_margin_per_order', 'limit' => $margin, 'value' => $perOrder];
             }
-            $monthsMeeting = count(array_filter($monthly, fn ($mo) => $mo['margin_per_order'] !== null && $mo['margin_per_order'] >= $this->minMargin));
+            $monthsMeeting = count(array_filter($monthly, fn ($mo) => $mo['margin_per_order'] !== null && $mo['margin_per_order'] >= $margin));
         }
 
         return ['meets_constraints' => $violations === [], 'violations' => $violations, 'months_meeting_min_margin' => $monthsMeeting, 'months' => count($monthly),
-            'cap_enforced' => $cap !== null && $s->effectiveModel() !== PlatformFeeSetting::LEGACY];
+            'cap_enforced' => $cap !== null];
     }
 
     /** true when the cap and the minimum margin cannot both hold on this data */
@@ -341,24 +348,25 @@ final class FeeSimulator
     }
 
     /**
-     * Compares candidates with a BASELINE: the configuration really saved by the administrator (default: the flat commission of the
-     * config, only when no baseline is given). Every delta is against the baseline; the historic flat commission is added as a
-     * separate, labelled scenario when the baseline is not the flat commission.
+     * Compares candidates with a BASELINE: the configuration really saved by the administrator (default: the percentage commission of the
+     * config, only when no baseline is given). Every delta is against the baseline; the percentage reference is added as a
+     * separate, labelled scenario when the baseline is not the percentage commission.
      *
      * @param array<string, FeeSchedule> $candidates name => schedule
      * @return array<string, mixed>
      */
     public function compare(array $candidates, ?FeeSchedule $baseline = null): array
     {
-        $baseline ??= self::legacySchedule();
+        // the baseline is the saved configuration unless the caller gives one: never a constant
+        $baseline ??= FeeSchedule::load();
         $base = $this->evaluate($baseline);
         $groups = $this->groups();
         $out = ['baseline' => $base + ['label' => $baseline->label()], 'incompatible_constraints' => $this->incompatible()];
         $out['baseline']['by_group'] = $this->byGroup($base['by_restaurant'], $groups);
         if ($baseline->effectiveModel() !== PlatformFeeSetting::LEGACY) {
-            $historic = $this->evaluate(self::legacySchedule());
-            $out['historic_commission'] = ['label' => 'flat commission of the config (historic)', 'fees' => $historic['fees'], 'effective_rate' => $historic['effective_rate'],
-                'delta_vs_baseline' => round($historic['fees'] - $base['fees'], 2)];
+            $reference = $this->evaluate(self::percentageSchedule($baseline->legacyRate()));
+            $out['percentage_reference'] = ['label' => 'reference percentage, without cap', 'rate' => $baseline->legacyRate(), 'fees' => $reference['fees'],
+                'effective_rate' => $reference['effective_rate'], 'delta_vs_baseline' => round($reference['fees'] - $base['fees'], 2)];
         }
         foreach ($candidates as $name => $s) {
             $e = $this->evaluate($s);

@@ -13,7 +13,8 @@
     // what the shared filter form must keep when the period changes
     $keep = array_filter(request()->only(['q', 'sort', 'dir', 'state', 'by', 'unit', 'stars', 'visibility', 'text']), fn ($v) => is_string($v) && $v !== '');
     $stateBadge = ['completed' => 'ui-badge--basil', 'in_progress' => '', 'cancelled' => 'ui-badge--tomato', 'failed' => 'ui-badge--tomato'];
-    $rate = number_format(config('platform.commission_rate') * 100, 0).'%';
+    // the percentage of the saved configuration (FeeSchedule is the only source), shown only when it is the applied model
+    $rate = number_format(\App\Platform\FeeSchedule::load()->legacyRate() * 100, 0).'%';
     $feeModel = \App\Platform\FeeSchedule::load()->effectiveModel();
 @endphp
 
