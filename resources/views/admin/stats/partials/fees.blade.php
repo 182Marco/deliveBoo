@@ -44,11 +44,11 @@
                 </div>
             @endforeach
         </div>
-        {{-- the cap is stated only when it really applies to the active model --}}
-        @if ($fees['capApplies'])
-            <p class="plat-note" data-fee-cap>{{ $f('cap', ['rate' => $pct($fees['cap'])]) }}</p>
-        @elseif ($fees['cap'] === null)
-            <p class="plat-note" data-fee-cap>{{ $f('noCap') }}</p>
-        @endif
+    @endif
+    {{-- the cap applies to every model (also the percentage): it is stated whenever it is in force, and its absence is stated too --}}
+    @if ($fees['capApplies'])
+        <p class="plat-note" data-fee-cap>{{ $f('cap', ['rate' => $pct($fees['cap'])]) }}</p>
+    @else
+        <p class="plat-note" data-fee-cap>{{ $f('noCap') }}</p>
     @endif
 </section>
