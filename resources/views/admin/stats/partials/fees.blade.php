@@ -6,7 +6,8 @@
     $range = fn ($t) => $t->to_amount === null
         ? __('platform.fees.rangeFrom', ['from' => $euro($t->from_amount)])
         : __('platform.fees.rangeBetween', ['from' => $euro($t->from_amount), 'to' => $euro($t->to_amount)]);
-    $model = $fees['warnings'] && in_array('fallback', $fees['warnings'], true) ? 'legacy' : $fees['model'];
+    // the model the engine applies (a fallback applies the flat commission), never the one merely saved
+    $model = $fees['applied'];
     $kinds = [];
     if (in_array($model, ['fixed', 'combined'], true)) {
         $kinds['fixed'] = [$fees['fixed'], $euro];
@@ -19,6 +20,9 @@
     <h2 id="partnerFeesTitle" class="plat-panel-title">{{ $f('title') }} · {{ __('platform.fees.models.'.$model) }}</h2>
     <p class="plat-note">{{ $f('lead') }}</p>
     <p class="plat-note"><strong>{{ __('platform.fees.demoNote') }}</strong> {{ __('platform.fees.formula.'.$model) }}</p>
+    @if ($model === 'combined')
+        <p class="plat-note" data-fee-combined>{{ $f('combined') }}</p>
+    @endif
     @if ($model === 'legacy')
         <p>{{ $f('legacy', ['rate' => $pct($fees['legacyRate'])]) }}</p>
     @else
@@ -40,6 +44,11 @@
                 </div>
             @endforeach
         </div>
-        <p class="plat-note">{{ $fees['cap'] === null ? $f('noCap') : $f('cap', ['rate' => $pct($fees['cap'])]) }}</p>
+        {{-- the cap is stated only when it really applies to the active model --}}
+        @if ($fees['capApplies'])
+            <p class="plat-note" data-fee-cap>{{ $f('cap', ['rate' => $pct($fees['cap'])]) }}</p>
+        @elseif ($fees['cap'] === null)
+            <p class="plat-note" data-fee-cap>{{ $f('noCap') }}</p>
+        @endif
     @endif
 </section>
