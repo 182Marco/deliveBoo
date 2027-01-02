@@ -32,6 +32,8 @@ return [
         'partner_guard' => ['max_customer_ref_rows' => 80000, 'max_correlated_orders' => 5000],
         // planner cost above which a statement is refused before it runs (EXPLAIN, no execution)
         'max_plan_cost' => (float) env('AGENT_MAX_PLAN_COST', 2000000),
+        // seconds a result of run_sql may be reused for the same account and statement (App\Agent\Sql\ResultCache); 0 = always live
+        'cache_seconds' => (int) env('AGENT_SQL_CACHE_SECONDS', 60),
         // bytes of one result handed back to the model
         'max_result_bytes' => 24000,
         // statements per turn of the conversation, by level

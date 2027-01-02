@@ -41,20 +41,33 @@ SQL;
         private ?SqlGuard $guard = null,
         private string $connection = 'pgsql_agent',
         private ?PlanGuard $planGuard = null,
+        private ?ResultCache $cache = null,
     ) {
         $this->signer ??= new ContextSigner;
         $this->guard ??= new SqlGuard;
     }
 
-    public function run(string $sql, Actor $actor, ?string $conversationId = null, ?int $maxBytes = null): QueryResult
+    /** $fresh = skip the cache, both ways (it exists only when the constructor received one) */
+    public function run(string $sql, Actor $actor, ?string $conversationId = null, ?int $maxBytes = null, bool $fresh = false): QueryResult
     {
+        $cached = null;
         $started = microtime(true);
         $requestId = (string) Str::uuid();
         try {
             $sql = $this->clean($sql);
-            $result = $this->execute($sql, $actor, $maxBytes);
-            $this->log($requestId, $actor, $conversationId, $sql, 'ok', $result->limit, count($result->rows), $result->ms, $result->planCost);
-            SqlTrace::executed($sql, count($result->rows), $result->ms);
+            $key = $fresh ? null : $this->cache?->key($sql, $actor, $maxBytes, $this->connection);
+            $result = $key !== null ? $this->cache->get($key) : null;
+            $hit = $result !== null;
+            $cached = $key === null ? null : ($hit ? ResultCache::HIT : ResultCache::MISS);
+            if ($result === null) {
+                $result = $this->execute($sql, $actor, $maxBytes);
+                // a refusal or a timeout throws before this line: only good results are kept
+                if ($key !== null) {
+                    $this->cache->put($key, $result);
+                }
+            }
+            $this->log($requestId, $actor, $conversationId, $sql, 'ok', $result->limit, count($result->rows), $result->ms, $result->planCost, null, $cached);
+            SqlTrace::executed($sql, count($result->rows), $result->ms, null, $hit);
 
             return $result;
         } catch (\Throwable $e) {
@@ -66,7 +79,7 @@ SQL;
             $ms = (int) ((microtime(true) - $started) * 1000);
             // the trace is shown to the person: the category, never the text of the database
             SqlTrace::executed($sql, null, $ms, $e->category());
-            $this->log($requestId, $actor, $conversationId, $sql, $e->category() === 'timeout' ? 'timeout' : 'rejected', $e->category(), 0, $ms, null, $e->reason);
+            $this->log($requestId, $actor, $conversationId, $sql, $e->category() === 'timeout' ? 'timeout' : 'rejected', $e->category(), 0, $ms, null, $e->reason, $cached);
             throw $e;
         }
     }
@@ -329,11 +342,11 @@ SQL;
         return preg_match('/relation "([^"]+)" does not exist/', $line, $m) ? $m[1] : '';
     }
 
-    /** the audit row (reject_reason = the category); a refused or cut statement also leaves a line in the server log, with the precise cause and never the SQL */
-    private function log(string $requestId, Actor $actor, ?string $conversationId, string $sql, string $outcome, ?string $category, int $rows, int $ms, ?float $cost, ?string $detail = null): void
+    /** the audit row (reject_reason = the category); a refused, cut or cacheable statement also leaves a line in the server log (precise cause, cache_hit or cache_miss), never the SQL */
+    private function log(string $requestId, Actor $actor, ?string $conversationId, string $sql, string $outcome, ?string $category, int $rows, int $ms, ?float $cost, ?string $detail = null, ?string $cached = null): void
     {
-        if ($category !== null) {
-            Log::info('agent.sql', ['category' => $category, 'reason' => $detail ?? $category, 'outcome' => $outcome, 'level' => $actor->level, 'ms' => $ms, 'request_id' => $requestId]);
+        if ($category !== null || $cached !== null) {
+            Log::info('agent.sql', ['category' => $category, 'reason' => $detail ?? $category, 'cache' => $cached, 'outcome' => $outcome, 'level' => $actor->level, 'ms' => $ms, 'request_id' => $requestId]);
         }
         try {
             AgentQueryLog::create([

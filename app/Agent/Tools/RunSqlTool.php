@@ -4,6 +4,7 @@ namespace App\Agent\Tools;
 
 use App\Agent\Sql\Actor;
 use App\Agent\Sql\PlanGuard;
+use App\Agent\Sql\ResultCache;
 use App\Agent\Sql\SqlExecutor;
 use App\Agent\Sql\SqlRejected;
 
@@ -20,7 +21,7 @@ final class RunSqlTool
 
     public function __construct(private ?SqlExecutor $executor = null)
     {
-        $this->executor ??= new SqlExecutor(planGuard: new PlanGuard);
+        $this->executor ??= new SqlExecutor(planGuard: new PlanGuard, cache: new ResultCache);
     }
 
     /** @return array{name: string, description: string, schema: array<string, mixed>} */

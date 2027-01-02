@@ -59,13 +59,25 @@ final class SqlTrace
         return count(self::$entries);
     }
 
-    /** the statement of the agent connection: status ok / empty / error ($error = the category of SqlRejected: the person sees this list) */
-    public static function executed(string $sql, ?int $rows, int $ms, ?string $error = null): void
+    /** bookkeeping reads inside a tool (the key of the result cache): not executions of the assistant */
+    public static function quietly(callable $read): mixed
+    {
+        $tool = self::$tool;
+        self::$tool = null;
+        try {
+            return $read();
+        } finally {
+            self::$tool = $tool;
+        }
+    }
+
+    /** the statement of the agent connection: status ok / empty / error ($error = the category of SqlRejected: the person sees this list). $cached: answered by ResultCache, listed with source `cache` because the database did not run it */
+    public static function executed(string $sql, ?int $rows, int $ms, ?string $error = null, bool $cached = false): void
     {
         if (! self::$active) {
             return;
         }
-        self::add($sql, $error !== null ? 'error' : ($rows === 0 ? 'empty' : 'ok'), $rows, $ms, $error, true);
+        self::add($sql, $error !== null ? 'error' : ($rows === 0 ? 'empty' : 'ok'), $rows, $ms, $error, $cached ? 'cache' : 'model');
     }
 
     /** rows of the entry a Laravel connection has just recorded (since $before entries existed) */
@@ -93,12 +105,12 @@ final class SqlTrace
         return self::$entries;
     }
 
-    private static function add(string $sql, string $status, ?int $rows, int $ms, ?string $error, bool $model): void
+    private static function add(string $sql, string $status, ?int $rows, int $ms, ?string $error, string $source): void
     {
         self::$entries[] = [
             'n' => count(self::$entries) + 1,
             'tool' => self::$tool,
-            'source' => $model ? 'model' : 'server',
+            'source' => $source,
             'sql' => mb_substr($sql, 0, 6000),
             'status' => $status,
             'rows' => $rows,
@@ -122,7 +134,7 @@ final class SqlTrace
             if (! preg_match('/^(select|with)\b/i', $sql) || preg_match(self::IGNORED, $sql)) {
                 return;
             }
-            self::add(self::inline($sql, $q->bindings), 'ok', null, (int) round($q->time), null, false);
+            self::add(self::inline($sql, $q->bindings), 'ok', null, (int) round($q->time), null, 'server');
         });
     }
 

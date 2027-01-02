@@ -6,7 +6,9 @@ use App\Agent\AgentRunner;
 use App\Agent\Llm\LlmClient;
 use App\Agent\Quota\UsageMeter;
 use App\Agent\Sql\Actor;
+use App\Agent\Sql\PlanGuard;
 use App\Agent\Sql\SqlExecutor;
+use App\Agent\Tools\RunSqlTool;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -164,7 +166,8 @@ final class ModerationEvaluator
 
         for ($turn = 1; $turn <= $maxTurns; $turn++) {
             $t0 = microtime(true);
-            $result = (new AgentRunner($this->llm))->run($actor, $history, $message, $emit, null, 'en');
+            // no result cache: every run of the evaluation reads the database
+            $result = (new AgentRunner($this->llm, new RunSqlTool(new SqlExecutor(planGuard: new PlanGuard))))->run($actor, $history, $message, $emit, null, 'en');
             $turnCost = UsageMeter::costMicroUsd($model, $result->usage) / 1_000_000;
             $cost += $turnCost;
             $this->spentUsd += $turnCost;
