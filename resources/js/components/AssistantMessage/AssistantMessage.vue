@@ -43,7 +43,7 @@
             <p v-if="message.masked" class="assistant-msg-wait">{{ t("assistant.masked") }}</p>
             <p v-if="message.working && !message.text" class="assistant-msg-wait">{{ t("assistant.working") }}</p>
             <p v-if="message.error" class="ui-notice ui-notice--error assistant-msg-error" role="alert">
-                {{ t(`assistant.errors.${message.error}`) }}
+                {{ errorText }}
             </p>
         </div>
     </article>

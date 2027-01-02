@@ -15,6 +15,12 @@ const assistantMessageLogic = {
         showTrace() {
             return this.message.role === "assistant" && this.assistant.showTrace && !this.message.masked && (!!this.message.trace?.length || !!this.message.working);
         },
+        // a code without a sentence of its own never reaches the screen
+        errorText() {
+            const key = `assistant.errors.${this.message.error}`;
+            const text = t(key);
+            return text === key ? t("assistant.errors.failed") : text;
+        },
         blocks() {
             return toBlocks(this.message.text);
         }

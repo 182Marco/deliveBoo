@@ -337,7 +337,7 @@ describe("reasoning and queries", () => {
     const trace = () => [
         { type: "thought", text: "I check the restaurants." },
         { type: "query", sql: "SELECT name FROM restaurants WHERE city = 'Zürich' LIMIT 3", rows: 3, ms: 12, error: null },
-        { type: "query", sql: "SELECT * FROM orders", rows: null, ms: null, error: "Not allowed" }
+        { type: "query", sql: "SELECT * FROM orders", rows: null, ms: null, error: "SQLSTATE[42P01]: relation orders" }
     ];
 
     it("collects the reasoning and every query while the answer streams", async () => {
@@ -383,6 +383,19 @@ describe("reasoning and queries", () => {
         vi.unstubAllGlobals();
     });
 
+    it("shows a sentence, never a technical code, when an answer fails", async () => {
+        store.commit("setAssistantEnabled", true);
+        store.commit("newAssistantChat");
+        store.commit("pushAssistantMessage", { id: "a1", role: "assistant", text: "", error: "model_unavailable", trace: [{ type: "query", sql: "SELECT 1", rows: null, ms: 9, error: "timeout" }] });
+        store.commit("pushAssistantMessage", { id: "a2", role: "assistant", text: "", error: "a_code_of_tomorrow" });
+        const wrapper = mount(AssistantShell, { global: { plugins: [store], mocks: { $route: { name: "home", params: {} } } } });
+        store.commit("openAssistant");
+        await flushPromises();
+        const shown = wrapper.findAll(".assistant-msg-error").map(item => item.text());
+        expect(shown).toEqual(["The assistant is not available right now.", "Something went wrong. Please try again."]);
+        expect(wrapper.find(".assistant-trace-error").text()).toBe("This search took too long.");
+    });
+
     it("remembers the choice to hide the reasoning in this browser", () => {
         expect(store.state.assistant.showTrace).toBe(true);
         store.commit("setAssistantTrace", false);
@@ -413,7 +426,9 @@ describe("reasoning and queries", () => {
         expect(box.findAll(".assistant-trace-state--error")).toHaveLength(1);
         // a query is split into lines, a refused one shows why and no rows
         expect(box.findAll(".assistant-trace-line").length).toBeGreaterThan(3);
-        expect(box.text()).toContain("Not allowed");
+        expect(box.text()).toContain("This search could not be completed.");
+        // the text of the database (answers saved before the categories) never reaches the screen
+        expect(box.text()).not.toContain("SQLSTATE");
         expect(box.text()).toContain("3 rows");
         // the panel starts closed for a saved answer and opens on click
         const head = box.find(".assistant-trace-head");

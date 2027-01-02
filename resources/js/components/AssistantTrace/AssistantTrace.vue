@@ -41,7 +41,7 @@
                                             :key="k"
                                             :class="['assistant-trace-tok', `assistant-trace-tok--${token.kind}`]"
                                         >{{ token.space ? " " : "" }}{{ token.text }}</span></span></code></pre>
-                                        <p v-if="step.error" class="assistant-trace-error">{{ step.error }}</p>
+                                        <p v-if="step.error" class="assistant-trace-error">{{ step.errorText }}</p>
                                     </details>
                                 </li>
                             </template>
