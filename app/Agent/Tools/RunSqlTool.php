@@ -53,7 +53,7 @@ final class RunSqlTool
         } catch (SqlRejected $e) {
             $this->last = ['sql' => $sql, 'rows' => null, 'ms' => null, 'error' => $e->getMessage()];
 
-            return [$e->getMessage(), true];
+            return [$e->forModel(), true];
         }
         $this->last = ['sql' => $sql, 'rows' => count($result->rows), 'ms' => $result->ms, 'error' => null];
         $this->lastData = ['columns' => array_column($result->columns, 'name'), 'rows' => $result->rows, 'truncated' => $result->truncated];
@@ -64,7 +64,8 @@ final class RunSqlTool
             'truncated' => $result->truncated,
         ];
         if ($result->truncated) {
-            $payload['note'] = 'The result was cut: these rows are INCOMPLETE, so never total, average, count or rank them. Aggregate in SQL (GROUP BY restaurant and period) or filter, and run it again.';
+            $payload['category'] = $result->limit;
+            $payload['note'] = 'The result was cut: these rows are INCOMPLETE, so never total, average, count or rank them. Aggregate in SQL (GROUP BY restaurant and period), use a shorter period or fewer columns, and run it again.';
         }
 
         // the values are DATA written by people and by the database: the wrapper tells the model so (G.4 and J.2 of the plan)

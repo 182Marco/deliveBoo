@@ -5,6 +5,7 @@ namespace App\Agent\Sql;
 use App\Agent\Trace\SqlTrace;
 use App\AgentQueryLog;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 /**
@@ -52,13 +53,20 @@ SQL;
         try {
             $sql = $this->clean($sql);
             $result = $this->execute($sql, $actor, $maxBytes);
-            $this->log($requestId, $actor, $conversationId, $sql, 'ok', null, count($result->rows), $result->ms, $result->planCost);
+            $this->log($requestId, $actor, $conversationId, $sql, 'ok', $result->limit, count($result->rows), $result->ms, $result->planCost);
             SqlTrace::executed($sql, count($result->rows), $result->ms);
 
             return $result;
-        } catch (SqlRejected $e) {
-            SqlTrace::executed($sql, null, (int) ((microtime(true) - $started) * 1000), $e->getMessage());
-            $this->log($requestId, $actor, $conversationId, $sql, $e->reason === 'timeout' ? 'timeout' : 'rejected', $e->reason, 0, (int) ((microtime(true) - $started) * 1000), null);
+        } catch (\Throwable $e) {
+            // anything else (the database is down, the key is missing) is a refusal too: details to the server log, never to the model or the person
+            if (! $e instanceof SqlRejected) {
+                report($e);
+                $e = new SqlRejected('unavailable', 'The data cannot be read at the moment.');
+            }
+            $ms = (int) ((microtime(true) - $started) * 1000);
+            // the trace is shown to the person: the category, never the text of the database
+            SqlTrace::executed($sql, null, $ms, $e->category());
+            $this->log($requestId, $actor, $conversationId, $sql, $e->category() === 'timeout' ? 'timeout' : 'rejected', $e->category(), 0, $ms, null, $e->reason);
             throw $e;
         }
     }
@@ -135,7 +143,8 @@ SQL;
         $rows = array_slice($rows, 0, $maxRows);
         [$rows, $bytesCut] = $this->fitBytes($rows, $maxBytes);
 
-        return new QueryResult($columns, $rows, $truncated || $bytesCut, (int) ((microtime(true) - $started) * 1000), $cost);
+        return new QueryResult($columns, $rows, $truncated || $bytesCut, (int) ((microtime(true) - $started) * 1000), $cost,
+            $bytesCut ? SqlRejected::SIZE_LIMIT : ($truncated ? SqlRejected::ROW_LIMIT : null));
     }
 
     /** the statement becomes a temporary view only to be analysed; the transaction is always rolled back */
@@ -320,13 +329,17 @@ SQL;
         return preg_match('/relation "([^"]+)" does not exist/', $line, $m) ? $m[1] : '';
     }
 
-    private function log(string $requestId, Actor $actor, ?string $conversationId, string $sql, string $outcome, ?string $reason, int $rows, int $ms, ?float $cost): void
+    /** the audit row (reject_reason = the category); a refused or cut statement also leaves a line in the server log, with the precise cause and never the SQL */
+    private function log(string $requestId, Actor $actor, ?string $conversationId, string $sql, string $outcome, ?string $category, int $rows, int $ms, ?float $cost, ?string $detail = null): void
     {
+        if ($category !== null) {
+            Log::info('agent.sql', ['category' => $category, 'reason' => $detail ?? $category, 'outcome' => $outcome, 'level' => $actor->level, 'ms' => $ms, 'request_id' => $requestId]);
+        }
         try {
             AgentQueryLog::create([
                 'request_id' => $requestId, 'user_id' => $actor->userId, 'level' => $actor->level, 'conversation_id' => $conversationId,
                 'sql' => Str::limit($sql, 6000, ''), 'ast_hash' => substr(hash('sha256', preg_replace('/\s+/', ' ', $sql) ?? $sql), 0, 16),
-                'outcome' => $outcome, 'reject_reason' => $reason, 'rows' => $rows, 'ms' => $ms, 'plan_cost' => $cost,
+                'outcome' => $outcome, 'reject_reason' => $category, 'rows' => $rows, 'ms' => $ms, 'plan_cost' => $cost,
             ]);
         } catch (\Throwable $e) {
             report($e);

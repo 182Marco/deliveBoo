@@ -11,6 +11,8 @@ final class QueryResult
         public readonly bool $truncated,
         public readonly int $ms,
         public readonly float $planCost,
+        /** why rows are missing (SqlRejected::ROW_LIMIT or SIZE_LIMIT), null when the result is complete */
+        public readonly ?string $limit = null,
     ) {}
 
     public function toArray(): array

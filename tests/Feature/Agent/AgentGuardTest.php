@@ -169,6 +169,6 @@ class AgentGuardTest extends AgentTestCase
         $this->assertSame($before + 2, DB::table('agent_query_logs')->count());
         $last = DB::table('agent_query_logs')->orderByDesc('id')->first();
         $this->assertSame('rejected', $last->outcome);
-        $this->assertSame('relation', $last->reject_reason);
+        $this->assertSame('forbidden_object', $last->reject_reason);
     }
 }

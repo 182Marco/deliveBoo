@@ -59,7 +59,7 @@ final class SqlTrace
         return count(self::$entries);
     }
 
-    /** the statement of the agent connection: status ok / empty / error */
+    /** the statement of the agent connection: status ok / empty / error ($error = the category of SqlRejected: the person sees this list) */
     public static function executed(string $sql, ?int $rows, int $ms, ?string $error = null): void
     {
         if (! self::$active) {

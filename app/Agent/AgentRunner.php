@@ -32,6 +32,9 @@ final class AgentRunner
     /** statements that already FAILED in the current run (normalised text => the error): repeating them cannot work, so they are not sent to the database again */
     private array $failed = [];
 
+    /** the last round asked for data after being told to stop */
+    private bool $refusedToStop = false;
+
     public function __construct(private LlmClient $llm, private ?RunSqlTool $sql = null, private ?PromptBuilder $prompt = null, private ?ProposeOrderTool $propose = null, private ?ReportFindingsTool $report = null, private ?ScopeGate $gate = null, private ?ScanReviewsTool $scan = null)
     {
         $this->scan ??= new ScanReviewsTool(new ReviewScanner($llm));
@@ -92,6 +95,7 @@ final class AgentRunner
         $toolBytes = 0;
         $this->answered = [];
         $this->failed = [];
+        $stopNotices = 0;
 
         for ($round = 1; $round <= $maxRounds; $round++) {
             if (microtime(true) - $started > $maxSeconds) {
@@ -140,6 +144,7 @@ final class AgentRunner
 
             $messages[] = ['role' => 'assistant', 'content' => $turn->raw];
             $results = [];
+            $this->refusedToStop = false;
             foreach ($turn->toolCalls as $call) {
                 SqlTrace::inTool($call['name']);
                 try {
@@ -168,6 +173,10 @@ final class AgentRunner
                 $results[] = ['type' => 'tool_result', 'tool_use_id' => $call['id'], 'content' => $content, 'is_error' => $isError];
             }
             $messages[] = ['role' => 'user', 'content' => $results];
+            // told once to stop and still asking: close the answer here instead of using up the rounds
+            if ($this->refusedToStop && ++$stopNotices >= 2) {
+                return $this->finish($result, $emit);
+            }
         }
 
         return $this->stop($result, $emit, 'too_many_rounds');
@@ -224,7 +233,9 @@ final class AgentRunner
             return ['You reached the limit of statements for this answer. Answer now with what you have, and say what is missing.', true];
         }
         if ($errors >= $maxErrors) {
-            return ['Too many failed statements. Stop and tell the user you could not get the data.', true];
+            $this->refusedToStop = true;
+
+            return ['Too many failed statements. Stop and tell the user you could not get the data: plainly, in the language of their latest message, suggesting a narrower question (a shorter period, one restaurant). No SQL, error codes or view names.', true];
         }
         if ($toolBytes >= $maxBytes) {
             return ['You already received the maximum amount of data for this answer. Answer now with what you have.', true];
@@ -290,8 +301,13 @@ final class AgentRunner
 
     private function finish(RunResult $result, callable $emit): RunResult
     {
-        // the data tools failed and none ever succeeded: whatever the model wrote, the reader must know that it rests on no data
-        if ($result->failedData > 0 && $result->gotData === 0 && ! $result->blocked) {
+        // no answer at all (the model gave up or ended empty): say so instead of leaving a blank message
+        if (trim($result->text) === '' && ! $result->proposal && ! $result->findings) {
+            $result->text = __('site.assistant.noAnswer');
+            $emit(['type' => 'text', 'delta' => $result->text]);
+            $result->incomplete = true;
+        } elseif ($result->failedData > 0 && $result->gotData === 0 && ! $result->blocked) {
+            // the data tools failed and none ever succeeded: whatever the model wrote, the reader must know that it rests on no data
             $note = "\n\n".__('site.assistant.noData');
             $result->text .= $note;
             $emit(['type' => 'text', 'delta' => $note]);
