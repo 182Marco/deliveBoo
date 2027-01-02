@@ -70,6 +70,56 @@ class FeeConfigurationSaveTest extends TestCase
         $this->assertEqualsWithDelta(0.18, FeeSchedule::load()->legacyRate(), 0.00001);
     }
 
+    /** the exact request that answered 500 in production on 2027-01-02 (the column commission_rate was missing: its migration had not been run) */
+    private const PRODUCTION_PAYLOAD = '{"model":"combined","commission_percent":25,"max_effective_rate":5,"min_margin_per_order":1,'
+        .'"fixed":[{"from_amount":0,"to_amount":null,"value":2}],'
+        .'"progressive":[{"from_amount":0,"to_amount":10000,"value":2.25},{"from_amount":10000,"to_amount":null,"value":1.5}]}';
+
+    /** the configuration production had at that moment: the percentage model in use, and brackets left incomplete (two open ones per kind) */
+    private function storeProductionConfiguration(): void
+    {
+        PlatformFeeSetting::query()->delete();
+        PlatformFeeTier::query()->delete();
+        PlatformFeeSetting::create(['model' => 'legacy', 'max_effective_rate' => 0.05, 'min_margin_per_order' => 1]);
+        foreach ([['fixed', 0, 3], ['fixed', 1, 6], ['progressive', 0, 0.01], ['progressive', 19, 0.07]] as $i => [$kind, $from, $value]) {
+            PlatformFeeTier::create(['kind' => $kind, 'from_amount' => $from, 'to_amount' => null, 'value' => $value, 'sort' => $i % 2 + 1]);
+        }
+    }
+
+    public function test_the_payload_that_failed_in_production_is_saved(): void
+    {
+        $this->storeProductionConfiguration();
+
+        $this->actingAs($this->admin())->putJson('/platform/fees/configuration', json_decode(self::PRODUCTION_PAYLOAD, true))
+            ->assertOk()->assertJsonPath('saved', true);
+
+        $this->assertSame(1, PlatformFeeSetting::count());
+        $this->assertEquals(['model' => 'combined', 'commission_rate' => 0.25, 'max_effective_rate' => 0.05, 'min_margin_per_order' => 1.0, 'tiers' => [
+            ['kind' => 'fixed', 'from_amount' => 0.0, 'to_amount' => null, 'value' => 2.0],
+            ['kind' => 'progressive', 'from_amount' => 0.0, 'to_amount' => 10000.0, 'value' => 0.0225],
+            ['kind' => 'progressive', 'from_amount' => 10000.0, 'to_amount' => null, 'value' => 0.015],
+        ]], $this->stored());
+        $this->assertFalse(FeeSchedule::load()->isFallback(), 'the saved model is the one applied');
+        $this->assertSame(1, AuditLog::where('action', AuditLog::FEE_CONFIGURATION_SAVED)->count());
+    }
+
+    public function test_a_failure_after_the_writes_leaves_the_old_configuration_whole(): void
+    {
+        $this->storeProductionConfiguration();
+        $before = $this->stored();
+        // the audit row is the last write of the transaction: settings and brackets have already been replaced when it fails
+        $reached = null;
+        AuditLog::creating(function () use (&$reached) {
+            $reached = $this->stored();
+            throw new \RuntimeException('the audit row cannot be written');
+        });
+
+        $this->actingAs($this->admin())->putJson('/platform/fees/configuration', json_decode(self::PRODUCTION_PAYLOAD, true))->assertStatus(500);
+
+        $this->assertSame('combined', $reached['model'], 'the failure comes after the new values were written');
+        $this->assertSame($before, $this->stored());
+    }
+
     public function test_an_invalid_draft_changes_nothing(): void
     {
         $before = $this->stored();
