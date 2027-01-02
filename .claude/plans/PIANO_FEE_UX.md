@@ -71,6 +71,24 @@ Sul PostgreSQL di sviluppo (`pg.sh`) il gruppo agente è già rotto **sul codice
 
 Nota operativa: `pg.sh` copia il repository nel volume Docker ma **non cancella** i file rimossi; quando si rimuove un file occorre eliminarlo anche dal volume (`foodsy-pg-src`). Le fixture generate dentro il container vanno riportate sull'host a mano.
 
+### 00.8 Sicurezza PostgreSQL dell'agente (2027-01-02, dopo l'audit indipendente)
+
+Chiude il punto lasciato «da sistemare a parte» in §00.7. **Causa vera** dei fallimenti descritti lì: i ruoli sono del cluster, mentre revoche su `pg_catalog` e impostazioni del ruolo valgono per **un** database; `2026_12_19_000000` le applicava solo se un ruolo mancava, quindi ogni database creato dopo il primo restava aperto. Logica delle fee e dell'Advisor: non toccata.
+
+| # | Attività | Stato |
+|---|---|---|
+| 1 | Funzioni pericolose (sleep, lock advisory, terminate/cancel, large object, slot di replica, file del server) revocate in ogni firma, `PUBLIC` compreso; una sola definizione, `Roles::dangerous()` | **completato** |
+| 2 | Ogni database del cluster: migration `2027_01_02_000000` (applica da superuser, altrimenti verifica e si ferma); il provisioning verifica il proprio risultato | **completato** |
+| 3 | Restore: `pg_restore_live.sh` (proprietari conservati, sito chiuso fino a `foodsy:agent:check`), `pg_restore_check.sh` senza `--no-owner`, runbook in `deploy/README.md` | **completato**, prova generale con Docker e ruolo applicativo ordinario |
+| 4 | `foodsy:agent:check`: funzioni, membership, attributi, impostazioni, proprietari di viste e funzioni, policy mancanti o in più, relazioni di ogni schema, sessione reale; `foodsy:agent:install` esce con errore se il perimetro non è a posto | **completato** |
+| 5 | `foodsy_agent` fuori da `postgres` e `template1` (gli altri ruoli con login conservano l'accesso) | **completato** |
+| 6 | Test: `AgentClusterTest`, `AgentProtectionsTest`, `ProvisioningTest` (+4), `test_postgres_scripts.py` (+8) | **completato** |
+| 7 | Trovato durante il lavoro: il provisioning dava al ruolo applicativo `lo_import`, `lo_export`, `pg_reload_conf` e altre funzioni che PostgreSQL riserva al superuser; ora le ritira | **completato** |
+| 8 | Produzione: script aggiornati sul server, `pg_agent_roles.sh --apply`, `migrate`, `foodsy:agent:check` (`deploy/README.md`) | **da fare** dal proprietario, subito dopo il rilascio: fino ad allora l'assistente risponde 503 |
+| 9 | Database locali già esistenti (`foodsy`, `foodsy_new`, `foodsy_repro`…): `php artisan foodsy:agent:install` in quelli che si usano ancora | **da fare** |
+
+Limiti noti: con SQL grezzo il ruolo può ancora alzare il proprio `statement_timeout` e creare oggetti temporanei (servono all'analisi dell'esecutore); il check riconosce una policy mancante o in più, non una con lo stesso nome e un'espressione cambiata, salvo che mostri righe a chi non ha identità.
+
 ### 00.6 Step e checklist
 
 | Step | Contenuto | Stato |

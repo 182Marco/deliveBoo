@@ -316,7 +316,48 @@ Migrazione eseguita con `switch_to_postgres.sh` (prova generale su dati reali: 3
 |---|---|
 | Database | servizio `pg` del compose (postgres:16 per digest, rete privata, dati in `/srv/data/foodsy/postgres`), ruoli `foodsy_admin` (backup) e `foodsy` (app); segreti in `/srv/foodsy/pg.env` (600) e `DB_PASSWORD` di `deploy.env` |
 | Backup | `pg_backup.sh [--prune-days N]`, timer `foodsy-pgbackup.timer` ogni giorno 02:30 UTC, potatura a 30 giorni (mai gli ultimi 3); `pg_dump -Fc` + `.sha256` |
-| Prova di ripristino | `pg_restore_check.sh [file] [--compare-live]`: ripristina in un database di prova, conta le righe, confronta col vivo |
+| Prova di ripristino | `pg_restore_check.sh [file] [--compare-live]`: ripristina in un database di prova chiuso a tutti tranne il superuser, conta le righe, confronta col vivo, fallisce se una vista dell'assistente finisce a un ruolo che ignora la RLS |
 | Controllo | `pg_monitor.sh`, timer `foodsy-pgmonitor.timer` ogni 10 minuti |
-| Ripristino d'emergenza | fermare l'app, `pg_restore` del dump scelto in un database `foodsy` nuovo; da MySQL solo con il dump finale e `foodsy:db:copy` (strumento ancora nel codice) |
+| Ripristino d'emergenza | `pg_restore_live.sh FILE [--apply]`: vedi «Ripristino sicuro» qui sotto. **Mai `pg_restore --no-owner`** su un database che l'app userà; da MySQL solo con il dump finale e `foodsy:db:copy` (strumento ancora nel codice) |
 | Cron demo | `foodsy-cron.timer` (03:23 UTC) → `foodsy_cron.sh` → `foodsy:cron` (invariato) |
+
+### Ripristino sicuro (2027-01-02)
+
+**Perché non basta `pg_restore`.** Le viste `agent.*` sono sicure solo se appartengono ai ruoli `agent_pub`, `agent_own`, `agent_biz`: la RLS si applica
+al proprietario della vista. Con `--no-owner` passano al superuser, che la ignora, e un ospite legge tutti gli ordini e gli account (riprodotto in
+`AgentClusterTest`). Inoltre un dump **non** contiene le impostazioni del ruolo `foodsy_agent` per quel database (sola lettura, timeout, file temporanei).
+
+```bash
+sudo /srv/foodsy/scripts/pg_restore_live.sh /srv/data/foodsy/backups/foodsy-pg-<UTC>.dump            # a secco: controlla e stampa i passi
+sudo /srv/foodsy/scripts/pg_restore_live.sh /srv/data/foodsy/backups/foodsy-pg-<UTC>.dump --apply
+```
+Passi, nell'ordine: checksum · lock del rilascio, `MAINTENANCE`, stop dell'app · ruoli · restore **con i proprietari** in un database nuovo · scambio dei nomi
+in una sola transazione (il vecchio resta come `foodsy_before_<UTC>`) · `pg_agent_roles.sh` (impostazioni e revoche) · migration più recenti del dump ·
+`foodsy:agent:install --skip-roles` · `foodsy:agent:check` · solo ora l'app riparte (`start`, stesso container) e svuota la sua cache.
+
+Se un passo fallisce **il sito resta chiuso** e `MAINTENANCE` resta al suo posto: l'errore dice dove si è fermato. Corretta la causa:
+```bash
+cd /srv/foodsy/scripts && export FOODSY_APP_STOPPED=1 && ./pg_agent_roles.sh --apply
+run() { docker compose -p foodsy -f /srv/foodsy/docker-compose.prod.yml --env-file /srv/foodsy/deploy.env run --rm --no-deps -T app php artisan "$@"; }
+run migrate --force && run foodsy:agent:install --skip-roles && run foodsy:agent:check     # solo se l'ultimo esce con 0:
+rm /srv/foodsy/MAINTENANCE && ./foodsy_compose.sh start app
+```
+Per tornare al database di prima (app ferma): `ALTER DATABASE foodsy RENAME TO foodsy_failed; ALTER DATABASE foodsy_before_<UTC> RENAME TO foodsy;`, poi gli
+stessi comandi. Il vecchio database contiene dati personali: va eliminato a mano quando non serve più.
+
+### Protezioni dell'assistente AI: valgono per un database, non per il cluster
+
+Impostazioni e revoche su `pg_catalog` vanno applicate in **ogni** database: le applica `pg_agent_roles.sh --apply` (superuser), che alla fine verifica e fallisce se
+qualcosa è rimasto aperto. La migration `2027_01_02_000000` si ferma con un errore se il database non è protetto. `foodsy:agent:check` usa le stesse definizioni
+(`App\Agent\Provision\Roles`) e legge i privilegi effettivi, `PUBLIC` compreso; finché trova un problema l'assistente risponde 503.
+
+`foodsy_agent` non può più collegarsi a `postgres` e `template1`. Il privilegio veniva da `PUBLIC`: gli altri ruoli con login lo conservano con un grant esplicito;
+un ruolo creato **dopo** va autorizzato a mano, se gli serve.
+
+**Una volta, dopo il rilascio di questa versione**: il nuovo controllo è più severo, quindi l'assistente resta spento (503, il resto del sito funziona) finché non si esegue:
+```bash
+sudo /srv/foodsy/scripts/pg_backup.sh
+sudo /srv/foodsy/scripts/pg_agent_roles.sh --apply      # script aggiornati da deploy/scripts/: si copiano a mano, con lib_foodsy.sh
+docker compose -p foodsy -f /srv/foodsy/docker-compose.prod.yml --env-file /srv/foodsy/deploy.env exec -T app php artisan migrate --force
+docker compose -p foodsy -f /srv/foodsy/docker-compose.prod.yml --env-file /srv/foodsy/deploy.env exec -T app php artisan foodsy:agent:check
+```
