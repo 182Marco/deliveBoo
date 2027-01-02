@@ -8,5 +8,7 @@ RUN apt-get update \
     && docker-php-ext-install pdo_mysql pdo_pgsql mbstring exif pcntl bcmath gd \
     && rm -rf /var/lib/apt/lists/*
 
+# pg_dump e pg_restore della stessa versione del server: li usa AgentClusterTest (restore reale)
+COPY --from=postgres:16 /usr/lib/postgresql/16/bin/pg_dump /usr/lib/postgresql/16/bin/pg_restore /usr/local/bin/
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 WORKDIR /app

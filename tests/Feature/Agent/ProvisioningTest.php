@@ -139,4 +139,56 @@ class ProvisioningTest extends TestCase
         $this->assertEquals($first, $snapshot());
         $this->assertSame([], Check::run('pgsql_prov'));
     }
+
+    public function test_the_application_role_keeps_what_it_had_and_gets_nothing_postgresql_reserves()
+    {
+        $db = $this->prov();
+        // the ordinary role really calls them: the provisioning takes them from the agent, not from the application
+        $db->select('SELECT pg_sleep(0), pg_sleep_for(\'0s\'), pg_sleep_until(now())');
+        $this->assertTrue($db->selectOne('SELECT pg_try_advisory_lock(7) AS ok')->ok);
+        $this->assertTrue($db->selectOne('SELECT pg_advisory_unlock(7) AS ok')->ok);
+        $db->select("SELECT pg_notify('foodsy', 'x')");
+        $open = "p.proname ~ '(sleep|advisory|terminate_backend|cancel_backend)'";
+        $this->assertSame([], $db->select("SELECT p.proname FROM pg_proc p WHERE {$open} AND NOT has_function_privilege(current_user, p.oid, 'EXECUTE')"));
+        // reading and writing files of the server, restarting its log, its WAL: PostgreSQL keeps them from ordinary roles, and so do we
+        foreach (['lo_import(text)', 'lo_export(oid,text)', 'pg_read_file(text)', 'pg_reload_conf()', 'pg_switch_wal()'] as $f) {
+            $this->assertFalse($db->selectOne('SELECT has_function_privilege(current_user, ?, \'EXECUTE\') AS ok', [$f])->ok, $f);
+        }
+    }
+
+    public function test_a_privilege_given_by_an_earlier_provisioning_is_taken_back()
+    {
+        $admin = DB::connection('pgsql_prov_admin');
+        $admin->unprepared('GRANT EXECUTE ON FUNCTION lo_export(oid, text) TO '.self::APP);
+        foreach (Roles::statements(self::APP, self::DB, null) as $sql) {
+            $admin->unprepared($sql);
+        }
+        $this->assertFalse($this->prov()->selectOne("SELECT has_function_privilege(current_user, 'lo_export(oid,text)', 'EXECUTE') AS ok")->ok);
+    }
+
+    public function test_the_migration_stops_when_the_ordinary_role_finds_the_database_open()
+    {
+        // the roles exist (they belong to the cluster) but this database was never provisioned: a restore, a second database
+        DB::connection('pgsql_prov_admin')->unprepared('GRANT EXECUTE ON FUNCTION pg_sleep(float8) TO PUBLIC');
+        try {
+            Artisan::call('migrate', ['--database' => 'pgsql_prov', '--force' => true]);
+            $this->fail('the migration should have stopped');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('foodsy_agent can execute pg_sleep(double precision)', $e->getMessage());
+            $this->assertStringContainsString('pg_agent_roles.sh --apply', $e->getMessage());
+        }
+        foreach (Roles::statements(self::APP, self::DB, null) as $sql) {
+            DB::connection('pgsql_prov_admin')->unprepared($sql);
+        }
+        $this->assertSame(0, Artisan::call('migrate', ['--database' => 'pgsql_prov', '--force' => true]), Artisan::output());
+        $this->assertSame([], Check::run('pgsql_prov'));
+    }
+
+    public function test_the_provisioning_fails_when_it_is_run_by_a_role_that_cannot_revoke()
+    {
+        DB::connection('pgsql_prov_admin')->unprepared('GRANT EXECUTE ON FUNCTION pg_sleep(float8) TO PUBLIC');
+        $statements = Roles::statements(self::APP, self::DB, null);
+        $this->expectExceptionMessage('can still execute');
+        $this->prov()->unprepared(end($statements));
+    }
 }
