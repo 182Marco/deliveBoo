@@ -15,20 +15,25 @@ final class Health
             return false;
         }
 
-        return (bool) Cache::remember('agent.health', 300, function () {
-            try {
-                $problems = Check::run();
-                foreach ($problems as $p) {
-                    logger()->error('AI assistant switched off: '.$p);
-                }
-
-                return $problems === [];
-            } catch (\Throwable $e) {
-                report($e);
-
-                return false;
+        // the verdict belongs to one database: one restored under the same name has another oid and is checked again at once
+        $database = (int) DB::selectOne('SELECT oid::bigint AS oid FROM pg_database WHERE datname = current_database()')->oid;
+        $known = Cache::get('agent.health');
+        if ($known === false || (int) $known === $database) {
+            return (bool) $known;
+        }
+        try {
+            $problems = Check::run();
+            foreach ($problems as $p) {
+                logger()->error('AI assistant switched off: '.$p);
             }
-        });
+            $ok = $problems === [];
+        } catch (\Throwable $e) {
+            report($e);
+            $ok = false;
+        }
+        Cache::put('agent.health', $ok ? $database : false, 300);
+
+        return $ok;
     }
 
     public static function forget(): void

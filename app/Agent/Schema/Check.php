@@ -2,6 +2,7 @@
 
 namespace App\Agent\Schema;
 
+use App\Agent\Provision\Roles;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -26,47 +27,23 @@ final class Check
         $roles = Manifest::roles();
         $domain = [$roles['pub'], $roles['own'], $roles['biz'], $roles['ctx']];
 
-        // ---- the login role
-        $r = $db->selectOne('SELECT oid, rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolbypassrls, rolinherit, rolcanlogin, rolconnlimit FROM pg_roles WHERE rolname = ?', [$agent]);
-        if (! $r) {
-            return ["role {$agent} does not exist"];
-        }
-        foreach (['rolsuper', 'rolcreatedb', 'rolcreaterole', 'rolreplication', 'rolbypassrls', 'rolinherit'] as $flag) {
-            if ($r->{$flag}) {
-                $p[] = "{$agent} has {$flag}";
-            }
-        }
-        if ($r->rolconnlimit < 1 || $r->rolconnlimit > 10) {
-            $p[] = "{$agent} has no sensible connection limit ({$r->rolconnlimit})";
-        }
-        if ($db->selectOne('SELECT 1 AS x FROM pg_auth_members WHERE member = ? OR roleid = ?', [$r->oid, $r->oid])) {
-            $p[] = "{$agent} is a member of a role (or has members)";
-        }
-        foreach ([['pg_class', 'relowner'], ['pg_proc', 'proowner'], ['pg_namespace', 'nspowner'], ['pg_type', 'typowner'], ['pg_database', 'datdba']] as [$table, $col]) {
-            if ($db->selectOne("SELECT 1 AS x FROM {$table} WHERE {$col} = ?", [$r->oid])) {
-                $p[] = "{$agent} owns objects ({$table})";
-            }
+        $p = self::protections($connection);
+        if (! $db->selectOne('SELECT 1 AS x FROM pg_roles WHERE rolname = ?', [$agent])) {
+            return $p;
         }
 
-        // ---- no privilege on any table outside the schema agent
-        $tables = $db->select("SELECT n.nspname || '.' || c.relname AS name FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relkind IN ('r', 'v', 'm', 'p', 'f', 'S') AND n.nspname IN ('public', 'agent_private')");
-        foreach ($tables as $t) {
-            $row = $db->selectOne("SELECT has_any_column_privilege(?, ?::regclass, 'SELECT,INSERT,UPDATE,REFERENCES') AS any, "
-                ."has_table_privilege(?, ?::regclass, 'INSERT,UPDATE,DELETE,TRUNCATE,TRIGGER') AS write", [$agent, $t->name, $agent, $t->name]);
-            if ($row->any || $row->write) {
-                $p[] = "{$agent} has a privilege on {$t->name}";
-            }
+        // ---- no privilege on any relation outside the schema agent, in any schema (PUBLIC included: has_*_privilege is the effective answer)
+        $relations = $db->select("SELECT n.nspname || '.' || c.relname AS name FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.relkind IN ('r', 'v', 'm', 'p', 'f', 'S') "
+            ."AND n.nspname NOT IN ('agent', 'information_schema') AND n.nspname !~ '^pg_' "
+            ."AND (has_any_column_privilege(?, c.oid, 'SELECT,INSERT,UPDATE,REFERENCES') OR has_table_privilege(?, c.oid, 'INSERT,UPDATE,DELETE,TRUNCATE,TRIGGER')) ORDER BY 1", [$agent, $agent]);
+        foreach ($relations as $t) {
+            $p[] = "{$agent} has a privilege on {$t->name}";
         }
-        foreach (['public', 'agent', 'agent_private'] as $schema) {
-            if ($db->selectOne('SELECT has_schema_privilege(?, ?, \'CREATE\') AS c', [$agent, $schema])->c) {
-                $p[] = "{$agent} can create in schema {$schema}";
-            }
+        foreach ($db->select("SELECT nspname FROM pg_namespace WHERE nspname !~ '^pg_(toast|temp)' AND has_schema_privilege(?, oid, 'CREATE')", [$agent]) as $n) {
+            $p[] = "{$agent} can create in schema {$n->nspname}";
         }
         if ($db->selectOne("SELECT has_schema_privilege(?, 'agent_private', 'USAGE') AS u", [$agent])->u) {
             $p[] = "{$agent} can use schema agent_private";
-        }
-        if ($db->selectOne('SELECT has_database_privilege(?, current_database(), \'CREATE\') AS c', [$agent])->c) {
-            $p[] = "{$agent} can create schemas";
         }
 
         // ---- the views: exactly the manifest, owned by a domain role, readable only by the login role, no sensitive column
@@ -114,37 +91,54 @@ final class Check
             $p[] = "policy {$b->polname} on {$b->relname} applies to PUBLIC or to more than SELECT";
         }
 
+        foreach (Manifest::policies() as $table => $byRole) {
+            foreach (array_keys($byRole) as $key) {
+                if (! $db->selectOne("SELECT 1 AS x FROM pg_policies WHERE schemaname = 'public' AND tablename = ? AND policyname = ? AND roles = ?::name[]", [$table, 'agent_'.$key, '{'.$roles[$key].'}'])) {
+                    $p[] = "policy agent_{$key} on {$table} is missing";
+                }
+            }
+        }
+        // permissive policies add up: one that is not in the manifest would widen what the domain roles see
+        $extra = $db->select('SELECT tablename, policyname FROM pg_policies WHERE schemaname = \'public\' AND roles && ?::name[]', ['{public,'.implode(',', $domain).'}']);
+        foreach ($extra as $e) {
+            if (! isset(Manifest::policies()[$e->tablename][substr($e->policyname, 6)]) || ! str_starts_with($e->policyname, 'agent_')) {
+                $p[] = "policy {$e->policyname} on {$e->tablename} is not in the manifest";
+            }
+        }
+
         // ---- the domain roles
         foreach ($domain as $role) {
-            $row = $db->selectOne('SELECT rolsuper, rolbypassrls, rolcanlogin, rolcreaterole, rolcreatedb FROM pg_roles WHERE rolname = ?', [$role]);
+            $row = $db->selectOne('SELECT rolsuper, rolbypassrls, rolcanlogin, rolcreaterole, rolcreatedb, rolreplication FROM pg_roles WHERE rolname = ?', [$role]);
             if (! $row) {
                 $p[] = "role {$role} does not exist";
 
                 continue;
             }
-            if ($row->rolsuper || $row->rolbypassrls || $row->rolcanlogin || $row->rolcreaterole || $row->rolcreatedb) {
-                $p[] = "{$role} has a dangerous attribute (superuser, bypassrls, login, createrole or createdb)";
+            if ($row->rolsuper || $row->rolbypassrls || $row->rolcanlogin || $row->rolcreaterole || $row->rolcreatedb || $row->rolreplication) {
+                $p[] = "{$role} has a dangerous attribute (superuser, bypassrls, login, createrole, createdb or replication)";
+            }
+            if ($db->selectOne('SELECT 1 AS x FROM pg_auth_members WHERE member = ?::regrole', [$role])) {
+                $p[] = "{$role} is a member of a role";
             }
             if ($db->selectOne("SELECT 1 AS x FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND pg_get_userbyid(c.relowner) = ?", [$role])) {
                 $p[] = "{$role} owns a table in public (it would bypass row-level security)";
             }
         }
 
-        // ---- functions: executable only where meant, the SECURITY DEFINER ones with a fixed search_path
-        foreach ($db->select("SELECT p.proname, p.prosecdef, p.proconfig::text AS config, pg_get_userbyid(p.proowner) AS owner FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'agent'") as $f) {
+        // ---- functions of the schema: owned by a domain role, closed to PUBLIC, the SECURITY DEFINER ones with a fixed search_path
+        foreach ($db->select("SELECT p.proname, p.prosecdef, p.proconfig::text AS config, pg_get_userbyid(p.proowner) AS owner, has_function_privilege('public', p.oid, 'EXECUTE') AS pub FROM pg_proc p WHERE p.pronamespace = 'agent'::regnamespace") as $f) {
+            if (! in_array($f->owner, $domain, true)) {
+                $p[] = "agent.{$f->proname} is owned by {$f->owner}, not by a role of the agent";
+            }
             if ($f->prosecdef && ! str_contains((string) $f->config, 'search_path=pg_catalog')) {
                 $p[] = "agent.{$f->proname} is SECURITY DEFINER without a fixed search_path";
             }
-            if ($db->selectOne("SELECT has_function_privilege('public', p.oid, 'EXECUTE') AS e FROM pg_proc p WHERE p.oid = ?::regproc", ["agent.{$f->proname}"]) ?->e) {
+            if ($f->pub) {
                 $p[] = "agent.{$f->proname} is executable by PUBLIC";
             }
         }
-        foreach (['pg_sleep', 'pg_sleep_for', 'pg_advisory_lock', 'pg_try_advisory_lock', 'pg_terminate_backend', 'pg_cancel_backend', 'pg_notify', 'lo_import', 'lo_export', 'pg_read_file', 'pg_ls_dir', 'pg_logical_emit_message'] as $name) {
-            foreach ($db->select("SELECT p.oid::regprocedure::text AS sig, has_function_privilege(?, p.oid, 'EXECUTE') AS e FROM pg_proc p WHERE p.proname = ? AND p.pronamespace = 'pg_catalog'::regnamespace", [$agent, $name]) as $f) {
-                if ($f->e) {
-                    $p[] = "{$agent} can execute {$f->sig}";
-                }
-            }
+        foreach ($db->select("SELECT p.oid::regprocedure::text AS sig FROM pg_proc p WHERE p.prosecdef AND p.pronamespace <> 'agent'::regnamespace AND has_function_privilege(?, p.oid, 'EXECUTE')", [$agent]) as $f) {
+            $p[] = "{$agent} can execute {$f->sig}, a SECURITY DEFINER function outside the schema agent";
         }
         $keys = $db->selectOne("SELECT count(*) AS n FROM public.agent_keys WHERE purpose = 'ctx' AND active");
         if ((int) $keys->n < 1) {
@@ -152,6 +146,107 @@ final class Check
         }
         if (! $db->selectOne("SELECT 1 AS x FROM public.agent_keys WHERE purpose = 'salt'")) {
             $p[] = 'no pseudonymisation salt in public.agent_keys';
+        }
+
+        return $p;
+    }
+
+    /**
+     * The part of the perimeter only a superuser can set up (Provision\Roles): the login role, its settings, the functions of pg_catalog and the
+     * databases it can enter. The migration that needs it refuses to go on when it returns something.
+     *
+     * @return list<string>
+     */
+    public static function protections(?string $connection = null): array
+    {
+        $db = DB::connection($connection);
+        $agent = (string) config('agent.roles.login');
+        $p = [];
+
+        // ---- the login role: no attribute, no membership, owns nothing
+        $r = $db->selectOne('SELECT oid, rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolbypassrls, rolinherit, rolcanlogin, rolconnlimit FROM pg_roles WHERE rolname = ?', [$agent]);
+        if (! $r) {
+            return ["role {$agent} does not exist"];
+        }
+        foreach (['rolsuper', 'rolcreatedb', 'rolcreaterole', 'rolreplication', 'rolbypassrls', 'rolinherit'] as $flag) {
+            if ($r->{$flag}) {
+                $p[] = "{$agent} has {$flag}";
+            }
+        }
+        if (! $r->rolcanlogin) {
+            $p[] = "{$agent} cannot log in";
+        }
+        if ($r->rolconnlimit < 1 || $r->rolconnlimit > 10) {
+            $p[] = "{$agent} has no sensible connection limit ({$r->rolconnlimit})";
+        }
+        if ($db->selectOne('SELECT 1 AS x FROM pg_auth_members WHERE member = ? OR roleid = ?', [$r->oid, $r->oid])) {
+            $p[] = "{$agent} is a member of a role (or has members)";
+        }
+        foreach ([['pg_class', 'relowner'], ['pg_proc', 'proowner'], ['pg_namespace', 'nspowner'], ['pg_type', 'typowner'], ['pg_database', 'datdba']] as [$table, $col]) {
+            if ($db->selectOne("SELECT 1 AS x FROM {$table} WHERE {$col} = ?", [$r->oid])) {
+                $p[] = "{$agent} owns objects ({$table})";
+            }
+        }
+
+        // ---- the settings of its sessions in THIS database
+        $set = [];
+        foreach ($db->select('SELECT unnest(setconfig) AS line FROM pg_db_role_setting WHERE setrole = ? AND setdatabase = (SELECT oid FROM pg_database WHERE datname = current_database())', [$r->oid]) as $row) {
+            [$name, $value] = explode('=', $row->line, 2);
+            $set[$name] = $value;
+        }
+        foreach (Roles::SETTINGS as $name => $value) {
+            if ($name !== 'application_name' && ($set[$name] ?? null) !== $value) {
+                $p[] = "{$agent} has {$name} = ".($set[$name] ?? 'the server default')." in this database, not {$value}";
+            }
+        }
+        // temp_file_limit is the one limit a session cannot lift by itself, unless the privilege to set it was granted
+        if ($db->selectOne("SELECT has_parameter_privilege(?, 'temp_file_limit', 'SET') AS s", [$agent])->s) {
+            $p[] = "{$agent} can change temp_file_limit";
+        }
+
+        // ---- the databases
+        if (! $db->selectOne("SELECT has_database_privilege(?, current_database(), 'CONNECT') AS c", [$agent])->c) {
+            $p[] = "{$agent} cannot connect to this database";
+        }
+        if ($db->selectOne("SELECT has_database_privilege(?, current_database(), 'CREATE') AS c", [$agent])->c) {
+            $p[] = "{$agent} can create schemas";
+        }
+        foreach ($db->select("SELECT datname FROM pg_database WHERE datname = ANY (?::name[]) AND datname <> current_database() AND has_database_privilege(?, oid, 'CONNECT')", ['{'.implode(',', Roles::SYSTEM_DATABASES).'}', $agent]) as $d) {
+            $p[] = "{$agent} can connect to the database {$d->datname}";
+        }
+
+        // ---- the dangerous functions, every variant: the same definition the provisioning revokes, privileges of PUBLIC included
+        foreach ($db->select('SELECT p.oid::regprocedure::text AS sig FROM pg_proc p WHERE '.Roles::dangerous()." AND has_function_privilege(?, p.oid, 'EXECUTE') ORDER BY 1", [$agent]) as $f) {
+            $p[] = "{$agent} can execute {$f->sig}";
+        }
+
+        return $p;
+    }
+
+    /**
+     * What a real session of the agent gets, on its own connection: who it is, its limits, and that without an identity no row of a reserved view
+     * comes out. The catalog says how it is meant to be; this says how it is.
+     *
+     * @return list<string>
+     */
+    public static function session(string $connection = 'pgsql_agent'): array
+    {
+        $pdo = DB::connection($connection)->getPdo();
+        // the executor does the same after every statement: what is left is what the role itself imposes
+        $pdo->exec('DISCARD ALL');
+        $agent = (string) config('agent.roles.login');
+        $p = [];
+        $s = $pdo->query("SELECT session_user AS who, current_setting('default_transaction_read_only') AS ro, current_setting('statement_timeout') AS st, current_setting('temp_file_limit') AS tmp")->fetch(\PDO::FETCH_OBJ);
+        if ($s->who !== $agent) {
+            $p[] = "the agent connects as {$s->who}, not {$agent}";
+        }
+        if ($s->ro !== 'on' || $s->st === '0' || $s->tmp === '-1') {
+            $p[] = "a session of {$agent} has default_transaction_read_only={$s->ro}, statement_timeout={$s->st}, temp_file_limit={$s->tmp}";
+        }
+        foreach (Manifest::views() as $name => $view) {
+            if ($view['level'] !== 'public' && $pdo->query("SELECT EXISTS (SELECT 1 FROM agent.{$name}) AS leak")->fetchColumn()) {
+                $p[] = "agent.{$name} shows rows to a session without an identity";
+            }
         }
 
         return $p;
