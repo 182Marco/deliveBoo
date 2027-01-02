@@ -4,6 +4,8 @@
 #   pg_restore_check.sh                 the newest foodsy-pg-*.dump
 #   pg_restore_check.sh FILE            that dump
 #   pg_restore_check.sh --compare-live  also compare the row counts with the live database (use right after a backup)
+# The restore keeps the owners, as pg_restore_live.sh does, and fails if a view of the AI agent ends up under a role that row-level security does
+# not stop. Nobody but the superuser can connect to the scratch database: it holds a full copy of the data.
 # The checksum of the dump is verified first. Exit 0 only if the restore ran without error and every table has rows
 # (`migrations` at least) and, with --compare-live, the counts are equal. The live database is only read.
 set -euo pipefail
@@ -32,10 +34,11 @@ scratch="foodsy_restore_check"
 trap 'pg_sql -d postgres -c "DROP DATABASE IF EXISTS $scratch" >/dev/null 2>&1 || true' EXIT
 pg_sql -d postgres -c "DROP DATABASE IF EXISTS $scratch" >/dev/null
 pg_sql -d postgres -c "CREATE DATABASE $scratch TEMPLATE template0 ENCODING 'UTF8' LC_COLLATE 'en_US.utf8' LC_CTYPE 'en_US.utf8'" >/dev/null
+pg_sql -d postgres -c "REVOKE ALL ON DATABASE $scratch FROM PUBLIC" >/dev/null
 pg_sql -d "$scratch" -c 'CREATE EXTENSION IF NOT EXISTS citext' >/dev/null
 
 log "restoring $(basename "$file") into the scratch database $scratch"
-pg_exec pg_restore -U foodsy_admin -d "$scratch" --no-owner --exit-on-error < "$file"
+pg_exec pg_restore -U foodsy_admin -d "$scratch" --exit-on-error < "$file"
 
 counts_sql="select string_agg(format('select %L as t, count(*) as n from %I.%I', table_name, table_schema, table_name), ' union all ' order by table_name) from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'"
 counts() {
@@ -50,6 +53,10 @@ rows="$(printf '%s\n' "$restored" | awk '{s += $2} END {print s}')"
 log "restored: $tables tables, $rows rows"
 (( tables >= 20 )) || die "the restored database has only $tables tables"
 grep -q '^migrations [1-9]' <<< "$restored" || die "the restored database has no applied migrations"
+
+holes="$(agent_owner_holes "$scratch")"
+[[ -z "$holes" ]] || die "the restored views of the AI agent would ignore row-level security: $holes"
+log "the views of the AI agent kept their own roles"
 
 if (( compare )); then
   live="$(counts foodsy)"

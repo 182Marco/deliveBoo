@@ -7,6 +7,8 @@
 # - pg_dump custom format (-Fc, compressed, restorable with pg_restore, one consistent snapshot, no locks that stop writers);
 # - written under a temporary name, checked with `pg_restore --list` (the archive must be readable end to end) and renamed
 #   only when complete; the checksum is written last;
+# - the archive keeps the owner of every object (the views of the schema `agent` are only safe under their own roles): restore it with
+#   pg_restore_live.sh, never with `pg_restore --no-owner`;
 # - the superuser socket inside the container is used: no password on any command line.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -34,7 +36,7 @@ tmp="$BACKUP_DIR/.foodsy-pg-$stamp.dump.part"
 umask 077
 trap 'rm -f "$tmp"' EXIT
 
-pg_exec pg_dump -U foodsy_admin -Fc -Z 6 --no-owner foodsy > "$tmp"
+pg_exec pg_dump -U foodsy_admin -Fc -Z 6 foodsy > "$tmp"
 
 size="$(wc -c < "$tmp" | tr -d ' ')"
 (( size > 4096 )) || die "the dump is suspiciously small ($size bytes): nothing kept"

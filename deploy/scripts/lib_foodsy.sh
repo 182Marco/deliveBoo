@@ -61,6 +61,21 @@ compose_pg() { compose --profile pg "$@"; }
 pg_exec() { compose_pg exec -T pg "$@"; }
 pg_sql() { pg_exec psql -U foodsy_admin -X -A -t -v ON_ERROR_STOP=1 "$@"; }
 
+# artisan in the application container; with FOODSY_APP_STOPPED=1 (a restore) in a throwaway one, so that the site stays closed
+app_artisan() {
+  if [[ -n "${FOODSY_APP_STOPPED:-}" ]]; then
+    compose_pg run --rm --no-deps -T app php artisan "$@" </dev/null
+  else
+    compose exec -T app php artisan "$@" </dev/null
+  fi
+}
+
+# the views and the functions of the schema `agent` in database $1 that belong to a role row-level security does not stop (a superuser, a role
+# with BYPASSRLS, the owner of the tables): what `pg_restore --no-owner` leaves behind. Every line is a hole: the agent would read every row.
+agent_owner_holes() {
+  pg_sql -d "$1" -c "select 'agent.' || x.name || ' is owned by ' || r.rolname from (select relname as name, relowner as owner from pg_class where relnamespace = to_regnamespace('agent') and relkind = 'v' union all select proname, proowner from pg_proc where pronamespace = to_regnamespace('agent')) x join pg_roles r on r.oid = x.owner where r.rolsuper or r.rolbypassrls or r.rolcanlogin order by 1"
+}
+
 mysql_root() {
   # root password expanded inside the container
   # shellcheck disable=SC2016  # the expansion is meant to happen inside the container

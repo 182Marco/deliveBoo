@@ -7,7 +7,9 @@
 #   password is DB_AGENT_PASSWORD of the application environment and never appears on a command line or in this script's output;
 # - idempotent: running it again changes nothing that is already right (roles, memberships, default settings, revoked functions);
 # - it touches no table and no data; the schema `agent` and the row-level security come from the migration.
-# After a restore from a dump run this first: roles are global to the cluster and are not in the dump.
+# - what it protects belongs to ONE database (settings, functions revoked from PUBLIC): run it again for a new or restored database; the last
+#   statement verifies the result, so an incomplete run fails instead of passing for done.
+# A restore from a dump goes through pg_restore_live.sh, which runs this on its own (with FOODSY_APP_STOPPED=1: the site stays closed).
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib_foodsy.sh
@@ -23,7 +25,7 @@ esac
 [[ -f "$COMPOSE_FILE" ]] || die "$COMPOSE_FILE not found"
 
 # the statements, generated inside the application container (it knows DB_AGENT_PASSWORD)
-sql="$(compose exec -T app php artisan foodsy:agent:roles --sql)" || die "foodsy:agent:roles failed (is DB_AGENT_PASSWORD set in the application environment?)"
+sql="$(app_artisan foodsy:agent:roles --sql)" || die "foodsy:agent:roles failed (is DB_AGENT_PASSWORD set in the application environment?)"
 count="$(printf '%s\n' "$sql" | grep -c ';$' || true)"
 (( count >= 10 )) || die "only $count statements were generated: refusing to continue"
 
@@ -35,4 +37,4 @@ fi
 
 # psql reads the statements from stdin: nothing secret on a command line
 printf '%s\n' "$sql" | pg_exec psql -U foodsy_admin -d foodsy -X -q -v ON_ERROR_STOP=1 >/dev/null
-log "ok: $count statements applied; now run: docker compose exec app php artisan migrate --force && docker compose exec app php artisan foodsy:agent:check"
+log "ok: $count statements applied; now run: docker compose exec app php artisan migrate --force && docker compose exec app php artisan foodsy:agent:check (exit 0 = the assistant may answer)"
