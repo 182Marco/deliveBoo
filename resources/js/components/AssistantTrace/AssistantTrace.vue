@@ -29,6 +29,7 @@
                                             <span :class="['assistant-trace-state', `assistant-trace-state--${step.state}`]">{{ t(`assistant.trace.state.${step.state}`) }}</span>
                                             <span v-if="step.rows !== null" class="assistant-trace-meta">{{ t("assistant.trace.rows", { count: step.rows }) }}</span>
                                             <span v-if="step.ms !== null && step.state !== 'error'" class="assistant-trace-meta">{{ step.ms }} ms</span>
+                                            <span v-if="step.source === 'cache'" class="assistant-trace-meta">{{ t("assistant.trace.cached") }}</span>
                                             <span v-if="step.tool" class="assistant-trace-meta">{{ step.tool }}</span>
                                         </summary>
                                         <pre class="assistant-trace-sql" tabindex="0"><code><span

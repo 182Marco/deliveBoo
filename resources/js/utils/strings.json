@@ -522,6 +522,7 @@
                 "thinking": { "en": "Thinking…", "it": "Sto ragionando…", "de": "Ich überlege…", "fr": "Je réfléchis…", "es": "Pensando…" },
                 "thought": { "en": "Reasoning", "it": "Ragionamento", "de": "Überlegung", "fr": "Raisonnement", "es": "Razonamiento" },
                 "query": { "en": "Query :n", "it": "Query :n", "de": "Abfrage :n", "fr": "Requête :n", "es": "Consulta :n" },
+                "cached": { "en": "recent result", "it": "risultato recente", "de": "aktuelles Ergebnis", "fr": "résultat récent", "es": "resultado reciente" },
                 "rows": { "en": ":count row|:count rows", "it": ":count riga|:count righe", "de": ":count Zeile|:count Zeilen", "fr": ":count ligne|:count lignes", "es": ":count fila|:count filas" },
                 "failed": { "en": "Not run", "it": "Non eseguita", "de": "Nicht ausgeführt", "fr": "Non exécutée", "es": "No ejecutada" },
                 "counts": { "en": ":ok ok, :failed failed, :empty empty", "it": ":ok riuscite, :failed fallite, :empty vuote", "de": ":ok erfolgreich, :failed fehlgeschlagen, :empty leer", "fr": ":ok réussies, :failed échouées, :empty vides", "es": ":ok correctas, :failed fallidas, :empty vacías" },
